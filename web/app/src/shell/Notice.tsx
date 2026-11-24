@@ -77,7 +77,7 @@ export function NoticeBand({ summary }: { summary: Summary }) {
       id: `updating-${busy.since}`,
       glyph: 'info',
       what: busy.mine
-        ? `${busy.ai ? 'Enriching with AI, started here,' : 'An update started here'} is running, since ${time(Date.parse(busy.since ?? ''))}.`
+        ? `${busy.ai ? 'Enhancing with AI, started here,' : 'An update started here'} is running, since ${time(Date.parse(busy.since ?? ''))}.`
         : `An update ${busy.by === 'the app' ? 'started in the app' : 'started in the terminal'} is running: ${busy.by}, since ${time(Date.parse(busy.since ?? ''))}.`,
       still: busy.doing ? `Now ${busy.doing}${busy.found?.length ? ` — ${busy.found.join(', ')} so far` : ''}.` : undefined,
       todo: 'These docs stay as they are until it ends; then this page says what changed.',
@@ -90,16 +90,21 @@ export function NoticeBand({ summary }: { summary: Summary }) {
       end.error
         ? {
             id,
-            glyph: 'warn',
-            what: end.ai ? aiFailure(end.error, 'The AI enrichment') : `The update stopped: ${end.error.replace(/\.$/, '')}.`,
-            still: 'These docs are as they were.',
+            // Stopping is the person's own act, not something wrong: a status, not a warning.
+            glyph: end.stopped ? 'info' : 'warn',
+            what: end.stopped
+              ? 'Enhancing with AI was stopped.'
+              : end.ai
+                ? aiFailure(end.error, 'Enhancing with AI')
+                : `The update stopped: ${end.error.replace(/\.$/, '')}.`,
+            still: end.ai ? 'What was written before it stopped is kept.' : 'These docs are as they were.',
             acts: [{ label: 'Got it', on: dismiss(id), primary: true }],
           }
         : {
             id,
             glyph: 'info',
             what: end.ai
-              ? `Enriched with AI: what it wrote is in, and the architecture is as it was in version ${end.version}.`
+              ? `Enhanced with AI: what it wrote is in, and the architecture is as it was in version ${end.version}.`
               : `Updated: the architecture is as it was in version ${end.version}.`,
             still: 'This page shows what it loaded until you choose.',
             acts: [
@@ -134,7 +139,7 @@ export function NoticeBand({ summary }: { summary: Summary }) {
 export function Band({ n }: { n: Notice }) {
   const [open, setOpen] = useState(!n.fold)
   return (
-    <div className="page-notice" role="status" aria-live="polite">
+    <div className={`page-notice is-${n.glyph}`} role="status" aria-live="polite">
       <span className={`page-notice-glyph glyph-${n.glyph}`} aria-hidden="true">
         {glyphs[n.glyph]}
       </span>

@@ -106,9 +106,9 @@ var removed = map[string]string{
 	"show":      "run archdoc <path> and open the part, route or file in the app; a coding agent asks through archdoc mcp",
 	"history":   "run archdoc <path>: every version is in the app, under Changes",
 	"runs":      "run archdoc <path>: every run that used the network is in the app, under What left this machine",
-	"label":     "run archdoc <path>, then Enrich with AI in the app",
-	"explain":   "run archdoc <path>, then Enrich with AI in the app",
-	"interpret": "run archdoc <path>, then Enrich with AI in the app: Explain the whole system",
+	"label":     "run archdoc <path>, then Enhance with AI in the app",
+	"explain":   "run archdoc <path>, then Enhance with AI in the app",
+	"interpret": "run archdoc <path>, then Enhance with AI in the app: the whole system",
 }
 
 func lookupCommand(name string) (command, bool) {

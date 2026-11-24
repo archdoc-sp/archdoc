@@ -22,7 +22,7 @@ export function NetworkRuns(props: { route: Route; go: (r: Partial<Route>, o?: {
         <Eyebrow>Network runs · what left the machine</Eyebrow>
         <p className="statement">archdoc has never sent anything from this repository.</p>
         <p className="lede-quiet">
-          Every run so far was offline. archdoc calls out only when asked to, with Enrich with AI,
+          Every run so far was offline. archdoc calls out only when asked to, with Enhance with AI,
           and when it does, each request appears here exactly as it went out — including the ones that failed.
         </p>
       </div>

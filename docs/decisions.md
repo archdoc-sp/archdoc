@@ -1728,3 +1728,22 @@ The plan's Enhance with AI (the platform's `docs/local-version.md` §14.3, §14.
   latest version by model, whether the whole system explains this architecture, and the parts an
   enhancement would ask about now — *the 4 new parts*.
 → `enhanced.go`; `internal/semantic/explain.go` (`Remembered`); `internal/serve/where.go` (`aiEnhanced`); `TestAnAnswerKeepsTheModelThatWroteIt`, `TestExplainAgainAsksEveryPartAnew`, `TestTheButtonSaysWhatAIWroteAndWhatIsMissing`
+
+**2026-11-24 — Enhance with AI, in the app**
+The plan's §14.8 step 3, built from `design/Enhance with AI.dc.html` as the user settled it (§14.9).
+- **One button** (`web/app/src/shell/Enhance.tsx`), last in the bar: its faces from `/api/ai/enhanced`
+  and `/api/updating` — *new* (filled, ✦), *done*, *N left*, *running* (from the progress the engine
+  now reports: "writing what each part does · 12 of 40"), *failed*. It opens the form (from the dry
+  run, as before, with `again`), the done state, running with Stop, the failure, and **Where AI runs**
+  (`/api/ai`, `/api/ai/where`). The status menu lost Enrich; `NotExplained` lost its link; a part's
+  "No description" shows only when the rest is enhanced; Home has `FirstNotice`; the marks band waits
+  for the first enhancement on this machine.
+- **Checked on the user's machine, not in CI**: petclinic enhanced end to end with `gpt-oss:20b`
+  through the app in headless Chrome — 8 minutes, free; Stop part-way, then *Write about the part
+  left* (one part, a minute). Two fixes came of it: "N new" read as "added since" for a part the model
+  had not answered (now *N left*, "added since, or not answered last time"), and the time estimate
+  now counts what is asked (about 20 s a part with gpt-oss:20b) rather than a flat five minutes.
+- **Not as drawn**: on a phone the button stays in the bar with its sign alone, and what it opens is
+  a sheet from the bottom, rather than moving into the drawer; the platform's *being written* face
+  waits for the hosted pipeline to say so.
+→ `web/app/src/shell/Enhance.tsx`, `TopBar.tsx`, `Update.tsx`, `Notice.tsx`, `Rail.tsx`; `screens/Overview.tsx`, `Component.tsx`, `explained/Explained.tsx`; `styles/shell.css`, `tokens.css`; `generate.go` (progress); "Enrich" → "Enhance" in every message

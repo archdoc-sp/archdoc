@@ -41,15 +41,15 @@ func TestMistakesAreUsageErrorsThatSayWhatToDo(t *testing.T) {
 	}{
 		{[]string{"genrate", "."}, `did you mean "generate"`},
 		{[]string{"generate", "--verbsoe", "."}, "did you mean --verbose"},
-		{[]string{"generate", "--label", "."}, "Enrich with AI"},
-		{[]string{"generate", "--explain", "."}, "Enrich with AI"},
+		{[]string{"generate", "--label", "."}, "Enhance with AI"},
+		{[]string{"generate", "--explain", "."}, "Enhance with AI"},
 		{[]string{"generate", "--explain-gaps", "."}, "renamed: --gaps"},
 		{[]string{"diff", ".", "HEAD", "--fromm", "x"}, "has no flag --fromm"},
 		{[]string{"export", "."}, "--site"},
 		// A command the app does now says where its work went.
 		{[]string{"show", ".", "db"}, "open the part, route or file in the app"},
-		{[]string{"label", "."}, "Enrich with AI"},
-		{[]string{"interpret", "."}, "Explain the whole system"},
+		{[]string{"label", "."}, "Enhance with AI"},
+		{[]string{"interpret", "."}, "Enhance with AI in the app: the whole system"},
 		{[]string{"library"}, "run archdoc on its own"},
 		{[]string{"help", "history"}, "under Changes"},
 		// A path that is not there is not taken for a command.

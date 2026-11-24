@@ -604,7 +604,7 @@ export interface AskPreview {
   remembered_at?: string
 }
 
-/** What one paid run of Enrich with AI would send, from a dry run of the pipeline. */
+/** What one paid run of Enhance with AI would send, from a dry run of the pipeline. */
 export interface UpdateAsk {
   what: 'label' | 'explain' | 'interpret'
   model: string
@@ -615,7 +615,7 @@ export interface UpdateAsk {
   known: boolean
 }
 
-/** What Enrich with AI would send and cost; key is whether a model can be asked from where archdoc was started — a key, or a local model. */
+/** What Enhance with AI would send and cost; key is whether a model can be asked from where archdoc was started — a key, or a local model. */
 export interface UpdatePreview {
   asks: UpdateAsk[]
   key: boolean
@@ -631,7 +631,53 @@ export interface UpdateEnd {
   error?: string
   version?: number
   changed: boolean
+  /** The person stopped it; what was written before is kept. */
+  stopped?: boolean
   log?: string
+}
+
+/** Where AI runs (Enhance with AI): online, Claude on the person's key, or a model on this machine — and who decided. */
+export interface AIChoice {
+  where: 'online' | 'local'
+  url?: string
+  model?: string
+  /** default: nothing chosen; settings: chosen in the app; environment: ARCHDOC_MODEL_URL, which the app can't change. */
+  by: 'default' | 'settings' | 'environment'
+}
+
+/** What this machine has for AI: a key where archdoc started, and the local model servers with their models. */
+export interface AIFound {
+  key: boolean
+  servers: { kind: 'ollama' | 'lmstudio'; name: string; url: string; models: { name: string; bytes?: number; note?: string }[] }[]
+}
+
+/** GET /api/ai: where AI runs, what was found, and whether a request could be sent. */
+export interface AIWhere {
+  can: boolean
+  choice?: AIChoice
+  found?: AIFound
+  ready?: boolean
+}
+
+/** One run that asked a model, as .archdoc/enhanced.json keeps it. */
+export interface Enhancement {
+  at: string
+  where: 'online' | 'local'
+  models: string[]
+  cost: number
+  cost_known: boolean
+  descriptions?: number
+  parts?: number
+  system?: boolean
+}
+
+/** GET /api/ai/enhanced: the enhancements, newest first; what AI wrote of the latest version, by model; and what is missing. */
+export interface Enhanced {
+  history: Enhancement[]
+  descriptions?: { count: number; by: Record<string, number> }
+  parts?: { count: number; of?: number; stale?: number; by: Record<string, number> }
+  system?: { current: boolean; by: string[]; features: number; review: number }
+  missing?: { parts: { id: string; name: string }[] }
 }
 
 /** Where a request goes when the server does not say: Claude, on the person's key. */
@@ -699,7 +745,7 @@ export interface PlanCheck {
 }
 
 // ——— the system explained ———
-// What Enrich with AI's Explain the whole system (and the website's Explaining phase) made of a version: the engine's
+// What Enhance with AI's whole system (and the website's Explaining phase) made of a version: the engine's
 // Interpretation, read at /api/interpretation. Every claim cites facts by their IDs and carries its
 // mark; the app computes nothing it did not store.
 

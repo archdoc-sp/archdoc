@@ -262,7 +262,7 @@ function Passport({
               <>
                 {' '}
                 <TruthMark state="unresolved" /> Those facts have changed since: this is the last answer, kept until{' '}
-                Enrich with AI asks again.
+                Enhance with AI asks again.
               </>
             )}
           </p>

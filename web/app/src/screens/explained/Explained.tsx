@@ -1,10 +1,10 @@
+import { aiHint, useEnhanced } from '../../shell/Enhance'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Interpretation, Model, ModelResponse, Scenario, SceneResponse, Summary, Version } from '../../api'
 import { useApi } from '../../api'
 import type { Route } from '../../route'
 import { Failure, Loading, TruthMark } from '../../ui/marks'
 import { useCapabilities } from '../../source'
-import { openEnrich } from '../../shell/Update'
 import { ViewDiagram } from '../explorer/ViewDiagram'
 import { ReturnVisit } from '../home/ReturnVisit'
 import type { Highlight } from '../explorer/scene'
@@ -32,10 +32,15 @@ type Go = (r: Partial<Route>, o?: { keep?: boolean; replace?: boolean }) => void
 const q = (version: number | null) => (version ? `?version=${version}` : '')
 const qa = (version: number | null) => (version ? `&version=${version}` : '')
 
-/** A claim's mark, and the line that says what it is: written by AI from the facts, each one cited. */
-export function AIMark({ line }: { line?: string }) {
+/**
+ * A claim's mark, and the line that says what it is: written by AI from the facts, each one cited.
+ * Pointing at it says which model, where and when (§14.9): "Written by AI · gpt-oss:20b, on this
+ * machine · 24 Nov".
+ */
+export function AIMark({ line, by }: { line?: string; by?: string }) {
+  const enhanced = useEnhanced()
   return (
-    <span className="written-by-ai">
+    <span className="written-by-ai" title={by ? aiHint(by, enhanced?.history) : undefined}>
       <TruthMark state="interpreted" /> {line ?? 'Written by AI from the facts'}
     </span>
   )
@@ -58,7 +63,8 @@ export function Cites({ ids, model, it, go }: { ids: string[]; model: Model; it:
 
 /**
  * A version with no explanation (§4.8, the state without AI): why, in one sentence, and that what
- * archdoc proves stands without it. Locally, the button that explains it: Enrich with AI.
+ * archdoc proves stands without it. Locally it names the button that explains it, Enhance with AI — the
+ * one place AI is started (§14.1).
  */
 export function NotExplained({ why, go, onFeatures }: { why?: string; go: Go; onFeatures?: boolean }) {
   const can = useCapabilities()
@@ -68,13 +74,10 @@ export function NotExplained({ why, go, onFeatures }: { why?: string; go: Go; on
       <TruthMark state="proven" />
       <span>
         {plain} Everything here is proven from the code; the explanations written by AI are absent.
-        {can.update && (!why || /Enrich with AI/.test(why)) && (
+        {can.update && (!why || /Enhance with AI/.test(why)) && (
           <>
             {' '}
-            <button className="link-btn" onClick={openEnrich}>
-              Explain it with AI…
-            </button>
-            <span className="muted"> about a cent, on your key; it says what it sends first.</span>
+            <strong>Enhance with AI</strong>, at the top, writes it.
           </>
         )}{' '}
         {!onFeatures && (
@@ -167,7 +170,7 @@ export function Tour(props: { it: Interpretation; summary: Summary; version: num
         <p className="tour-thesis interp-sentence">{it.thesis.text}</p>
         <Cites ids={it.thesis.cites ?? []} model={model} it={it} go={go} />
         <div className="tour-mark">
-          <AIMark line="Written by AI from the facts · every sentence opens onto what it rests on" />
+          <AIMark line="Written by AI from the facts · every sentence opens onto what it rests on" by={it.calls?.at(-1)?.model} />
           <button className="link-btn" onClick={() => go({ screen: 'written' })}>
             How much can you trust it? →
           </button>
@@ -291,7 +294,7 @@ export function Review(props: { it?: Interpretation; missing?: string; version: 
       <p className="lede">
         {review.length} {review.length === 1 ? 'point' : 'points'}, reading the same facts: {review.length - questions} the facts show, {questions} they cannot settle.
       </p>
-      <AIMark line="Written by AI from the facts · each point names what it rests on" />
+      <AIMark line="Written by AI from the facts · each point names what it rests on" by={props.it?.calls?.at(-1)?.model} />
       <Points points={review} model={model} it={props.it} go={props.go} />
     </div>
   )

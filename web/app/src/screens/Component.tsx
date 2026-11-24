@@ -1,3 +1,4 @@
+import { aiHint, enhancedAny, useEnhanced } from '../shell/Enhance'
 import type { ModelResponse } from '../api'
 import { componentLevel, dataLevel, useApi } from '../api'
 import type { Route } from '../route'
@@ -5,6 +6,7 @@ import { Cite } from '../ui/Cite'
 import { KindTile } from '../ui/KindTile'
 import { Eyebrow, Failure, Loading, TruthMark } from '../ui/marks'
 import { Gone } from './Gone'
+import { useCapabilities } from '../source'
 
 /**
  * A component's page (surface-spec §5.4, F-19): what this part of the system is, where it is in
@@ -14,6 +16,8 @@ import { Gone } from './Gone'
 export function Component(props: { version: number | null; route: Route; go: (r: Partial<Route>) => void }) {
   const q = props.version ? `?version=${props.version}` : ''
   const m = useApi<ModelResponse>(`/api/model${q}`)
+  const can = useCapabilities()
+  const enhanced = useEnhanced()
   if (m.error) return <Failure error={m.error} />
   if (!m.data) return <Loading what="the component" />
   const model = m.data.model
@@ -86,15 +90,24 @@ export function Component(props: { version: number | null; route: Route; go: (r:
             </div>
           ))}
           <p className="small muted">
-            Written by {explanation.provenance.note} from the facts on this page; every sentence cites them.
-            {explanation.stale && ' Those facts have changed since: this is the last answer, kept until Enrich with AI asks again.'}
+            {aiHint(explanation.provenance.note, enhanced?.history)} — from the facts on this page; every sentence cites them.
+            {explanation.stale && ' Those facts have changed since: this is the last answer, kept until Enhance with AI asks again.'}
           </p>
         </section>
       ) : (
-        <p className="lede-quiet">
-          No description: nothing in the code states one, and no model has been asked. Enrich with AI asks, and every sentence it
-          keeps cites the facts below.
-        </p>
+        // Said here only when the rest of the version is enhanced and this part isn't — added since. A
+        // version nothing was written for says so once, on its pages, not on every part (§14.9).
+        can.update &&
+        enhancedAny(enhanced) && (
+          <div className="enh-notice" role="note">
+            <span className="enh-square" aria-hidden="true" />
+            <div>
+              <span>
+                <strong>No description:</strong> nothing in the code states one. <strong>Enhance with AI</strong>, at the top, writes it.
+              </span>
+            </div>
+          </div>
+        )
       )}
 
       <div className="component-grid">

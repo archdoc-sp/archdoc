@@ -6,6 +6,17 @@ what is different for a user.
 
 ## Unreleased
 
+- **Enhance with AI: one button for everything AI does**, last in the top bar — filled until the
+  first enhancement, then *◇ Enhanced · Haiku*, *Enhancing… 12 of 40* while it runs, *N left* when parts
+  aren't written about, *Enhancing failed*. It opens what it would write, send, cost and take before
+  anything is sent; **Where AI runs** — online with Claude, or a model on this machine, each with
+  what was found and its next step, the choice remembered; afterwards which model wrote what, and
+  when, *Write about the parts left*, *Enhance again*, and **Stop** while it runs. Home says the
+  first time that the docs come from the code alone. *Enrich with AI* is gone from the status menu,
+  which keeps Update and Every version; the pages' notes name the button instead of a link of their
+  own; a part says it has no description only when the rest is enhanced. Banners take one look per
+  kind: a status strip, a warning strip in ochre, a notice in the page. Elsewhere than this machine
+  the button only says what was written, by which model.
 - **A local model can answer instead of Claude.** With `ARCHDOC_MODEL_URL` (an OpenAI-compatible
   server: Ollama, LM Studio, llama.cpp, vLLM) and `ARCHDOC_MODEL` set where archdoc starts, every AI
   request goes there: labels, what each part does, the whole system explained, Ask and the plan

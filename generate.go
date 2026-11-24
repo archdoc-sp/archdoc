@@ -195,7 +195,7 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 	}
 
 	// The semantic layer is opt-in and runs before the rules are applied, so a person's
-	// correction always overrides a model's suggestion. Without labels asked for (Enrich with AI) no
+	// correction always overrides a model's suggestion. Without labels asked for (Enhance with AI) no
 	// request is made and the diagram is complete anyway — that is AC-2.
 	labels, err := loadLabels(facts.Root)
 	if err != nil {
@@ -210,7 +210,7 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 		if again, res := validate.Apply(m, recalled); res.OK() {
 			m = again
 		} else {
-			fmt.Fprintf(out, "remembered labels no longer fit the model and were left out — Enrich with AI, in the app, writes new ones\n")
+			fmt.Fprintf(out, "remembered labels no longer fit the model and were left out — Enhance with AI, in the app, writes new ones\n")
 		}
 	}
 	if o.Label != nil {
@@ -227,6 +227,7 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 	enh := newEnhancing()
 	defer enh.write(facts.Root, out)
 	if o.Label != nil && !o.DryRun {
+		progress(Progress{Doing: "writing the descriptions", Found: found(m)})
 		rec := &semantic.Recorder{}
 		started := time.Now()
 		labelled, rep, err := semantic.Label(ctx, semantic.New(o.Label.Model, semantic.Schema(), 16000, "medium", rec), o.Label.Model, m)
@@ -299,6 +300,14 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 			if !o.DryRun {
 				rec = &semantic.Recorder{}
 				asker = semantic.New(semantic.ExplainModel, semantic.ExplainSchema(), semantic.ExplainMaxTokens, "low", rec)
+				// Each request says how far along the run is, for Enhance with AI's "12 of 40". A
+				// corrected answer is a request too, so the count stops at the parts planned.
+				ask, total, asked := asker, len(plans), 0
+				asker = func(ctx context.Context, system string, turns []semantic.Turn) (semantic.Reply, error) {
+					asked = min(asked+1, total)
+					progress(Progress{Doing: fmt.Sprintf("writing what each part does · %d of %d", asked, total), Found: found(m)})
+					return ask(ctx, system, turns)
+				}
 			}
 		}
 	}
@@ -347,7 +356,7 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 				fmt.Fprintf(out, "no usable answer for %d, left unexplained: %s\n", len(xrep.Unanswered), strings.Join(xrep.Unanswered, ", "))
 			}
 			if xrep.Stopped != "" {
-				fmt.Fprintf(out, "asking stopped %s — what was answered before is kept; Enrich with AI again asks for the rest\n", xrep.Stopped)
+				fmt.Fprintf(out, "asking stopped %s — what was answered before is kept; Enhance with AI again asks for the rest\n", xrep.Stopped)
 			}
 			if c, ok := semantic.Cost(xrep.Model, xrep.InputTokens, xrep.OutputTokens); ok {
 				fmt.Fprintf(out, "sent %d request(s), %d bytes — names, paths and the code's own route summaries, no code · $%.4f\n", len(rec.Exchanges()), rec.Bytes(), c)
@@ -563,6 +572,7 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 	}
 
 	if interpret != nil {
+		progress(Progress{Doing: "explaining the whole system", Found: found(m)})
 		it, err := interpretIn(ctx, facts.Root, root, m, *interpret, out)
 		if it != nil {
 			for _, c := range it.Calls {

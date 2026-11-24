@@ -1,0 +1,775 @@
+import { useEffect, useState } from 'react'
+import type { AIWhere, Enhanced, Interpretation, UpdateAsk, UpdatePreview } from '../api'
+import { anthropic } from '../api'
+import type { Route } from '../route'
+import { dollars } from '../screens/Ask'
+import type { Source } from '../source'
+import { useCapabilities, useSource } from '../source'
+import { copyText } from './copy'
+import type { Updating } from './updating'
+import { lookNow, useUpdating } from './updating'
+
+/**
+ * Enhance with AI (the platform's docs/local-version.md §14; design/Enhance with AI.dc.html): one
+ * button, last in the top bar, for everything AI does — writing, writing again, choosing where AI
+ * runs, and saying what was written and by which model. Nothing else on a page starts AI; the notes
+ * that say something is missing name this button. Nothing is sent until the person presses Enhance,
+ * and every state that can send says first what it sends, where, and roughly what it costs.
+ *
+ * On this machine it does all of that. Elsewhere archdoc explains every version it publishes, so
+ * the same place only says what was written, by which model.
+ */
+
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
+const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '')
+
+/** A model by the name a person knows it: Haiku, Sonnet; a local model by its own. */
+export function shortModel(m?: string): string {
+  if (!m) return ''
+  const claude = /^claude-(haiku|sonnet|opus)/.exec(m)
+  return claude ? claude[1][0].toUpperCase() + claude[1].slice(1) : m
+}
+
+/** Where a model ran, in the words the button uses. */
+export const whereOf = (m?: string) => (m?.startsWith('claude-') ? 'online' : 'on this machine')
+
+/** The hint on a ◇ a model wrote: "Written by AI · gpt-oss:20b, on this machine · 24 Nov". */
+export function aiHint(model?: string, history?: Enhanced['history']): string {
+  if (!model) return 'Written by AI'
+  const when = history?.find((e) => e.models.includes(model))?.at
+  return `Written by AI · ${shortModel(model)}, ${whereOf(model)}${when ? ` · ${day(when)}` : ''}`
+}
+
+/** Did AI write anything of the latest version? */
+export function enhancedAny(e?: Enhanced): boolean {
+  return !!e && ((e.descriptions?.count ?? 0) > 0 || (e.parts?.count ?? 0) > 0 || !!e.system)
+}
+
+// A part by its full name — "customers-service/model" — since parts of different apps share short ones.
+const partName = (p: { id: string; name: string }) => p.id.replace(/^cmp:/, '') || p.name
+
+// The model that wrote most of what is there: the whole system's, else the parts', else the descriptions'.
+function mainModel(e?: Enhanced): string | undefined {
+  const top = (by?: Record<string, number>) => Object.entries(by ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0]
+  return e?.system?.by[0] ?? top(e?.parts?.by) ?? top(e?.descriptions?.by)
+}
+
+// ——— What AI wrote, read once per repository and again when an update ends ———
+
+interface EnhancedWatch {
+  state?: Enhanced
+  listeners: Set<(e: Enhanced) => void>
+  seen?: string
+}
+const enhancedWatches = new Map<Source, EnhancedWatch>()
+
+async function loadEnhanced(source: Source, w: EnhancedWatch) {
+  try {
+    const e: Enhanced = await (await source.get('/api/ai/enhanced')).json()
+    w.state = e
+    w.listeners.forEach((l) => l(e))
+  } catch {
+    /* the connection's notice says so */
+  }
+}
+
+/** What AI wrote of the latest version, on this machine; undefined elsewhere, or until it is read. */
+export function useEnhanced(): Enhanced | undefined {
+  const source = useSource()
+  const can = useCapabilities()
+  const updating = useUpdating()
+  const [e, setE] = useState<Enhanced | undefined>(() => enhancedWatches.get(source)?.state)
+  const ended = updating?.last?.finished ?? ''
+  useEffect(() => {
+    if (!can.update) return
+    let w = enhancedWatches.get(source)
+    if (!w) {
+      w = { listeners: new Set() }
+      enhancedWatches.set(source, w)
+    }
+    w.listeners.add(setE)
+    if (w.state) setE(w.state)
+    if (!w.state || w.seen !== ended) {
+      w.seen = ended
+      void loadEnhanced(source, w)
+    }
+    return () => {
+      w.listeners.delete(setE)
+    }
+  }, [can.update, source, ended])
+  return e
+}
+
+// ——— The button ———
+
+type Face = 'new' | 'done' | 'added' | 'run' | 'fail'
+
+function faceOf(e: Enhanced | undefined, u: Updating | undefined): Face {
+  if (u?.running && u.mine && u.ai) return 'run'
+  const last = u?.last
+  if (last?.ai && last.error && !last.stopped && (!e?.history[0] || Date.parse(last.finished) > Date.parse(e.history[0].at))) return 'fail'
+  if (!enhancedAny(e)) return 'new'
+  return e?.missing?.parts.length ? 'added' : 'done'
+}
+
+// "writing what each part does · 12 of 40" → 12, 40
+function progressOf(doing?: string): { n: number; of: number } | undefined {
+  const m = /(\d+) of (\d+)/.exec(doing ?? '')
+  return m ? { n: +m[1], of: +m[2] } : undefined
+}
+
+/** The sign on the button: a line-drawn sparkle, in the button's colour (§14.9). What AI wrote keeps ◇. */
+export function Sparkle() {
+  return (
+    <svg className="enh-sparkle" aria-hidden="true" width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round">
+      <path d="M7 1.2l1.4 4.4L12.8 7 8.4 8.4 7 12.8 5.6 8.4 1.2 7l4.4-1.4z" />
+    </svg>
+  )
+}
+
+const Diamond = () => <span className="enh-diamond" aria-hidden="true" />
+
+/**
+ * The button in the top bar. On this machine it opens everything AI does; elsewhere, given the
+ * version's explanation, it says what was written and by which model.
+ */
+export function EnhanceButton(props: { go: (r: Partial<Route>) => void; it?: Interpretation; open: boolean; onToggle: () => void; onClose: () => void }) {
+  const can = useCapabilities()
+  const enhanced = useEnhanced()
+  const updating = useUpdating()
+
+  if (!can.update) {
+    // Elsewhere: archdoc explains what it publishes. A version not yet explained has no button.
+    const by = props.it?.calls?.map((c) => c.model).find(Boolean)
+    if (!props.it || !by) return null
+    return (
+      <div className="pop-anchor enh-anchor">
+        <button className={`btn btn-outline enh-btn ${props.open ? 'on' : ''}`} onClick={props.onToggle} aria-expanded={props.open} aria-label={`Enhanced with AI by ${shortModel(by)}. Details`}>
+          <Diamond />
+          <span className="enh-label">
+            Enhanced · <span className="enh-model">{shortModel(by)}</span>
+          </span>
+        </button>
+        {props.open && (
+          <div className="pop enh-pop" role="dialog" aria-label="Enhanced with AI">
+            <PopHead title="Enhanced with AI" sign="dia" onClose={props.onClose} />
+            <p className="enh-strong">Enhanced with AI by {shortModel(by)} when this version was published.</p>
+            <div className="pop-q">What it wrote</div>
+            <ul className="enh-wrote">
+              <li>
+                <Diamond /> The whole system: what it’s for, {props.it.features.length} features, key scenarios, a review of {props.it.review?.length ?? 0} points
+              </li>
+            </ul>
+            <p className="enh-sub">archdoc explains every version it publishes. There is nothing to set up, choose or pay.</p>
+            <div className="pop-actions enh-actions">
+              <button className="btn btn-outline" onClick={props.onClose}>
+                Close
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  const face = faceOf(enhanced, updating)
+  const p = progressOf(updating?.doing)
+  const model = mainModel(enhanced)
+  return (
+    <div className="pop-anchor enh-anchor">
+      <button
+        className={`btn enh-btn ${face === 'new' ? 'btn-ink enh-new' : 'btn-outline'} ${face === 'fail' ? 'enh-fail' : ''} ${props.open ? 'on' : ''}`}
+        onClick={props.onToggle}
+        aria-expanded={props.open}
+      >
+        {face === 'fail' ? <span className="enh-warn" aria-hidden="true">⚠</span> : face === 'new' ? <Sparkle /> : <Diamond />}
+        <span className="enh-label">
+          {face === 'new' && 'Enhance with AI'}
+          {face === 'run' && (
+            <>
+              Enhancing…{p && <span className="enh-model mono"> {p.n} of {p.of}</span>}
+            </>
+          )}
+          {face === 'fail' && 'Enhancing failed'}
+          {(face === 'done' || face === 'added') && (
+            <>
+              Enhanced · <span className={`enh-model ${/[:\d]/.test(shortModel(model)) ? 'mono' : ''}`}>{shortModel(model)}</span>
+            </>
+          )}
+        </span>
+        {face === 'added' && <span className="enh-new-count">{enhanced?.missing?.parts.length} left</span>}
+        {face === 'run' && (
+          <span className="enh-bar" aria-hidden="true">
+            <span style={{ width: p ? `${Math.round((100 * p.n) / p.of)}%` : '30%' }} className={p ? '' : 'enh-ind'} />
+          </span>
+        )}
+      </button>
+      {props.open && <EnhancePop face={face} enhanced={enhanced} updating={updating} go={props.go} onClose={props.onClose} />}
+    </div>
+  )
+}
+
+function PopHead(props: { title: string; sign: 'spk' | 'dia' | 'none'; onClose: () => void }) {
+  return (
+    <div className="enh-head">
+      {props.sign === 'spk' ? <Sparkle /> : props.sign === 'dia' ? <Diamond /> : null}
+      <span className="enh-title">{props.title}</span>
+      <button className="enh-close" onClick={props.onClose} aria-label="Close">
+        ×
+      </button>
+    </div>
+  )
+}
+
+// ——— What the button opens ———
+
+type View = { kind: 'main' } | { kind: 'form'; again: boolean; only?: UpdateAsk['what'][] } | { kind: 'where'; back: View }
+
+function EnhancePop(props: { face: Face; enhanced?: Enhanced; updating?: Updating; go: (r: Partial<Route>) => void; onClose: () => void }) {
+  const source = useSource()
+  const [where, setWhere] = useState<AIWhere | undefined>()
+  const [view, setView] = useState<View>({ kind: 'main' })
+  const look = () =>
+    source
+      .get('/api/ai')
+      .then((r) => r.json())
+      .then(setWhere, () => setWhere({ can: false }))
+  useEffect(() => {
+    void look()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source])
+
+  const close = props.onClose
+  if (!where) return <Pop onClose={close} title="Enhance with AI" sign="spk"><p className="enh-sub">Looking at what this machine has for AI…</p></Pop>
+
+  if (view.kind === 'where' || (!where.ready && props.face !== 'run')) {
+    return (
+      <Pop onClose={close} title="Enhance with AI" sign="spk">
+        <WhereAIRuns
+          where={where}
+          ready={!!where.ready}
+          onChosen={setWhere}
+          onLook={look}
+          onDone={view.kind === 'where' ? () => setView(view.back) : close}
+          doneLabel={view.kind === 'where' ? 'Done' : 'Close'}
+        />
+      </Pop>
+    )
+  }
+  const changeWhere = () => setView({ kind: 'where', back: view })
+
+  if (props.face === 'run') return <Running updating={props.updating} where={where} onClose={close} />
+  if (view.kind === 'form' || props.face === 'new')
+    return (
+      <Form
+        again={view.kind === 'form' && view.again}
+        only={view.kind === 'form' ? view.only : undefined}
+        enhanced={props.enhanced}
+        where={where}
+        onChange={changeWhere}
+        onCancel={props.face === 'new' ? close : () => setView({ kind: 'main' })}
+        onStarted={() => setView({ kind: 'main' })}
+        go={props.go}
+        close={close}
+      />
+    )
+  if (props.face === 'fail')
+    return (
+      <Pop onClose={close} title="Enhancing failed" sign="none">
+        <div className="enh-warning" role="alert">
+          <span aria-hidden="true">⚠</span>
+          <div>
+            <strong>{failure(props.updating?.last?.error)}</strong>
+            <span className="enh-sub">{props.enhanced && enhancedAny(props.enhanced) ? 'What was written before it stopped is kept.' : 'Nothing was written; the page is as it was.'}</span>
+          </div>
+        </div>
+        <WhereLine where={where} onChange={changeWhere} />
+        <div className="pop-actions enh-actions">
+          <button className="link-btn" onClick={() => props.go({ screen: 'runs' })}>
+            What left this machine →
+          </button>
+          <span className="enh-spacer" />
+          <button className="btn btn-outline" onClick={close}>
+            Close
+          </button>
+          <button className="btn btn-ink" onClick={() => setView({ kind: 'form', again: false })}>
+            Try again
+          </button>
+        </div>
+      </Pop>
+    )
+  return <Done enhanced={props.enhanced} where={where} onChange={changeWhere} onAgain={(only) => setView({ kind: 'form', again: !only, only })} go={props.go} close={close} />
+}
+
+function Pop(props: { title: string; sign: 'spk' | 'dia' | 'none'; onClose: () => void; children: React.ReactNode }) {
+  return (
+    <div className="pop enh-pop" role="dialog" aria-label={props.title}>
+      <PopHead title={props.title} sign={props.sign} onClose={props.onClose} />
+      {props.children}
+    </div>
+  )
+}
+
+/** A failure in one plain sentence: what happened, and that it cost nothing where it didn't. */
+function failure(error?: string): string {
+  if (!error) return 'Enhancing stopped.'
+  if (/no valid Anthropic credentials|refused the key/.test(error)) return 'Anthropic refused the key. This try cost nothing.'
+  // The engine's own lead-ins say which step failed; the cause after them is what to act on.
+  const cause = error.replace(/^(labelling failed, nothing written|explaining failed, nothing written|the explanation failed; the documentation is written): /, '')
+  return cause[0].toUpperCase() + cause.slice(1) + (cause.endsWith('.') ? '' : '.')
+}
+
+/** Where AI runs, in one line, with Change. */
+function WhereLine(props: { where: AIWhere; onChange: () => void }) {
+  const c = props.where.choice
+  const local = c?.where === 'local'
+  const server = props.where.found?.servers.find((s) => c?.url && s.url === c.url)?.name ?? 'a server'
+  return (
+    <div className="enh-where">
+      <span className="enh-muted">Where AI runs</span>
+      <strong>{local ? 'On this machine' : 'Online — Claude'}</strong>
+      <span className="enh-ok">{local ? `✓ ${server} · ${c?.model}` : props.where.found?.key ? '✓ Key found' : ''}</span>
+      {c?.by === 'environment' ? (
+        <span className="enh-muted">set in the terminal</span>
+      ) : (
+        <button className="link-btn enh-change" onClick={props.onChange}>
+          Change
+        </button>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Roughly how long, from what was measured on 24 Nov: online, under a minute; on this machine with
+ * gpt-oss:20b, about a minute for the descriptions, 20 s a part, and two to five minutes for the whole
+ * system (petclinic, 8 min in all) — qwen3:14b about half as fast again.
+ */
+function timeOf(where: AIWhere, chosen: UpdateAsk[]): string {
+  if (where.choice?.where !== 'local') return 'under a minute'
+  const m = where.choice.model ?? ''
+  let s = 0
+  for (const a of chosen) s += a.what === 'label' ? 60 : a.what === 'explain' ? 20 * a.requests : 180
+  if (m.startsWith('qwen3')) s *= 1.5
+  const min = Math.max(1, Math.round(s / 60))
+  return `about ${min} minute${min === 1 ? '' : 's'} with ${m}`
+}
+
+const jobs: Record<UpdateAsk['what'], { title: string; sub: string }> = {
+  label: { title: 'Descriptions', sub: 'One line for each part whose code states none' },
+  explain: { title: 'What each part does', sub: 'From its routes, jobs, tables and calls' },
+  interpret: { title: 'The whole system', sub: 'What it’s for, its features, key scenarios, a review' },
+}
+
+/** What to write, what it sends, where, and what it should cost and take — then Enhance. */
+function Form(props: {
+  again: boolean
+  only?: UpdateAsk['what'][]
+  enhanced?: Enhanced
+  where: AIWhere
+  onChange: () => void
+  onCancel: () => void
+  onStarted: () => void
+  go: (r: Partial<Route>) => void
+  close: () => void
+}) {
+  const source = useSource()
+  const [preview, setPreview] = useState<{ data?: UpdatePreview; error?: string }>({})
+  const [off, setOff] = useState<Partial<Record<UpdateAsk['what'], boolean>>>(() =>
+    props.only ? Object.fromEntries((['label', 'explain', 'interpret'] as const).filter((w) => !props.only!.includes(w)).map((w) => [w, true])) : {},
+  )
+  const [start, setStart] = useState<{ asking?: boolean; error?: string }>({})
+  const choice = props.where.choice
+
+  useEffect(() => {
+    let live = true
+    setPreview({})
+    source.act<UpdatePreview>('/api/update/preview', { label: true, explain: true, interpret: true, again: props.again }).then(
+      (data) => live && setPreview({ data }),
+      (e) => live && setPreview({ error: message(e) }),
+    )
+    return () => {
+      live = false
+    }
+  }, [source, props.again, choice?.where, choice?.model])
+
+  const title = props.again ? 'Enhance again' : 'Enhance with AI'
+  if (preview.error)
+    return (
+      <Pop onClose={props.close} title={title} sign="spk">
+        <p className="pop-note" role="alert">{`What it would send couldn’t be worked out: ${preview.error}`}</p>
+      </Pop>
+    )
+  if (!preview.data)
+    return (
+      <Pop onClose={props.close} title={title} sign="spk">
+        <p className="enh-sub">Working out what it would send — archdoc reads the repository first, free and offline…</p>
+      </Pop>
+    )
+
+  const { asks, to = anthropic } = preview.data
+  const chosen = asks.filter((a) => !off[a.what])
+  const total = { usd: chosen.reduce((n, a) => n + a.usd, 0), known: chosen.every((a) => a.known) }
+  const local = choice?.where === 'local'
+  const before = mainModel(props.enhanced)
+  const now = local ? choice?.model : undefined
+  const replacing = props.again && before && (local ? now !== before : !before.startsWith('claude-'))
+
+  const send = async () => {
+    setStart({ asking: true })
+    try {
+      const agreed = Object.fromEntries(chosen.map((a) => [a.what, a]))
+      await source.act('/api/update', { label: !!agreed.label, explain: !!agreed.explain, interpret: !!agreed.interpret, again: props.again, agreed })
+      lookNow(source)
+      props.onStarted()
+    } catch (e) {
+      setStart({ asking: false, error: message(e) })
+    }
+  }
+
+  return (
+    <Pop onClose={props.close} title={title} sign="spk">
+      {replacing ? (
+        <p className="enh-box">
+          {title} with {local ? `${now}, on this machine` : 'Claude, online'} — it replaces what {shortModel(before)} wrote. {shortModel(before)}’s answers stay in the run log.
+        </p>
+      ) : (
+        !props.again && <p className="enh-sub">Writes what the code can’t say. Nothing is sent until you press Enhance.</p>
+      )}
+      <div className="pop-q">What it writes</div>
+      {asks.length === 0 && <p className="enh-sub">Nothing to write: every part has an answer for what it is now, and the whole system is explained for this architecture.</p>}
+      {asks.map((a) => (
+        <label key={a.what} className="enh-check">
+          <input type="checkbox" checked={!off[a.what]} onChange={(e) => setOff((o) => ({ ...o, [a.what]: !e.target.checked }))} />
+          <span>
+            <span className="enh-strong">{jobs[a.what].title}</span>
+            <span className="enh-sub">
+              {a.what === 'explain' && !props.again && enhancedAny(props.enhanced) && props.enhanced?.missing?.parts.length
+                ? `Only what isn’t written about yet: ${props.enhanced.missing.parts.map(partName).join(', ')}`
+                : jobs[a.what].sub}
+            </span>
+          </span>
+        </label>
+      ))}
+      {chosen.length > 0 && (
+        <div className="enh-box enh-sends">
+          <span aria-hidden="true">⇥</span>
+          <span>
+            {local ? 'Nothing leaves this machine.' : `Sends names, paths and the code’s own summaries — no code — to ${to}.`}
+            <span className="enh-sub">
+              {local ? 'Free' : dollars(total)} · {timeOf(props.where, chosen)} <span className="enh-estimate">estimate</span>
+            </span>
+          </span>
+        </div>
+      )}
+      {asks.length > 0 && !chosen.length && <p className="enh-sub">Choose at least one thing to write.</p>}
+      <WhereLine where={props.where} onChange={props.onChange} />
+      <div className="pop-actions enh-actions">
+        {props.again && (
+          <button className="link-btn" onClick={() => props.go({ screen: 'runs' })}>
+            What left this machine →
+          </button>
+        )}
+        <span className="enh-spacer" />
+        <button className="btn btn-outline" onClick={props.onCancel}>
+          Cancel
+        </button>
+        {chosen.length > 0 && (
+          <button className="btn btn-ink" disabled={start.asking} onClick={send}>
+            {props.again ? 'Enhance again' : 'Enhance'}
+          </button>
+        )}
+      </div>
+      {start.error && (
+        <p className="pop-note" role="alert">
+          {start.error}
+        </p>
+      )}
+    </Pop>
+  )
+}
+
+/** Enhanced: by which model, when, for what; what it wrote; what is missing since. */
+function Done(props: { enhanced?: Enhanced; where: AIWhere; onChange: () => void; onAgain: (only?: UpdateAsk['what'][]) => void; go: (r: Partial<Route>) => void; close: () => void }) {
+  const e = props.enhanced
+  const last = e?.history[0]
+  const by = mainModel(e)
+  const missing = e?.missing?.parts ?? []
+  const stale = e?.system && !e.system.current
+  return (
+    <Pop onClose={props.close} title="Enhanced with AI" sign="dia">
+      <p className="enh-strong">
+        Enhanced with AI by {shortModel(by)}, {whereOf(by)}
+        {last ? ` · ${day(last.at)}` : ''}
+        {last && last.where === 'online' && last.cost_known ? ` · $${last.cost.toFixed(3)}` : ''}.
+      </p>
+      <div className="pop-q">What it wrote</div>
+      <ul className="enh-wrote">
+        {!!e?.descriptions?.count && (
+          <li>
+            <Diamond /> Descriptions of {e.descriptions.count} part{e.descriptions.count === 1 ? '' : 's'}
+          </li>
+        )}
+        {!!e?.parts?.count && (
+          <li>
+            <Diamond /> What {e.parts.count} part{e.parts.count === 1 ? '' : 's'} do{e.parts.count === 1 ? 'es' : ''}
+          </li>
+        )}
+        {e?.system?.current && (
+          <li>
+            <Diamond /> The whole system: what it’s for, {e.system.features} features, key scenarios, a review of {e.system.review} points
+          </li>
+        )}
+      </ul>
+      {(missing.length > 0 || stale) && (
+        <div className="enh-box">
+          <strong>Since then:</strong>{' '}
+          {missing.length > 0 &&
+            `${missing.length} part${missing.length === 1 ? ' isn’t' : 's aren’t'} written about yet — added since, or not answered last time: ${missing.map(partName).join(', ')}. `}
+          {stale && 'The architecture changed: the whole system is explained for an earlier one.'}
+        </div>
+      )}
+      <WhereLine where={props.where} onChange={props.onChange} />
+      <div className="pop-actions enh-actions">
+        <button className="link-btn" onClick={() => props.go({ screen: 'runs' })}>
+          What left this machine →
+        </button>
+        <span className="enh-spacer" />
+        {missing.length > 0 ? (
+          <>
+            <button className="btn btn-outline" onClick={() => props.onAgain()}>
+              Enhance again…
+            </button>
+            <button className="btn btn-ink" onClick={() => props.onAgain(stale ? ['explain', 'interpret'] : ['explain'])}>
+              Write about the {missing.length === 1 ? 'part' : `${missing.length} parts`} left
+            </button>
+          </>
+        ) : (
+          <>
+            <button className="btn btn-outline" onClick={props.close}>
+              Close
+            </button>
+            <button className="btn btn-ink" onClick={() => props.onAgain(stale ? ['interpret'] : undefined)}>
+              {stale ? 'Explain the whole system again' : 'Enhance again…'}
+            </button>
+          </>
+        )}
+      </div>
+    </Pop>
+  )
+}
+
+/** Running: what it is doing now, how long so far, and Stop. */
+function Running(props: { updating?: Updating; where: AIWhere; onClose: () => void }) {
+  const source = useSource()
+  const [now, setNow] = useState(Date.now())
+  const [stopping, setStopping] = useState<string | undefined>()
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [])
+  const u = props.updating
+  const p = progressOf(u?.doing)
+  const since = u?.since ? Math.max(0, Math.round((now - Date.parse(u.since)) / 1000)) : 0
+  const took = since < 60 ? `${since} s` : `${Math.floor(since / 60)} min ${since % 60} s`
+  const doing = u?.doing ? u.doing[0].toUpperCase() + u.doing.slice(1) : 'Starting'
+  const local = props.where.choice?.where === 'local'
+  return (
+    <Pop onClose={props.onClose} title="Enhancing with AI" sign="dia">
+      <p className="enh-strong">{doing}</p>
+      <span className="enh-progress" aria-hidden="true">
+        <span style={{ width: p ? `${Math.round((100 * p.n) / p.of)}%` : '30%' }} className={p ? '' : 'enh-ind'} />
+      </span>
+      <p className="enh-sub">
+        {took} so far · {local ? `on this machine, with ${props.where.choice?.model}: nothing leaves it` : 'online, with Claude'}. Closing this doesn’t stop it: the band under the bar follows it.
+      </p>
+      <div className="pop-actions enh-actions">
+        <span className="enh-spacer" />
+        <button
+          className="btn btn-outline"
+          disabled={stopping === 'asking'}
+          onClick={async () => {
+            setStopping('asking')
+            try {
+              await source.act('/api/update/stop')
+              lookNow(source)
+            } catch (e) {
+              setStopping(message(e))
+            }
+          }}
+        >
+          {stopping === 'asking' ? 'Stopping…' : 'Stop'}
+        </button>
+        <button className="btn btn-outline" onClick={props.onClose}>
+          Close
+        </button>
+      </div>
+      {stopping && stopping !== 'asking' && (
+        <p className="pop-note" role="alert">
+          {stopping}
+        </p>
+      )}
+    </Pop>
+  )
+}
+
+/** A command to type, with Copy — none for the key's line, whose value is the person's own. */
+function Command(props: { text: string; copy?: boolean }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <div className="enh-cmd">
+      <span className="mono">{props.text}</span>
+      {props.copy !== false && (
+        <button className="link-btn" onClick={() => copyText(props.text).then(setCopied)}>
+          {copied ? 'Copied' : 'Copy'}
+        </button>
+      )}
+    </div>
+  )
+}
+
+const gb = (bytes?: number) => (bytes ? `${Math.round(bytes / 1e9)} GB` : '')
+
+/** Where AI runs: online or on this machine, each with what was found and its next step. */
+function WhereAIRuns(props: { where: AIWhere; ready: boolean; onChosen: (w: AIWhere) => void; onLook: () => Promise<void>; onDone: () => void; doneLabel: string }) {
+  const source = useSource()
+  const [error, setError] = useState<string | undefined>()
+  const c = props.where.choice
+  const found = props.where.found
+  const env = c?.by === 'environment'
+  const servers = found?.servers ?? []
+  const local = c?.where === 'local'
+
+  const choose = async (where: 'online' | 'local', url?: string, model?: string) => {
+    setError(undefined)
+    try {
+      const r = await source.act<{ choice: AIWhere['choice']; ready: boolean }>('/api/ai/where', { where, url, model })
+      props.onChosen({ ...props.where, choice: r.choice, ready: r.ready })
+    } catch (e) {
+      setError(message(e))
+    }
+  }
+  const firstModel = servers.flatMap((s) => s.models.map((m) => ({ s, m })))[0]
+
+  return (
+    <>
+      {!props.ready && <p className="enh-sub">AI isn’t set up on this machine yet. Choose where it runs; each says what it needs, and nothing is sent until you press Enhance.</p>}
+      <div className="pop-q">Where AI runs</div>
+      {env && (
+        <p className="enh-box">
+          Set in the terminal by {c?.url ? 'ARCHDOC_MODEL_URL' : 'ARCHDOC_MODEL'}: {c?.model} at {c?.url}. Unset it there, then run archdoc restart, to choose here.
+        </p>
+      )}
+      <div className={`enh-choice ${!local ? 'on' : ''}`}>
+        <label className="enh-radio">
+          <input type="radio" name="enh-where" checked={!local} disabled={env} onChange={() => void choose('online')} />
+          <strong>Online — Claude</strong> <span className="enh-tag">recommended</span>
+        </label>
+        {found?.key ? (
+          <p className="enh-ok">✓ Key found</p>
+        ) : (
+          <>
+            <p className="enh-sub">No key. Set ANTHROPIC_API_KEY in a terminal, then run archdoc restart there.</p>
+            <Command text="export ANTHROPIC_API_KEY=…" copy={false} />
+            <Command text="archdoc restart" />
+          </>
+        )}
+        <p className="enh-sub">About 1¢ · names and paths go to Anthropic · the best quality · seconds</p>
+      </div>
+      <div className={`enh-choice ${local ? 'on' : ''}`}>
+        <label className="enh-radio">
+          <input
+            type="radio"
+            name="enh-where"
+            checked={local}
+            disabled={env || !firstModel}
+            onChange={() => firstModel && void choose('local', firstModel.s.url, firstModel.m.name)}
+          />
+          <strong>On this machine</strong>
+        </label>
+        {servers.length === 0 && (
+          <>
+            <p className="enh-sub">Nothing found. Install Ollama (ollama.com), then:</p>
+            <Command text="ollama pull gpt-oss:20b" />
+          </>
+        )}
+        {servers.map((s) => (
+          <div key={s.kind}>
+            <p className="enh-ok">✓ {s.name} running</p>
+            {s.models.length === 0 && (
+              <>
+                <p className="enh-sub">It has no model yet:</p>
+                <Command text={s.kind === 'ollama' ? 'ollama pull gpt-oss:20b' : 'Download a model in LM Studio'} copy={s.kind === 'ollama'} />
+              </>
+            )}
+            {s.models.map((m) => (
+              <label key={m.name} className="enh-radio enh-model-row">
+                <input
+                  type="radio"
+                  name="enh-model"
+                  checked={local && c?.url === s.url && c?.model === m.name}
+                  disabled={env}
+                  onChange={() => void choose('local', s.url, m.name)}
+                />
+                <span className="mono">{m.name}</span>
+                <span className="enh-muted">{[m.note, gb(m.bytes)].filter(Boolean).join(' · ')}</span>
+              </label>
+            ))}
+          </div>
+        ))}
+        <p className="enh-sub">Free · nothing leaves · rougher: plainer writing, more claims the facts don’t support, weak on a large project · 1–7 minutes</p>
+      </div>
+      <p className="enh-sub">Ollama and LM Studio are found the same way. Your choice is remembered for this machine.</p>
+      {error && (
+        <p className="pop-note" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="pop-actions enh-actions">
+        <button className="link-btn" onClick={() => void props.onLook()}>
+          Look again
+        </button>
+        <span className="enh-spacer" />
+        <button className="btn btn-outline" onClick={props.onDone}>
+          {props.doneLabel}
+        </button>
+      </div>
+    </>
+  )
+}
+
+/**
+ * Home's notice, the first time (§14.2): these docs come from the code alone, and the button adds the
+ * rest. After a run that stopped part-way it says what was written and what wasn't. On this machine
+ * only, and gone once the whole system is explained.
+ */
+export function FirstNotice() {
+  const can = useCapabilities()
+  const e = useEnhanced()
+  if (!can.update || !e || e.system?.current) return null
+  const parts = e.parts?.count ?? 0
+  const desc = e.descriptions?.count ?? 0
+  return (
+    <div className="enh-notice" role="note">
+      <Diamond />
+      <div>
+        {enhancedAny(e) ? (
+          <>
+            <strong>The whole system isn’t explained for this architecture.</strong>
+            <span>
+              AI wrote {[desc ? `descriptions of ${desc} parts` : '', parts ? `what ${parts} parts do` : ''].filter(Boolean).join(' and ')}; what the system is for, its
+              features, key scenarios and a review are missing. <strong>Enhance with AI</strong>, at the top, writes them.
+            </span>
+          </>
+        ) : (
+          <>
+            <strong>These docs come from the code alone.</strong>
+            <span>
+              AI adds what the code can’t say — what the system is for, its features, key scenarios and a review — with <strong>Enhance with AI</strong>, at the top.
+            </span>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}

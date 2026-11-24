@@ -12,6 +12,7 @@ import { Palette } from './shell/Palette'
 import { Shortcuts } from './shell/Shortcuts'
 import type { RailContent } from './shell/Rail'
 import { MarksBand, Rail, RailProvider, marksSeen } from './shell/Rail'
+import { enhancedAny, useEnhanced } from './shell/Enhance'
 import { Explorer } from './screens/explorer/Explorer'
 import { Part } from './screens/part/Part'
 import { Trust } from './screens/trust/Trust'
@@ -88,6 +89,7 @@ function Shell() {
   // The system explained, when the version on screen has an explanation of its own architecture.
   const explained = useInterpretation(route.v ?? null)
   const it = explained.interpretation
+  const enhanced = useEnhanced()
   // Since you last looked: the version this browser last showed, where the place keeps versions.
   const seen = useSeen(summary.data?.root ?? '', summary.data?.latest_version, !!summary.data && can.history)
 
@@ -143,8 +145,13 @@ function Shell() {
           session={session.data}
           name={(id) => partNames[id] ?? id.replace(/^[a-z]+:/, '')}
           onMark={(mark) => setRail({ kind: 'mark', mark })}
+          it={it}
         />
-        {!bandSeen && <MarksBand onOpen={setRail} onDismiss={() => setBandSeen(true)} />}
+        {/* One notice at a time (§14.9): on this machine the marks wait for the first enhancement, when
+            "These docs come from the code alone" has been answered; and they name only the marks there are. */}
+        {!bandSeen && (!can.update || enhancedAny(enhanced)) && (
+          <MarksBand onOpen={setRail} onDismiss={() => setBandSeen(true)} ai={can.update || !!it} />
+        )}
         <div className="shell-body">
           <Nav summary={s} route={route} go={go} open={navOpen} coverage={coverage.data} scenarios={(it?.scenarios ?? []).length} newer={seen === undefined ? 0 : (versions.data ?? []).filter((v) => v.id > seen).length} />
           {navOpen && <div className="nav-scrim" onClick={() => setNavOpen(false)} />}

@@ -14,11 +14,11 @@ func generate(e env, args []string) error {
 	verbose := fs.Bool("verbose", false, "list every file written")
 
 	positional, err := parse(e, fs, args, map[string]string{
-		"label":         "generate never costs money: run archdoc <path>, then Enrich with AI in the app",
-		"label-model":   "generate never costs money: run archdoc <path>, then Enrich with AI in the app",
-		"explain":       "generate never costs money: run archdoc <path>, then Enrich with AI in the app",
-		"explain-only":  "generate never costs money: run archdoc <path>, then Enrich with AI in the app",
-		"explain-limit": "generate never costs money: run archdoc <path>, then Enrich with AI in the app",
+		"label":         "generate never costs money: run archdoc <path>, then Enhance with AI in the app",
+		"label-model":   "generate never costs money: run archdoc <path>, then Enhance with AI in the app",
+		"explain":       "generate never costs money: run archdoc <path>, then Enhance with AI in the app",
+		"explain-only":  "generate never costs money: run archdoc <path>, then Enhance with AI in the app",
+		"explain-limit": "generate never costs money: run archdoc <path>, then Enhance with AI in the app",
 		"explain-gaps":  "renamed: --gaps",
 	})
 	if err != nil {

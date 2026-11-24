@@ -58,9 +58,9 @@ func status(e env, args []string) error {
 		}
 	}
 	if r.Labelled > 0 {
-		line("descriptions", "%d written by a model, marked as such — Enrich with AI, in the app, asks again", r.Labelled)
+		line("descriptions", "%d written by a model, marked as such — Enhance with AI, in the app, asks again", r.Labelled)
 	} else {
-		line("descriptions", "none written by a model — Enrich with AI, in the app, asks for them")
+		line("descriptions", "none written by a model — Enhance with AI, in the app, asks for them")
 	}
 	if r.Components > 0 {
 		x := fmt.Sprintf("%d of %d components", r.Explained, r.Components)
@@ -68,7 +68,7 @@ func status(e env, args []string) error {
 			x += fmt.Sprintf(", %d of them about facts that have since changed", r.Stale)
 		}
 		if r.WouldAsk > 0 {
-			x += fmt.Sprintf(" — Enrich with AI, in the app, would ask about %d", r.WouldAsk)
+			x += fmt.Sprintf(" — Enhance with AI, in the app, would ask about %d", r.WouldAsk)
 			if r.AskEstimateKnown {
 				x += ", " + dollars(r.AskEstimate)
 			}

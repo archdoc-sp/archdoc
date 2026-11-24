@@ -52,7 +52,7 @@ What it does now:
 | `archdoc .` — or `archdoc <path>` | Documents that folder and opens it in the browser, free and offline: a repository — from anywhere inside it — or each one in a folder of them, read together as one system. Writes only `.archdoc/`; the first time, it creates `.archdoc/rules.yaml` for corrections and says once what `.archdoc/` is. It runs in that terminal, like Expo: a panel with the address, `o` opens the browser, `q` or Ctrl-C quits. A second terminal joins the archdoc already running |
 | `archdoc` | Opens **Projects**: every project this machine has documented, and what changed in each since you last opened it. *+ Add a project* chooses a folder with archdoc's own picker; each card has Update, Show in folder, Share with your team and Remove from the list |
 | `archdoc restart` | Runs this machine's archdoc from the terminal you are in — after setting `ANTHROPIC_API_KEY`, say. It asks first if something is running in the app |
-| The app | The diagrams drawn interactively from context down to components and data, features and their flows, every value's citation, what changed between versions, the documents, what archdoc could not see. Its status menu updates the documentation — free — or **Enrich with AI**: descriptions, what each part does, and the whole system explained (its features, key scenarios and a review), each saying what it would send and cost first |
+| The app | The diagrams drawn interactively from context down to components and data, features and their flows, every value's citation, what changed between versions, the documents, what archdoc could not see. Its status menu updates the documentation — free. **Enhance with AI**, the one button for AI, last in the top bar, writes descriptions, what each part does, and the whole system explained (its features, key scenarios and a review), each saying what it would send and cost first — online with Claude, or with a model on this machine |
 | `archdoc mcp` | The same answers for a coding agent, over MCP: Claude Code, Cursor or any client asks what the system is, one thing with its proof, what a change to a part or a class touches, what changed, whether the documentation is current. Read-only and offline. Registered once for every project: `claude mcp add --scope user archdoc -- archdoc mcp` |
 | `archdoc generate <path>` | In CI. C4 context and container diagrams; inside each container whose code it reads, its components and its tables; every route, page, command and background job; what each route or job sets off; the packages each container depends on and where it uses them; twelve arc42 sections and a coverage report — every element cited at its line. A folder of scripts or a single page is documented from its files; a project of one application and a few files gets one page instead of twelve chapters |
 | `archdoc status <path>` | In CI, the docs check: whether the documentation still matches the code — read again and compared by structure — and what is open: gaps, what the network has cost |
@@ -62,7 +62,7 @@ What it does now:
 
 `archdoc help` lists the five commands a person uses; `archdoc help ci` the four CI runs. Every
 command exits 0 when done, 1 when something failed, 2 when used wrongly. **Nothing in the terminal
-uses the network or costs money**: a model is asked only from the app's Enrich with AI, on your key,
+uses the network or costs money**: a model is asked only from the app's Enhance with AI, on your key,
 after it says what it sends and what that should cost.
 
 **With a coding agent.** `archdoc mcp` gives Claude Code, Cursor or any MCP client the same answers,
@@ -120,7 +120,7 @@ unresolved rather than given an arrow nothing supports.
 
 **No language model is involved in any of the above.** Routes, tables, flows and their descriptions
 come from the code itself — a route's description is the summary its own decorator states. A model
-is asked only from the app's Enrich with AI, only for wording and explanation, and what it writes is
+is asked only from the app's Enhance with AI, only for wording and explanation, and what it writes is
 marked as interpretation wherever it appears.
 
 ### Why discovery is harder than a glob
@@ -273,7 +273,7 @@ Reading immich … 7 containers, 304 routes, 68 tables · version 2, new (2.1s)
 The first time in a project it also writes `.archdoc/rules.yaml`, where corrections go, and says once
 that `.archdoc/` can be committed — to keep the documentation with the code and use the docs check —
 or ignored. Everything else is in the app: a part, a route or a file with its proof; every version;
-Enrich with AI; and *What left this machine*, every request sent, byte for byte.
+Enhance with AI; and *What left this machine*, every request sent, byte for byte.
 
 **Is it still true?** `status` — the docs check CI runs — reads the code again and compares it with
 what was documented, by structure: a description a model reworded is not the code changing.
@@ -284,8 +284,8 @@ immich — …/subjects/immich
 
 documented     version 2, recorded 23 Nov 2026 21:17 at commit cbf5d83
 the code now   at commit cbf5d83 — the architecture is as documented
-descriptions   none written by a model — Enrich with AI, in the app, asks for them
-explanations   0 of 179 components — Enrich with AI, in the app, would ask about 155, about $0.69
+descriptions   none written by a model — Enhance with AI, in the app, asks for them
+explanations   0 of 179 components — Enhance with AI, in the app, would ask about 155, about $0.69
 gaps           22 — 'archdoc generate immich --gaps' lists them
 network        never used
 ```
@@ -358,13 +358,20 @@ into the search box is answered from what archdoc read, each sentence cited, and
 I asked?** reads the plan files you name against the code. Each says what it sends and what it
 costs before sending; every request is in *What left this machine*.
 
-**A local model instead of Claude.** Point archdoc at a model running on your machine and every AI
-request goes there — Enrich with AI, Ask, and the plan check — at no cost, with nothing leaving the
-machine. Any server speaking the OpenAI chat API works: [Ollama](https://ollama.com), LM Studio,
-llama.cpp's server, vLLM.
+**A local model instead of Claude.** Choose a model running on your machine and every AI request
+goes there — Enhance with AI, Ask, and the plan check — at no cost, with nothing leaving the machine.
+In the app, **Enhance with AI › Where AI runs** finds [Ollama](https://ollama.com) and LM Studio on
+their usual ports, lists their models — the measured ones first — and remembers your choice for the
+machine:
 
 ```console
-ollama pull gpt-oss:20b
+ollama pull gpt-oss:20b        # then choose it in Enhance with AI › Where AI runs
+```
+
+For CI and scripts, or another OpenAI-compatible server (llama.cpp's, vLLM), the environment decides
+instead, and the app says so:
+
+```console
 export ARCHDOC_MODEL_URL=http://localhost:11434/v1
 export ARCHDOC_MODEL=gpt-oss:20b
 archdoc restart

@@ -92,13 +92,13 @@ export function marksSeen(): boolean {
  * The first-visit band (App Findings, round 4, problem 2): one line under the top bar naming the
  * three marks, each of which opens the rail. "Got it" is remembered on this browser.
  */
-export function MarksBand(props: { onOpen: (c: RailContent) => void; onDismiss: () => void }) {
+export function MarksBand(props: { onOpen: (c: RailContent) => void; onDismiss: () => void; ai?: boolean }) {
   const all = marks(useCapabilities())
   return (
     <div className="marks-band" role="note">
-      <span>Three marks run through these docs. Select any of them to see what it means.</span>
+      <span>{props.ai === false ? 'Two marks' : 'Three marks'} run through these docs. Select any of them to see what it means.</span>
       <span className="marks-band-marks">
-        {(['proven', 'ai', 'unres'] as MarkKind[]).map((k) => (
+        {((props.ai === false ? ['proven', 'unres'] : ['proven', 'ai', 'unres']) as MarkKind[]).map((k) => (
           <button key={k} className={`marks-band-mark is-${k}`} onClick={() => props.onOpen({ kind: 'mark', mark: k })}>
             <MarkGlyph kind={k} />
             {all[k].label}

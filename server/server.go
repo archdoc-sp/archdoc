@@ -2,7 +2,7 @@
 //
 // It is separate from package archdoc so that the engine's API never imports an HTTP package: the
 // network-boundary check stays about imports, not exceptions. Like internal/serve, which does the
-// work, this package only listens; it sends nothing anywhere — the app's Enrich with AI goes
+// work, this package only listens; it sends nothing anywhere — the app's Enhance with AI goes
 // through package archdoc's paid runs, which ask internal/semantic.
 package server
 

@@ -9,7 +9,7 @@ import (
 )
 
 // What a paid run would send, worked out without sending it: so a person can be told what it will
-// cost, and shown it, before it leaves the machine (Enrich with AI's preview, a dry run). Built by
+// cost, and shown it, before it leaves the machine (Enhance with AI's preview, a dry run). Built by
 // the same functions the requests are, so what is shown is what would go.
 
 // Planned is one request a run would make: the element it is about, and its first message. A

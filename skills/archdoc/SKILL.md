@@ -51,7 +51,7 @@ A name that matches several things comes back as a list of ids: ask again with o
   has changed since, treat answers as possibly stale; `changes` with `since` reads the code as it is now.
 - **Never run `archdoc` or `archdoc .` yourself**: they open archdoc's app and keep running in the
   terminal until the person quits them. They are the user's to run. Nothing you can run sends anything
-  or costs money; asking a model (Enrich with AI) is a button in the user's app.
+  or costs money; asking a model (Enhance with AI) is a button in the user's app.
 - **Don't edit what archdoc writes** — `*.generated.md`, `.archdoc/model.json`. Regenerate instead. A
   correction to what archdoc found goes in `.archdoc/rules.yaml`, which archdoc creates the first time
   it reads the repository.

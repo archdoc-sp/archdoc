@@ -21,7 +21,7 @@ import (
 // read from the lock the run holds (store.Take); and updating from the app, which writes only what
 // generate writes.
 //
-// Two updates (decisions, 23 Oct): Update — free, offline, one click — and Enrich with AI (labels,
+// Two updates (decisions, 23 Oct): Update — free, offline, one click — and Enhance with AI (labels,
 // what each part does, and since 23 Nov the whole system explained), which
 // first shows what each paid run would send and roughly what it costs, from a dry run of the same
 // pipeline, and sends only after the person agrees. What they agreed to is a ceiling: a run that

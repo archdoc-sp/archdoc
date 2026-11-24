@@ -123,7 +123,7 @@ Packages follow architectural seams, not the capability catalog's chapters. See
 | `internal/store` | Version history — SQLite, cgo-free. A local cache; git is the archive. Also the one place git is run: a repository at another commit, for `archdoc diff`; commits since a pin, for a system's drift |
 | `internal/system` | Several repositories read together: the links their manifests prove, cited at both ends (platform-surface §4.6) |
 | `internal/recent` | This machine's list of documented places, for Projects — a file in the user's configuration folder |
-| `internal/semantic` | The network boundary: Enrich with AI's labels, explanations and the system's interpretation (`interpret*.go`), Ask, the plan check, and what each remembers |
+| `internal/semantic` | The network boundary: Enhance with AI's labels, explanations and the system's interpretation (`interpret*.go`), Ask, the plan check, and what each remembers |
 | `internal/render` | Layout, SVG, Mermaid; the list of views; the documents, sized to the project |
 | `internal/arrange` | `layout.yaml`, `views.yaml` — presentation a person saves, applied over the layout |
 | `internal/serve` | Local HTTP, the action gate, the published-site export, embedded web assets; Projects' actions — the folder picker lists only from the home folder down |

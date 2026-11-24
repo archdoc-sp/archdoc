@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AccountButton } from './AccountButton'
-import type { Session, Summary, Version } from '../api'
+import type { Interpretation, Session, Summary, Version } from '../api'
 import { movedOn } from '../api'
 import { useCapabilities, useSource } from '../source'
 import type { Route } from '../route'
@@ -10,14 +10,15 @@ import { TruthMark } from '../ui/marks'
 import type { MarkKind } from '../ui/markInfo'
 import { MarkGlyph } from '../ui/markInfo'
 import { useParent } from './parent'
-import { UpdateButton, EnrichWithAI, enrichEvent } from './Update'
+import { UpdateButton } from './Update'
+import { EnhanceButton } from './Enhance'
 import { copyText } from './copy'
 import { loadedAt, useUpdating } from './updating'
 
 export const themeLabel: Record<Theme, string> = { system: 'Theme: system', light: 'Theme: light', dark: 'Theme: dark' }
 export const themeGlyph: Record<Theme, string> = { system: '◐', light: '○', dark: '●' }
 
-type Menu = 'status' | 'share' | 'more' | 'line' | null
+type Menu = 'status' | 'share' | 'more' | 'line' | 'enhance' | null
 
 /** How long the read that made a version took, on the website: "9 s", "2 min 5 s". */
 function took(v?: Version): string {
@@ -53,6 +54,8 @@ export function TopBar(props: {
   name: (id: string) => string
   /** Opens the rail on a mark: what it means, and what you can do about it. */
   onMark: (mark: MarkKind) => void
+  /** The version's explanation, where there is one: what the button says elsewhere than this machine. */
+  it?: Interpretation
 }) {
   const can = useCapabilities()
   const parent = useParent()
@@ -87,7 +90,6 @@ export function TopBar(props: {
   // Updated since this page loaded: what it shows is behind until the reader chooses to see it.
   const updated = !busy && !!updating?.last && !updating.last.error && Date.parse(updating.last.finished) > loadedAt
   const stale = can.place === 'local' && !older && !updated && movedOn(s.commit, s.head)
-  const [withAI, setWithAI] = useState(false)
   // Copy link (platform-surface §17.6): the address of exactly what is on screen, and a short
   // message that says the view in words.
   const [toast, setToast] = useState<string | null>(null)
@@ -96,23 +98,6 @@ export function TopBar(props: {
     const t = setTimeout(() => setToast(null), 2600)
     return () => clearTimeout(t)
   }, [toast])
-  // A page that says it is not explained opens Enrich with AI here; any other opening shows the menu.
-  const wantAI = useRef(false)
-  useEffect(() => {
-    setWithAI(wantAI.current)
-    wantAI.current = false
-  }, [open])
-  useEffect(() => {
-    if (!can.update) return
-    const on = () => {
-      wantAI.current = true
-      setOpen('status')
-      setWithAI(true)
-    }
-    window.addEventListener(enrichEvent, on)
-    return () => window.removeEventListener(enrichEvent, on)
-  }, [can.update])
-
   // Where you are: the repository, the section, and the page or level inside it.
   const section = sectionOf(route.screen)
   const canvas = route.screen === 'architecture' || route.screen === 'data'
@@ -253,23 +238,14 @@ export function TopBar(props: {
                 </>
               )}
             </p>
-            {can.update && !older && withAI ? (
-              <EnrichWithAI busy={busy} go={go} onStarted={() => setOpen(null)} />
-            ) : (
+            {(
               <div className="pop-actions">
                 {older && (
                   <button className="btn btn-ink" onClick={() => go({ v: undefined }, { keep: true })}>
                     Show the latest
                   </button>
                 )}
-                {can.update && !older && (
-                  <>
-                    <UpdateButton busy={busy} />
-                    <button className="btn btn-outline" disabled={busy} onClick={() => setWithAI(true)}>
-                      <TruthMark state="interpreted" /> Enrich with AI…
-                    </button>
-                  </>
-                )}
+                {can.update && !older && <UpdateButton busy={busy} />}
                 {can.history && props.versions.length > 1 && (
                   <button className="link-btn" onClick={() => go({ screen: 'changes', v: route.v })}>
                     Every version →
@@ -322,6 +298,10 @@ export function TopBar(props: {
           {open === 'share' && <SharePop />}
         </div>
       )}
+
+      {/* Enhance with AI: everything AI does, last of what belongs to the page (§14.9). */}
+      <span className="enh-rule" aria-hidden="true" />
+      <EnhanceButton go={go} it={props.it} open={open === 'enhance'} onToggle={() => toggle('enhance')} onClose={() => setOpen(null)} />
 
       <button className="icon-btn" onClick={props.onTheme} title={themeLabel[props.theme]} aria-label={themeLabel[props.theme]}>
         {themeGlyph[props.theme]}

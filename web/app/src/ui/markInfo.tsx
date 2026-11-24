@@ -23,7 +23,7 @@ export function marks(can: Capabilities): Record<MarkKind, MarkInfo> {
     ai: {
       label: 'Written by AI',
       means: 'Written by a model, from proven facts only. The facts underneath are proven; the wording is the model’s.',
-      how: 'Nothing is written by AI unless someone asked, with Enrich with AI, which says what it will send, and what it costs, before sending.',
+      how: 'Nothing is written by AI unless someone asked, with Enhance with AI, which says what it will send, and what it costs, before sending.',
     },
     unres: {
       label: 'Couldn’t be resolved',

@@ -1,3 +1,4 @@
+import { FirstNotice } from '../shell/Enhance'
 import { Fragment, useState } from 'react'
 import type { CoverageResponse, Model, ModelResponse, Node, Summary, Version } from '../api'
 import { useApi } from '../api'
@@ -46,6 +47,7 @@ export function Overview(props: { summary: Summary; versions: Version[]; version
   return (
     <div className="reading overview">
       <h1 className="visually-hidden">{props.summary.name}</h1>
+      {props.version === null && <FirstNotice />}
       {props.seen !== undefined && props.version === null && <ReturnVisit seen={props.seen} versions={props.versions} go={props.go} />}
       <div className="page-q">What is this?</div>
 

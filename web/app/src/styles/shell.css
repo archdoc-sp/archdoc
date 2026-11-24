@@ -767,41 +767,304 @@ button.crumb:hover {
   line-height: 1.45;
   color: var(--muted);
 }
-/* Enrich with AI: what each paid run would send and cost, chosen before anything is sent. */
-.update-ai {
-  display: grid;
-  gap: 10px;
-  margin-top: 12px;
-  font-size: 13px;
-  line-height: 1.45;
+/* Enhance with AI (§14.9): the one button for everything AI does, last of what belongs to the page —
+   filled in ink until the first enhancement (never magenta), quiet after. ✦ on the button; ◇ on what
+   AI wrote. */
+.enh-rule {
+  width: 1px;
+  height: 20px;
+  background: var(--rule-soft);
 }
-.update-ai p {
-  margin: 0;
+.enh-anchor .pop {
+  left: auto;
+  right: 0;
 }
-.update-ai-run {
-  display: flex;
+.enh-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
-  align-items: flex-start;
-  padding: 8px 10px;
-  border: 1px solid var(--rule-soft);
-  background: var(--panel);
-  cursor: pointer;
+  white-space: nowrap;
 }
-.update-ai-run input {
-  margin-top: 3px;
-}
-.update-ai-title {
-  display: block;
-  color: var(--ink);
+.enh-btn.enh-new {
   font-weight: 600;
 }
-.update-ai-sub {
+.enh-btn.enh-new.on {
+  background: var(--ink);
+  color: var(--on-ink);
+  opacity: 0.85;
+}
+.enh-btn.enh-fail {
+  border-color: var(--ink);
+}
+.enh-model {
+  font-weight: 600;
+}
+.enh-model.mono {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+.enh-new-count {
+  padding: 1px 6px;
+  border: 1px solid var(--rule);
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.enh-diamond {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border: 1.3px solid var(--interp);
+  transform: rotate(45deg);
+}
+.enh-square {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 auto;
+  margin-top: 4px;
+  border: 1.3px solid var(--muted);
+}
+.enh-sparkle {
+  flex: 0 0 auto;
+}
+.enh-warn {
+  color: var(--unres);
+}
+.enh-bar,
+.enh-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--hair);
+  overflow: hidden;
+}
+.enh-progress {
+  position: relative;
+  display: block;
+  margin: 8px 0 6px;
+}
+.enh-bar > span,
+.enh-progress > span {
+  display: block;
+  height: 2px;
+  background: var(--interp);
+}
+.enh-ind {
+  animation: enh-slide 1.4s ease-in-out infinite;
+}
+@keyframes enh-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(350%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .enh-ind {
+    animation: none;
+  }
+}
+.enh-pop {
+  width: 440px;
+  max-height: calc(100vh - 90px);
+  overflow: auto;
+  padding: 0 18px 16px;
+  font-size: 13px;
+  line-height: 1.5;
+  display: grid;
+  gap: 10px;
+}
+.enh-pop p {
+  margin: 0;
+}
+.enh-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 -18px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--rule-soft);
+}
+.enh-title {
+  font-weight: 600;
+  font-size: 14px;
+}
+.enh-close {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--muted);
+  cursor: pointer;
+}
+.enh-strong {
+  display: block;
+  font-weight: 600;
+  color: var(--ink);
+}
+.enh-sub {
   display: block;
   color: var(--muted);
+  font-size: 12.5px;
+}
+.enh-muted {
+  color: var(--muted);
+}
+.enh-ok {
+  color: var(--ok);
+}
+.enh-check {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 0;
+  border-top: 1px solid var(--hair);
+  cursor: pointer;
+}
+.enh-check input {
+  margin-top: 3px;
+  accent-color: var(--ink);
+}
+.enh-box {
+  padding: 10px 12px;
+  border: 1px solid var(--rule-soft);
+  background: var(--panel);
+}
+.enh-sends {
+  display: flex;
+  gap: 10px;
+}
+.enh-estimate {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 4px;
+  border: 1px dashed var(--rule);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.enh-where {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  padding-top: 10px;
+  border-top: 1px solid var(--hair);
+}
+.enh-change {
+  margin-left: auto;
+}
+.enh-wrote {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.enh-wrote li {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 0;
+  border-top: 1px solid var(--hair);
+}
+.enh-warning {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--unres-fill);
+  box-shadow: inset 3px 0 0 var(--unres);
+}
+.enh-warning > span {
+  color: var(--unres);
+}
+.enh-actions {
+  margin-top: 4px;
+}
+.enh-spacer {
+  flex: 1;
+}
+.enh-choice {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule-soft);
+}
+.enh-choice.on {
+  border-color: var(--ink);
+}
+.enh-radio {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  cursor: pointer;
+}
+.enh-radio input {
+  accent-color: var(--ink);
+}
+.enh-model-row {
+  margin-left: 22px;
+}
+.enh-tag {
+  padding: 0 5px;
+  border: 1px solid var(--rule);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.enh-cmd {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  background: var(--panel);
+  border: 1px solid var(--hair);
   font-size: 12px;
 }
-.update-ai .pop-actions {
-  margin-top: 2px;
+/* A notice in the page (Banners, 24 Nov): something to know once, or to do — a pale panel and an
+   ink rule on its left, a bold first sentence, the rest in grey. */
+.enh-notice {
+  display: flex;
+  gap: 12px;
+  max-width: 720px;
+  margin: 0 0 24px;
+  padding: 14px 16px;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--ink);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.enh-notice > .enh-diamond {
+  margin-top: 6px;
+}
+.enh-notice > div {
+  display: grid;
+  gap: 3px;
+  color: var(--muted);
+}
+.enh-notice > div > strong:first-child {
+  color: var(--ink);
+}
+@media (max-width: 760px) {
+  /* On a phone the label shortens to its sign, and what the button opens is a sheet from the bottom. */
+  .enh-btn .enh-label,
+  .enh-new-count,
+  .enh-rule {
+    display: none;
+  }
+  .enh-anchor .enh-pop {
+    position: fixed;
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: auto;
+    max-height: 80vh;
+  }
 }
 .pop-actions .btn:disabled {
   opacity: 0.5;
@@ -1050,6 +1313,14 @@ button.legend-row:hover {
 }
 
 /* The first-visit band: the three marks, once, until "Got it". */
+.page-notice.is-warn {
+  background: var(--unres-fill);
+  box-shadow: inset 3px 0 0 var(--unres);
+}
+.page-notice.is-warn .page-notice-glyph {
+  border-color: var(--unres);
+  color: var(--unres-ink);
+}
 .marks-band {
   flex: 0 0 auto;
   display: flex;
@@ -1057,7 +1328,8 @@ button.legend-row:hover {
   gap: 8px 16px;
   align-items: center;
   padding: 9px 16px;
-  background: var(--panel);
+  background: var(--st);
+  box-shadow: inset 3px 0 0 var(--ink);
   border-bottom: 1px solid var(--rule);
   font-size: 12.5px;
 }
@@ -1160,13 +1432,16 @@ button.legend-row:hover {
 
 /* A notice above the page (platform-surface §4.8; App.dc.html): what happened, what is still true,
    what to do. One at a time; the page under it never changes on its own. */
+/* Banners, three kinds (24 Nov): this is a status strip — a darker neutral ground and an ink rule at
+   its left edge — or, for something wrong, a warning strip in ochre. */
 .page-notice {
   flex: 0 0 auto;
   display: grid;
   grid-template-columns: 16px minmax(0, 1fr);
   gap: 12px;
   padding: 12px clamp(16px, 4vw, 28px) 13px;
-  background: var(--panel);
+  background: var(--st);
+  box-shadow: inset 3px 0 0 var(--ink);
   border-bottom: 1px solid var(--rule);
   font-size: 13px;
   line-height: 1.5;

@@ -20,6 +20,8 @@
   /* chrome */
   --page: #e3e6e5;
   --panel: #f5f7f6;
+  /* a status strip under the bar: clearly darker than the page (Banners, 24 Nov) */
+  --st: #ecefee;
   --surface: #ffffff;
   --chip: #fbfcfc;
   --hover: #e7ebe9;
@@ -103,6 +105,8 @@
   :root:not([data-theme='light']) {
     --page: #101816;
     --panel: #1e2927;
+  --st: #26312f;
+    --st: #26312f;
     --surface: #15201e;
     --chip: #15201e;
     --hover: #26322f;
