@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { AskAnswer, AskPreview, Claim, Estimate, Provenance } from '../api'
-import { useApi } from '../api'
+import { anthropic, useApi } from '../api'
 import type { Route } from '../route'
 import { useSource } from '../source'
 import { Cite } from '../ui/Cite'
@@ -66,8 +66,8 @@ export function Ask(props: { question: string; go: (r: Partial<Route>) => void; 
       ) : (
         <div className="ask-confirm">
           <p>
-            Asking sends {p.facts} {p.facts === 1 ? 'fact' : 'facts'} archdoc read — names, routes and tables, no code — and your question to Anthropic, on
-            your key. It costs {dollars(p.estimate)}.
+            Asking sends {p.facts} {p.facts === 1 ? 'fact' : 'facts'} archdoc read — names, routes and tables, no code — and your question to{' '}
+            {p.to ?? anthropic}. It costs {dollars(p.estimate)}.
           </p>
           <div className="ask-confirm-acts">
             <button className="btn btn-ink" onClick={ask}>

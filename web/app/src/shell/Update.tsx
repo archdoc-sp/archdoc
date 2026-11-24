@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { UpdateAsk, UpdatePreview } from '../api'
+import { anthropic } from '../api'
 import type { Route } from '../route'
 import { dollars } from '../screens/Ask'
 import { number } from '../sentence'
@@ -91,7 +92,7 @@ export function EnrichWithAI(props: { busy: boolean; go: (r: Partial<Route>) => 
       </p>
     )
 
-  const { asks, key } = preview.data
+  const { asks, key, to = anthropic } = preview.data
   const chosen = asks.filter((a) => !off[a.what])
   const explains = asks.some((a) => a.what === 'explain')
   const interprets = asks.some((a) => a.what === 'interpret')
@@ -112,7 +113,7 @@ export function EnrichWithAI(props: { busy: boolean; go: (r: Partial<Route>) => 
   return (
     <div className="update-ai">
       <p className="update-ai-lead">
-        <TruthMark state="interpreted" /> Sends what archdoc read — names, paths and the code’s own summaries, no code — to Anthropic, on your key. Choose what to write:
+        <TruthMark state="interpreted" /> Sends what archdoc read — names, paths and the code’s own summaries, no code — to {to}. Choose what to write:
       </p>
       {asks.map((a) => (
         <label key={a.what} className="update-ai-run">
@@ -139,7 +140,7 @@ export function EnrichWithAI(props: { busy: boolean; go: (r: Partial<Route>) => 
         </p>
       ) : (
         <p className="pop-note" role="alert">
-          ANTHROPIC_API_KEY isn’t set where archdoc was started. Set it in a terminal, run archdoc restart there, and reload this page. Nothing has been sent.
+          ANTHROPIC_API_KEY isn’t set where archdoc was started, and no local model is (ARCHDOC_MODEL_URL). Set one in a terminal, run archdoc restart there, and reload this page. Nothing has been sent.
         </p>
       )}
       <div className="pop-actions">

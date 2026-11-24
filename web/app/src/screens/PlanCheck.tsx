@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Claim, PlanCheck as Check, PlanResponse } from '../api'
-import { useApi } from '../api'
+import { anthropic, useApi } from '../api'
 import type { Route } from '../route'
 import { number } from '../sentence'
 import { useSource } from '../source'
@@ -72,8 +72,8 @@ export function PlanCheck(props: { go: (r: Partial<Route>) => void }) {
       {hasPlan && !editing && !p.problem && !check && (
         <div className="ask-confirm plan-confirm">
           <p>
-            Checking sends the {p.items.length} requirements and {p.facts} facts archdoc read — names, routes and tables, no code — to
-            Anthropic, on your key. It costs {dollars(p.estimate)}.
+            Checking sends the {p.items.length} requirements and {p.facts} facts archdoc read — names, routes and tables, no code — to{' '}
+            {p.to ?? anthropic}. It costs {dollars(p.estimate)}.
           </p>
           <div className="ask-confirm-acts">
             <button className="btn btn-ink" onClick={run} disabled={state.checking}>

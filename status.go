@@ -103,7 +103,7 @@ func Status(ctx context.Context, root string) (*StatusReport, error) {
 		for _, p := range plans {
 			bytes += p.Bytes()
 		}
-		r.AskEstimate, r.AskEstimateKnown = semantic.Cost(semantic.ExplainModel, int64(float64(bytes)/bytesPerToken), explainAnswer*int64(len(plans)))
+		r.AskEstimate, r.AskEstimateKnown = semantic.Cost(semantic.Answering(semantic.ExplainModel), int64(float64(bytes)/bytesPerToken), explainAnswer*int64(len(plans)))
 	}
 	r.Gaps = len(validate.Model(stored).Warnings())
 	return r, nil

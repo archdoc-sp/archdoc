@@ -11,13 +11,13 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/cruzambrociogl/archdoc/internal/core"
 	"github.com/cruzambrociogl/archdoc/internal/recent"
+	"github.com/cruzambrociogl/archdoc/internal/semantic"
 	"github.com/cruzambrociogl/archdoc/internal/store"
 	"github.com/cruzambrociogl/archdoc/internal/system"
 )
@@ -44,8 +44,8 @@ type Machine struct {
 	PID   int       `json:"pid"`
 	Build string    `json:"build"`
 	Since time.Time `json:"since"`
-	// Key is whether it was started with ANTHROPIC_API_KEY set: a terminal that has one can say the
-	// running archdoc doesn't, and that archdoc restart there would give it the key.
+	// Key is whether it was started able to ask a model — ANTHROPIC_API_KEY set, or a local model: a
+	// terminal that can say the running archdoc can't, and that archdoc restart there would let it.
 	Key bool `json:"key,omitempty"`
 }
 
@@ -240,7 +240,7 @@ func ServeMachine(ctx context.Context, port int, up Updater, add Adder, ready fu
 		return err
 	}
 	m := Machine{Port: ln.Addr().(*net.TCPAddr).Port, PID: os.Getpid(), Build: core.Build().String(), Since: time.Now().UTC(),
-		Key: strings.TrimSpace(os.Getenv(keyVar)) != ""}
+		Key: semantic.Ready()}
 	if err := record(m); err != nil {
 		ln.Close()
 		return err

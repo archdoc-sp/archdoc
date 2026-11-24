@@ -8,11 +8,11 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/cruzambrociogl/archdoc/internal/semantic"
 	"github.com/cruzambrociogl/archdoc/internal/store"
 )
 
@@ -68,7 +68,8 @@ type Outcome struct {
 // ErrStopped is an Updater stopped before sending or writing: a dry run, or a run Agree refused.
 var ErrStopped = errors.New("stopped")
 
-// keyVar is where the person's key is read from: the environment archdoc serve started in.
+// keyVar is where the person's key is read from: the environment archdoc serve started in. A local
+// model, set the same way (semantic.LocalModel), needs no key.
 const keyVar = "ANTHROPIC_API_KEY"
 
 // switchedOff is what the action says where the server was given no Updater.
@@ -158,7 +159,7 @@ func (s *Server) previewUpdate(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	send(w, map[string]any{"asks": asks, "key": strings.TrimSpace(os.Getenv(keyVar)) != ""})
+	send(w, map[string]any{"asks": asks, "key": semantic.Ready(), "to": semantic.Destination()})
 }
 
 // startUpdate starts an update — free, or with AI within what the person agreed to. It returns at
@@ -174,8 +175,9 @@ func (s *Server) startUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ai := body.ai()
-	if ai && strings.TrimSpace(os.Getenv(keyVar)) == "" {
-		refuse(w, http.StatusBadRequest, keyVar+" isn’t set where archdoc was started — set it in a terminal, then run archdoc restart there")
+	if ai && !semantic.Ready() {
+		refuse(w, http.StatusBadRequest, keyVar+" isn’t set where archdoc was started, and no local model is ("+semantic.LocalURLVar+
+			") — set one in a terminal, then run archdoc restart there")
 		return
 	}
 	s.app.mu.Lock()

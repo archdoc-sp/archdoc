@@ -595,6 +595,8 @@ export interface AskPreview {
   question: string
   facts: number
   model: string
+  /** Where the request goes: "Anthropic, on your key", or the local model and its address. */
+  to?: string
   sends: string
   bytes: number
   estimate: Estimate
@@ -613,10 +615,12 @@ export interface UpdateAsk {
   known: boolean
 }
 
-/** What Enrich with AI would send and cost; key is whether the person's key is set where archdoc was started. */
+/** What Enrich with AI would send and cost; key is whether a model can be asked from where archdoc was started — a key, or a local model. */
 export interface UpdatePreview {
   asks: UpdateAsk[]
   key: boolean
+  /** Where the requests go: "Anthropic, on your key", or the local model and its address. */
+  to?: string
 }
 
 /** The last update the app ran, as it ended. */
@@ -629,6 +633,9 @@ export interface UpdateEnd {
   changed: boolean
   log?: string
 }
+
+/** Where a request goes when the server does not say: Claude, on the person's key. */
+export const anthropic = 'Anthropic, on your key'
 
 /** Whether the code has moved on since a version: its commit is not the one checked out now. */
 export const movedOn = (commit?: string, head?: string) => !!commit && !!head && commit !== head
@@ -665,6 +672,8 @@ export interface PlanResponse {
   facts?: number
   additions?: number
   model: string
+  /** Where the request goes: "Anthropic, on your key", or the local model and its address. */
+  to?: string
   sends: string
   bytes?: number
   estimate?: Estimate

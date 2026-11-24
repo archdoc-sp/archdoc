@@ -11,7 +11,7 @@ import (
 
 // A Recorder keeps an exact copy of every request that leaves the machine (SUR-14, AC-8).
 //
-// It is attached to the SDK client as middleware, so what it records is the request body as it
+// It is attached to the SDK client as middleware (and to a local model's client as its transport), so what it records is the request body as it
 // goes onto the wire — not archdoc's own idea of what it meant to send. That distinction is the
 // whole point: a run log built from the prompt string would account for the prompt, and miss
 // anything the client added around it. This one accounts for every byte, because it is the bytes.
@@ -40,37 +40,55 @@ type Exchange struct {
 // must be counted separately.
 func (r *Recorder) Middleware() option.Middleware {
 	return func(req *http.Request, next option.MiddlewareNext) (*http.Response, error) {
-		var body []byte
-		if req.Body != nil {
-			b, err := io.ReadAll(req.Body)
-			if err != nil {
-				return nil, err
-			}
-			req.Body.Close()
-			body = b
-			req.Body = io.NopCloser(bytes.NewReader(b))
-		}
-
-		resp, err := next(req)
-
-		ex := Exchange{Method: req.Method, URL: req.URL.String(), Body: body}
-		if resp != nil {
-			ex.Status = resp.StatusCode
-			if resp.Body != nil {
-				// Read and put back: the SDK reads the same bytes this log keeps.
-				if b, rerr := io.ReadAll(resp.Body); rerr == nil {
-					resp.Body.Close()
-					ex.Response = b
-					resp.Body = io.NopCloser(bytes.NewReader(b))
-				}
-			}
-		}
-		r.mu.Lock()
-		r.exchanges = append(r.exchanges, ex)
-		r.mu.Unlock()
-
-		return resp, err
+		return r.record(req, next)
 	}
+}
+
+// Transport records each request a plain HTTP client sends through base — a local model's, which no
+// SDK carries. The same bytes are kept as Middleware keeps.
+func (r *Recorder) Transport(base http.RoundTripper) http.RoundTripper {
+	return roundTripper(func(req *http.Request) (*http.Response, error) {
+		return r.record(req, base.RoundTrip)
+	})
+}
+
+type roundTripper func(*http.Request) (*http.Response, error)
+
+func (f roundTripper) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
+
+// record sends req through next, keeping the request body exactly as sent and the answer exactly as
+// it came back.
+func (r *Recorder) record(req *http.Request, next func(*http.Request) (*http.Response, error)) (*http.Response, error) {
+	var body []byte
+	if req.Body != nil {
+		b, err := io.ReadAll(req.Body)
+		if err != nil {
+			return nil, err
+		}
+		req.Body.Close()
+		body = b
+		req.Body = io.NopCloser(bytes.NewReader(b))
+	}
+
+	resp, err := next(req)
+
+	ex := Exchange{Method: req.Method, URL: req.URL.String(), Body: body}
+	if resp != nil {
+		ex.Status = resp.StatusCode
+		if resp.Body != nil {
+			// Read and put back: the client reads the same bytes this log keeps.
+			if b, rerr := io.ReadAll(resp.Body); rerr == nil {
+				resp.Body.Close()
+				ex.Response = b
+				resp.Body = io.NopCloser(bytes.NewReader(b))
+			}
+		}
+	}
+	r.mu.Lock()
+	r.exchanges = append(r.exchanges, ex)
+	r.mu.Unlock()
+
+	return resp, err
 }
 
 // Exchanges returns everything recorded, in the order it was sent.
@@ -107,8 +125,12 @@ var longPrompt = map[string]struct{ In, Out float64 }{
 
 const longFrom = 100_000
 
-// Cost returns the dollar cost of a run, and whether the model's price is known.
+// Cost returns the dollar cost of a run, and whether the model's price is known. The local model
+// set for this run costs nothing, and that is known.
 func Cost(model string, in, out int64) (float64, bool) {
+	if local, _, ok := LocalModel(); ok && local != "" && model == local {
+		return 0, true
+	}
 	p, ok := prices[model]
 	if !ok {
 		return 0, false

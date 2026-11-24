@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/cruzambrociogl/archdoc/internal/core"
+	"github.com/cruzambrociogl/archdoc/internal/semantic"
 	"github.com/cruzambrociogl/archdoc/internal/store"
 )
 
@@ -173,6 +174,7 @@ func TestUpdateWithAIIsShownThenAgreed(t *testing.T) {
 	})
 
 	t.Setenv(keyVar, "")
+	t.Setenv(semantic.LocalURLVar, "")
 	rec := do("POST", "/api/update/preview", `{"label":true,"explain":true}`)
 	var preview struct {
 		Asks []Ask
@@ -193,6 +195,19 @@ func TestUpdateWithAIIsShownThenAgreed(t *testing.T) {
 	if rec := do("POST", "/api/update", `{"label":true}`); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), keyVar) {
 		t.Errorf("with no key: %d %s", rec.Code, rec.Body)
 	}
+
+	// A local model needs no key: the preview says AI can run, and where the requests would go.
+	t.Setenv(semantic.LocalURLVar, "http://localhost:11434/v1")
+	t.Setenv(semantic.LocalModelVar, "qwen3:30b-a3b")
+	var local struct {
+		Key bool
+		To  string
+	}
+	if rec := do("POST", "/api/update/preview", `{"label":true}`); json.Unmarshal(rec.Body.Bytes(), &local) != nil || !local.Key ||
+		!strings.Contains(local.To, "qwen3:30b-a3b at http://localhost:11434/v1") {
+		t.Errorf("with a local model: %+v", local)
+	}
+	t.Setenv(semantic.LocalURLVar, "")
 
 	t.Setenv(keyVar, "sk-test")
 	wait := func() error {

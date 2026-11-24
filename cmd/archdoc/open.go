@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"os/signal"
 	"path/filepath"
 	"strings"
@@ -193,8 +192,8 @@ func openInMachine(e env, page string) error {
 		if this := archdoc.Build().String(); m.Build != this {
 			fmt.Fprintf(e.out, "It is %s, and this is %s — archdoc restart runs this one instead.\n", m.Build, this)
 		}
-		if hasKey() && !m.Key {
-			fmt.Fprintln(e.out, "\nThis terminal has an API key and the running archdoc doesn't.\nTo use it: archdoc restart")
+		if archdoc.CanAsk() && !m.Key {
+			fmt.Fprintln(e.out, "\nThis terminal can use AI — an API key or a local model — and the running archdoc can't.\nTo use it: archdoc restart")
 		}
 		openBrowser(e, url)
 		return nil
@@ -250,7 +249,9 @@ func panel(out io.Writer, url string, keys bool) {
 		projects = "1 project"
 	}
 	ai := "no key in this terminal"
-	if hasKey() {
+	if model, url, ok := archdoc.LocalModel(); ok {
+		ai = fmt.Sprintf("local model %s at %s", model, url)
+	} else if archdoc.CanAsk() {
 		ai = "key set in this terminal"
 	}
 	fmt.Fprintf(out, "\n  archdoc is running — %s\n  %s · AI: %s\n\n", url, projects, ai)
@@ -287,8 +288,6 @@ func (c crlf) Write(p []byte) (int, error) {
 	}
 	return len(p), nil
 }
-
-func hasKey() bool { return strings.TrimSpace(os.Getenv("ANTHROPIC_API_KEY")) != "" }
 
 // restart stops this machine's archdoc and runs it in this terminal, on the same port, reading this
 // shell's environment: what to run after setting ANTHROPIC_API_KEY, or after updating archdoc. While

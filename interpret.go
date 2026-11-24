@@ -72,12 +72,16 @@ const interpretSends = "names, kinds and technologies of the containers and thei
 	"names; tables with their columns; entry points with their paths, handlers and the code's own one-line " +
 	"summaries; the diagrams' names; and the steps of a few flows, as class and method names — no code"
 
+// writer is the model the writing request goes to, and grouper the grouping request's: a local
+// model, when one is set, answers both.
 func (o InterpretOptions) writer() string {
 	if o.WriteModel == "" {
-		return semantic.WriteModel
+		return semantic.Answering(semantic.WriteModel)
 	}
-	return o.WriteModel
+	return semantic.Answering(o.WriteModel)
 }
+
+func grouper() string { return semantic.Answering(semantic.GroupModel) }
 
 // Interpret explains m. It says what it will send and what that should cost before sending — the
 // second request is sized as if every seed were a group of its own, an upper bound — and returns the
@@ -97,7 +101,7 @@ func Interpret(ctx context.Context, m Model, o InterpretOptions) (*Interpretatio
 func askInterpret(m Model, o InterpretOptions) error {
 	writer := o.writer()
 	group, write, groupOut, writeOut := semantic.InterpretPlans(m)
-	g, gKnown := semantic.Cost(semantic.GroupModel, group.Tokens(), groupOut)
+	g, gKnown := semantic.Cost(grouper(), group.Tokens(), groupOut)
 	w, wKnown := semantic.Cost(writer, write.Tokens(), writeOut)
 	estimate := g + w
 	if o.Cap > 0 && estimate > o.Cap {
@@ -107,7 +111,7 @@ func askInterpret(m Model, o InterpretOptions) error {
 		return errNoConsent
 	}
 	return o.Consent(Request{
-		What: "interpret", Model: models(semantic.GroupModel, writer), Sends: interpretSends,
+		What: "interpret", Model: models(grouper(), writer), Sends: interpretSends,
 		Plans: []Plan{group, write}, Bytes: group.Bytes() + write.Bytes(),
 		Estimate: estimate, EstimateKnown: gKnown && wKnown,
 	})
@@ -116,8 +120,8 @@ func askInterpret(m Model, o InterpretOptions) error {
 // sendInterpret sends both requests, through rec when there is one to log them.
 func sendInterpret(ctx context.Context, m Model, writer string, rec *semantic.Recorder) (*Interpretation, error) {
 	it, err := semantic.Interpret(ctx,
-		semantic.ClaudeWith(semantic.GroupModel, semantic.GroupSchema, 16000, "medium", rec), semantic.GroupModel,
-		semantic.ClaudeWith(writer, semantic.WriteSchema, 16000, "medium", rec), writer,
+		semantic.New(semantic.GroupModel, semantic.GroupSchema, 16000, "medium", rec), grouper(),
+		semantic.New(writer, semantic.WriteSchema, 16000, "medium", rec), writer,
 		m)
 	if it != nil {
 		it.Fingerprint, _ = Fingerprint(m)
@@ -153,7 +157,7 @@ func interpretIn(ctx context.Context, root, shown string, m Model, o InterpretOp
 	started := time.Now()
 	writer := o.writer()
 	it, err := sendInterpret(ctx, m, writer, rec)
-	runID := logInterpretation(root, models(semantic.GroupModel, writer), rec, it, started, err, out)
+	runID := logInterpretation(root, models(grouper(), writer), rec, it, started, err, out)
 	if err != nil {
 		if runID > 0 {
 			fmt.Fprintf(out, "run %d logged — What left this machine, in the app, shows exactly what was sent\n", runID)
@@ -169,7 +173,7 @@ func interpretIn(ctx context.Context, root, shown string, m Model, o InterpretOp
 		fixed += n
 	}
 	fmt.Fprintf(out, "explained by %s: %d feature(s), %d scenario(s), %d review point(s), %d diagram note(s); %d slip(s) fixed in code\n",
-		models(semantic.GroupModel, writer), len(it.Features), len(it.Scenarios), len(it.Review), len(it.Notes), fixed)
+		models(grouper(), writer), len(it.Features), len(it.Scenarios), len(it.Review), len(it.Notes), fixed)
 	cost := "cost unknown"
 	if it.CostKnown {
 		cost = fmt.Sprintf("$%.4f", it.Cost)

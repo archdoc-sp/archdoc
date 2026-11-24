@@ -1651,3 +1651,27 @@ The fourth step of the local plan (the platform's `docs/local-version.md`).
   `SUR` table, the Action's comment, and the platform's `how-to-use.md`. The design documents keep
   the commands they were written with.
 → `cmd/archdoc/mcp.go` (`mcpRoot`), `mcp_tools.go`, `cli.go`; `skills/archdoc/SKILL.md`; `README.md`; `TestMCPFindsTheRepositoryAroundItsFolder`
+
+**2026-11-24 — A local model, through an adapter in the engine, not a gateway**
+The user asked whether a local model (Qwen, DeepSeek) could answer in Claude's place, and chose an
+adapter over pointing the Claude client at Ollama's Anthropic-style API (it would not be held to the
+schema, effort or fallbacks archdoc sends) or a gateway such as LiteLLM (one more process for a
+person to run, hiding whether the schema was enforced and how tokens were counted).
+- **`semantic.New` chooses**: `ARCHDOC_MODEL_URL` set sends every request to an OpenAI-compatible
+  server, as `ARCHDOC_MODEL`, with the schema as `response_format` `json_schema` — the constrained
+  decoding Ollama, LM Studio, llama.cpp and vLLM apply. Unset, Claude, as before. Everything above
+  `Completer` — prompts, retries, citation checks, the validator — is unchanged.
+- **Said, not assumed**: runs are reported, logged and priced under `semantic.Answering`'s name, so
+  a run log never says Claude wrote what a local model did; the local model costs a known zero; the
+  app's "Sends … to" names it (`semantic.Destination`); a local model counts as able to run AI.
+- **The Recorder wraps the local client's transport**, so *What left this machine* holds those bytes
+  too — still `internal/semantic`, the network boundary unchanged.
+- **A cut prompt is refused**: Ollama truncates a prompt beyond its context window and answers
+  anyway. More than ten bytes per token read means it was cut.
+- **Reasoning in `<think>` tags is dropped** from the answer. The hosted platform keeps Claude.
+- **Measured the same day** (the platform's `docs/experiments/2026-11-24-local-models/`): the whole
+  system explained by gpt-oss:20b and qwen3:14b on a 24 GB Mac, on the three repositories Haiku was
+  measured on — 1–7 minutes a run, free. Neither matches Haiku: claims the facts don't support, a
+  grouping that fails on Immich, citations written into the prose. gpt-oss:20b is the better; the
+  README recommends it. Offered as a choice labelled so, with Claude recommended.
+→ `internal/semantic/local.go`, `egress.go` (`Recorder.Transport`, `Cost`); `generate.go`, `interpret.go`, `status.go`, `paid.go` (`CanAsk`, `LocalModel`); `internal/serve/ai.go`, `update.go`, `machine.go`; `cmd/archdoc/open.go`; `web/app/src/api.ts`, `shell/Update.tsx`, `screens/Ask.tsx`, `PlanCheck.tsx`; `TestALocalModelLabelsLikeClaude`, `TestAPromptCutByTheContextWindowIsRefused`, `TestTheEnvironmentChoosesTheLocalModel`

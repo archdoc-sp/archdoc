@@ -68,3 +68,13 @@ func (c Consent) ask(what, model, sends string, plans []Plan, answerTokens int64
 	}
 	return c(Request{What: what, Model: model, Sends: sends, Plans: plans, Bytes: bytes, Estimate: usd, EstimateKnown: known})
 }
+
+// CanAsk says whether a paid run could send anything from this environment: ANTHROPIC_API_KEY is
+// set, or a local model is (LocalModel).
+func CanAsk() bool { return semantic.Ready() }
+
+// LocalModel is the model that answers every request in Claude's place, and its server's address,
+// when ARCHDOC_MODEL_URL and ARCHDOC_MODEL name one: Ollama, LM Studio or any server speaking the
+// OpenAI chat-completions API. A local model's runs cost nothing, and its requests are logged like
+// any other.
+func LocalModel() (model, url string, ok bool) { return semantic.LocalModel() }

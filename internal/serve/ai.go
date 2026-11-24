@@ -35,7 +35,7 @@ const plansFile = ".archdoc/plans.json"
 type completer func(model string, schema map[string]any, maxTokens int64, effort string, rec *semantic.Recorder) semantic.Completer
 
 func defaultCompleter(model string, schema map[string]any, maxTokens int64, effort string, rec *semantic.Recorder) semantic.Completer {
-	return semantic.ClaudeWith(model, schema, maxTokens, effort, rec)
+	return semantic.New(model, schema, maxTokens, effort, rec)
 }
 
 // estimate is roughly what a request costs: its bytes as tokens, at about 3.5 bytes a token, with
@@ -84,8 +84,8 @@ func (s *Server) askPreview(w http.ResponseWriter, r *http.Request) {
 	defer h.Close()
 	facts := semantic.QuestionFacts(m, q)
 	prompt := semantic.AskPrompt(q, facts)
-	out := map[string]any{"question": q, "facts": len(facts), "model": semantic.ExplainModel, "sends": semantic.StructureAndQuestion,
-		"bytes": len(semantic.AskSystem) + len(prompt), "estimate": estimate(semantic.ExplainModel, len(semantic.AskSystem)+len(prompt), 400)}
+	out := map[string]any{"question": q, "facts": len(facts), "model": semantic.Answering(semantic.ExplainModel), "to": semantic.Destination(), "sends": semantic.StructureAndQuestion,
+		"bytes": len(semantic.AskSystem) + len(prompt), "estimate": estimate(semantic.Answering(semantic.ExplainModel), len(semantic.AskSystem)+len(prompt), 400)}
 	if body, at, err := h.Recall("ask", semantic.AnswerKey(q, facts)); err == nil && body != nil {
 		out["remembered"], out["remembered_at"] = json.RawMessage(body), at
 	}
@@ -119,8 +119,8 @@ func (s *Server) askSend(w http.ResponseWriter, r *http.Request) {
 	}
 	rec := &semantic.Recorder{}
 	started := time.Now()
-	ans, rep, askErr := semantic.AskQuestion(r.Context(), s.complete(semantic.ExplainModel, semantic.AskSchema(), semantic.AskMaxTokens, semantic.AskEffort, rec),
-		semantic.ExplainModel, q, facts)
+	ans, rep, askErr := semantic.AskQuestion(r.Context(), s.complete(semantic.Answering(semantic.ExplainModel), semantic.AskSchema(), semantic.AskMaxTokens, semantic.AskEffort, rec),
+		semantic.Answering(semantic.ExplainModel), q, facts)
 	run, usd := s.logRun(h, semantic.StructureAndQuestion, rec, rep, started, askErr)
 	if askErr != nil {
 		refuse(w, http.StatusBadGateway, askErr.Error())
@@ -184,7 +184,7 @@ func (s *Server) planPreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer h.Close()
-	out := map[string]any{"files": orEmpty(s.loadPlans().Files), "model": semantic.ExplainModel, "sends": semantic.StructureAndPlan, "items": []core.PlanItem{}}
+	out := map[string]any{"files": orEmpty(s.loadPlans().Files), "model": semantic.Answering(semantic.ExplainModel), "to": semantic.Destination(), "sends": semantic.StructureAndPlan, "items": []core.PlanItem{}}
 	items, more, facts, adds, err := s.planInputs(h)
 	if err != nil {
 		out["problem"] = err.Error()
@@ -194,7 +194,7 @@ func (s *Server) planPreview(w http.ResponseWriter, r *http.Request) {
 	prompt := semantic.PlanPrompt(items, facts, adds)
 	out["items"], out["more"], out["facts"], out["additions"] = orEmptyItems(items), more, len(facts), len(adds)
 	out["bytes"] = len(semantic.PlanSystem) + len(prompt)
-	out["estimate"] = estimate(semantic.ExplainModel, len(semantic.PlanSystem)+len(prompt), int64(120*len(items)+300))
+	out["estimate"] = estimate(semantic.Answering(semantic.ExplainModel), len(semantic.PlanSystem)+len(prompt), int64(120*len(items)+300))
 	if len(items) > 0 {
 		if b, at, err := h.Recall("plan", semantic.CheckKey(items, facts, adds)); err == nil && b != nil {
 			out["check"], out["checked_at"] = json.RawMessage(b), at
@@ -258,8 +258,8 @@ func (s *Server) planCheck(w http.ResponseWriter, r *http.Request) {
 	}
 	rec := &semantic.Recorder{}
 	started := time.Now()
-	check, rep, checkErr := semantic.CheckPlan(r.Context(), s.complete(semantic.ExplainModel, semantic.PlanSchema(), semantic.PlanMaxTokens, semantic.PlanEffort, rec),
-		semantic.ExplainModel, items, facts, adds)
+	check, rep, checkErr := semantic.CheckPlan(r.Context(), s.complete(semantic.Answering(semantic.ExplainModel), semantic.PlanSchema(), semantic.PlanMaxTokens, semantic.PlanEffort, rec),
+		semantic.Answering(semantic.ExplainModel), items, facts, adds)
 	run, usd := s.logRun(h, semantic.StructureAndPlan, rec, rep, started, checkErr)
 	if checkErr != nil {
 		refuse(w, http.StatusBadGateway, checkErr.Error())

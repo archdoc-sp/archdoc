@@ -211,6 +211,7 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 		}
 	}
 	if o.Label != nil {
+		o.Label.Model = semantic.Answering(o.Label.Model)
 		plan, err := semantic.LabelPlan(m)
 		if err != nil {
 			return nil, err
@@ -222,7 +223,7 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 	if o.Label != nil && !o.DryRun {
 		rec := &semantic.Recorder{}
 		started := time.Now()
-		labelled, rep, err := semantic.Label(ctx, semantic.Claude(o.Label.Model, rec), o.Label.Model, m)
+		labelled, rep, err := semantic.Label(ctx, semantic.New(o.Label.Model, semantic.Schema(), 16000, "medium", rec), o.Label.Model, m)
 
 		// AC-8 — logged whether or not labelling succeeded. A request that left the machine is
 		// in the log; a failed run is exactly the one someone goes looking for.
@@ -278,12 +279,12 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 				return nil, ErrStopped
 			}
 		} else {
-			if err := x.Consent.ask("explain", semantic.ExplainModel, explainSends, plans, explainAnswer*int64(len(plans))); err != nil {
+			if err := x.Consent.ask("explain", semantic.Answering(semantic.ExplainModel), explainSends, plans, explainAnswer*int64(len(plans))); err != nil {
 				return nil, err
 			}
 			if !o.DryRun {
 				rec = &semantic.Recorder{}
-				asker = semantic.ClaudeWith(semantic.ExplainModel, semantic.ExplainSchema(), semantic.ExplainMaxTokens, "low", rec)
+				asker = semantic.New(semantic.ExplainModel, semantic.ExplainSchema(), semantic.ExplainMaxTokens, "low", rec)
 			}
 		}
 	}
@@ -304,7 +305,7 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 		return nil, ErrStopped
 	}
 	started := time.Now()
-	explained, remembered, xrep, err := semantic.ExplainSome(ctx, asker, semantic.ExplainModel, m, memory, only, limit)
+	explained, remembered, xrep, err := semantic.ExplainSome(ctx, asker, semantic.Answering(semantic.ExplainModel), m, memory, only, limit)
 	// The memory is written the moment answers are paid for, not at the end of a run something
 	// later could stop — and it only grows: every answer it held stays, unless a newer answer
 	// about the same element replaces it. A plain run writes it too when it has something to add:

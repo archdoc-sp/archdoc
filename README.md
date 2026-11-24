@@ -358,6 +358,27 @@ into the search box is answered from what archdoc read, each sentence cited, and
 I asked?** reads the plan files you name against the code. Each says what it sends and what it
 costs before sending; every request is in *What left this machine*.
 
+**A local model instead of Claude.** Point archdoc at a model running on your machine and every AI
+request goes there — Enrich with AI, Ask, and the plan check — at no cost, with nothing leaving the
+machine. Any server speaking the OpenAI chat API works: [Ollama](https://ollama.com), LM Studio,
+llama.cpp's server, vLLM.
+
+```console
+ollama pull gpt-oss:20b
+OLLAMA_CONTEXT_LENGTH=32768 ollama serve          # in another terminal: archdoc's prompts are long
+export ARCHDOC_MODEL_URL=http://localhost:11434/v1
+export ARCHDOC_MODEL=gpt-oss:20b
+archdoc restart
+```
+
+The answer is held to the same schema and passes the same checks — a local model can no more add a
+box than Claude can, and a sentence citing a fact it was not given is refused — but expect plainer
+writing, more claims the facts don't support, and a weak explanation of a large system. Measured on a
+24 GB Mac: `gpt-oss:20b` (13 GB) is the better choice, `qwen3:14b` (9 GB) the smaller; explaining a
+whole system takes 1–7 minutes. A 30B model was too large for that machine. A server that cut a prompt to fit its context window is caught,
+and says how to give it a larger one. `ARCHDOC_MODEL_KEY` is sent as a bearer token, for a server
+that wants one. Unset `ARCHDOC_MODEL_URL` to go back to Claude.
+
 | Page | What it answers |
 |---|---|
 | **Home** | What the system is — and, once explained, a tour: what it is for, what happens when, what an architect would point out |
