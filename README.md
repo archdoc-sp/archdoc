@@ -365,7 +365,6 @@ llama.cpp's server, vLLM.
 
 ```console
 ollama pull gpt-oss:20b
-OLLAMA_CONTEXT_LENGTH=32768 ollama serve          # in another terminal: archdoc's prompts are long
 export ARCHDOC_MODEL_URL=http://localhost:11434/v1
 export ARCHDOC_MODEL=gpt-oss:20b
 archdoc restart
@@ -375,8 +374,11 @@ The answer is held to the same schema and passes the same checks — a local mod
 box than Claude can, and a sentence citing a fact it was not given is refused — but expect plainer
 writing, more claims the facts don't support, and a weak explanation of a large system. Measured on a
 24 GB Mac: `gpt-oss:20b` (13 GB) is the better choice, `qwen3:14b` (9 GB) the smaller; explaining a
-whole system takes 1–7 minutes. A 30B model was too large for that machine. A server that cut a prompt to fit its context window is caught,
-and says how to give it a larger one. `ARCHDOC_MODEL_KEY` is sent as a bearer token, for a server
+whole system takes 1–7 minutes. A 30B model was too large for that machine.
+
+Ollama is asked through its own API, and archdoc gives it the context window each request needs — up
+to what the model holds — so it needs no setting of its own. Another server keeps its own window: a
+prompt it cut to fit is caught, and says how to give it a larger one. `ARCHDOC_MODEL_KEY` is sent as a bearer token, for a server
 that wants one. Unset `ARCHDOC_MODEL_URL` to go back to Claude.
 
 | Page | What it answers |

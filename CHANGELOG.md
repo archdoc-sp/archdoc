@@ -11,8 +11,9 @@ what is different for a user.
   request goes there: labels, what each part does, the whole system explained, Ask and the plan
   check. The answer is held to the same schema and passes the same checks; runs are logged in *What
   left this machine* under the local model's name and cost nothing. The app says where its requests
-  go before sending, and a local model counts as able to run AI with no key. A prompt the server's
-  context window cut is refused, with how to raise it.
+  go before sending, and a local model counts as able to run AI with no key. Ollama is asked through
+  its own API and given the context window each request needs, so it needs no setting of its own;
+  a prompt another server's window cut is refused, with how to raise it.
 - **`archdoc` opens the app; `archdoc .` documents a folder.** A bare `archdoc` opens **Projects** —
   every project on this machine — wherever it is run, and documents nothing. `archdoc .` (or
   `archdoc <path>`) documents that folder — a repository from any folder of it, or each one in a

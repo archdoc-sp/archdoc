@@ -127,7 +127,7 @@ func TestAPromptCutByTheContextWindowIsRefused(t *testing.T) {
 	prompt := strings.Repeat(`{"id":"api","name":"API","kind":"container"},`, 2000) // ~90 KB
 	srv, _ := fakeLocal(t, good().Text, "stop", 2048)
 	_, err := Local(srv.URL+"/v1", "qwen3", Schema(), 1000, nil)(context.Background(), "s", []Turn{{Role: "user", Text: prompt}})
-	if err == nil || !strings.Contains(err.Error(), "context window") || !strings.Contains(err.Error(), "OLLAMA_CONTEXT_LENGTH") {
+	if err == nil || !strings.Contains(err.Error(), "context window") || !strings.Contains(err.Error(), "LM Studio") {
 		t.Fatalf("a cut prompt was taken: %v", err)
 	}
 }
@@ -193,5 +193,107 @@ func TestTheEnvironmentChoosesTheLocalModel(t *testing.T) {
 	var req struct{ Model string }
 	if len(*received) != 1 || json.Unmarshal((*received)[0], &req) != nil || req.Model != "qwen3:14b" {
 		t.Errorf("a request for Haiku went to %+v", req)
+	}
+}
+
+// fakeOllama answers like Ollama's own API — its version, a model's context length, and a chat —
+// and remembers every chat body it received.
+func fakeOllama(t *testing.T, contextLength int64, content string, promptTokens int64) (*httptest.Server, *[][]byte) {
+	t.Helper()
+	var (
+		mu    sync.Mutex
+		chats [][]byte
+	)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/version":
+			w.Write([]byte(`{"version":"0.40.17"}`))
+		case "/api/show":
+			json.NewEncoder(w).Encode(map[string]any{"model_info": map[string]any{
+				"qwen3.context_length": contextLength, "qwen3.rope.scaling.original_context_length": 4096}})
+		case "/api/chat":
+			b, _ := io.ReadAll(r.Body)
+			mu.Lock()
+			chats = append(chats, b)
+			mu.Unlock()
+			json.NewEncoder(w).Encode(map[string]any{
+				"message":     map[string]any{"role": "assistant", "content": content, "thinking": "Let me label these…"},
+				"done_reason": "stop", "prompt_eval_count": promptTokens, "eval_count": 42})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv, &chats
+}
+
+// Ollama is asked through its own API, told the context window the request needs — so nobody has to
+// start it with a larger one — held to the schema by its format, and its reasoning is not the answer.
+// Only the chat is in the run log: looking at the server carries nothing from the repository.
+func TestOllamaIsToldTheContextWindowItNeeds(t *testing.T) {
+	srv, chats := fakeOllama(t, 40960, good().Text, 900)
+	rec := &Recorder{}
+	complete := Local(srv.URL+"/v1", "qwen3:14b", Schema(), 16000, rec)
+
+	out, rep, err := Label(context.Background(), complete, "qwen3:14b", fixture())
+	if err != nil {
+		t.Fatalf("label: %v", err)
+	}
+	if api, _ := out.Node("svc:api"); api.Description != "Serves the public API" || rep.InputTokens != 900 || rep.OutputTokens != 42 {
+		t.Errorf("description %q, tokens %d in %d out", api.Description, rep.InputTokens, rep.OutputTokens)
+	}
+	if len(*chats) != 1 {
+		t.Fatalf("Ollama received %d chats, want 1", len(*chats))
+	}
+	var req struct {
+		Model    string         `json:"model"`
+		Stream   bool           `json:"stream"`
+		Format   map[string]any `json:"format"`
+		Messages []struct{ Role, Content string }
+		Options  struct {
+			NumCtx     int64 `json:"num_ctx"`
+			NumPredict int64 `json:"num_predict"`
+		} `json:"options"`
+	}
+	if err := json.Unmarshal((*chats)[0], &req); err != nil {
+		t.Fatal(err)
+	}
+	// A small prompt and 16,000 tokens of answer: 32,768, under qwen3's 40,960.
+	if req.Model != "qwen3:14b" || req.Stream || req.Format["required"] == nil || req.Options.NumCtx != 32768 || req.Options.NumPredict != 16000 {
+		t.Errorf("request: %+v", req)
+	}
+	if len(req.Messages) != 2 || req.Messages[0].Role != "system" {
+		t.Errorf("messages: %+v", req.Messages)
+	}
+	got := rec.Exchanges()
+	if len(got) != 1 || !strings.HasSuffix(got[0].URL, "/api/chat") || string(got[0].Body) != string((*chats)[0]) {
+		t.Errorf("the run log holds %d exchanges, the first to %v", len(got), got)
+	}
+}
+
+// The window is a power of two from 8,192, so a run's requests mostly share one and Ollama does not
+// reload the model between them — and never more than the model holds.
+func TestTheContextWindowIsSizedAndCapped(t *testing.T) {
+	for _, c := range []struct{ bytes, answer, max, want int64 }{
+		{3000, 3000, 0, 8192},
+		{30000, 3000, 131072, 16384},
+		{60000, 16000, 131072, 65536},
+		{60000, 16000, 40960, 40960},
+	} {
+		if got := contextWindow(c.bytes, c.answer, c.max); got != c.want {
+			t.Errorf("contextWindow(%d, %d, %d) = %d, want %d", c.bytes, c.answer, c.max, got, c.want)
+		}
+	}
+}
+
+// A request longer than the model can hold is refused, and says to choose another model: archdoc
+// already gave Ollama the largest window that model has.
+func TestARequestLongerThanTheModelHoldsIsRefused(t *testing.T) {
+	prompt := strings.Repeat(`{"id":"api","name":"API","kind":"container"},`, 2000) // ~90 KB
+	srv, _ := fakeOllama(t, 8192, good().Text, 2048)
+	_, err := Local(srv.URL+"/v1", "qwen3:4b", Schema(), 1000, nil)(context.Background(), "s", []Turn{{Role: "user", Text: prompt}})
+	if err == nil || !strings.Contains(err.Error(), "larger context window") || !strings.Contains(err.Error(), "8192") {
+		t.Fatalf("a cut prompt was taken: %v", err)
 	}
 }

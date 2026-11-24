@@ -10,7 +10,9 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"syscall"
+	"time"
 )
 
 // A local model answers in Claude's place when ARCHDOC_MODEL_URL names a server on this machine (or
@@ -66,10 +68,12 @@ func New(model string, schema map[string]any, maxTokens int64, effort string, re
 	return ClaudeWith(model, schema, maxTokens, effort, rec)
 }
 
-// Local returns a Completer backed by an OpenAI-compatible server at url (its /v1 root). The answer
-// is held to schema by the server's own constrained decoding (response_format json_schema), which
-// Ollama, LM Studio, llama.cpp and vLLM all apply; a server that ignores it still has its answer
-// parsed and checked like any other, and turned back when it is not in the agreed shape.
+// Local returns a Completer backed by a local model's server at url (its /v1 root). Ollama is asked
+// through its own API, which takes the context window a request needs; any other server through the
+// OpenAI chat-completions API. Either way the answer is held to schema by the server's own
+// constrained decoding — Ollama's format, or response_format json_schema, which LM Studio, llama.cpp
+// and vLLM apply — and a server that ignores it still has its answer parsed and checked like any
+// other, and turned back when it is not in the agreed shape.
 func Local(url, model string, schema map[string]any, maxTokens int64, rec *Recorder) Completer {
 	var transport http.RoundTripper = http.DefaultTransport
 	if rec != nil {
@@ -78,13 +82,14 @@ func Local(url, model string, schema map[string]any, maxTokens int64, rec *Recor
 	// No timeout of its own: a local model on a laptop can take minutes over a large prompt, and
 	// the caller's context is what stops a run.
 	client := &http.Client{Transport: transport}
-	endpoint := url + "/chat/completions"
+	srv := &server{url: url, root: strings.TrimSuffix(url, "/v1")}
 
 	return func(ctx context.Context, system string, turns []Turn) (Reply, error) {
 		if model == "" {
 			return Reply{}, fmt.Errorf("%s is set but %s isn't — name the model to run, e.g. %s=gpt-oss:20b",
 				LocalURLVar, LocalModelVar, LocalModelVar)
 		}
+		srv.look(ctx, model)
 
 		msgs := []chatMessage{{Role: "system", Content: system}}
 		sent := len(system)
@@ -92,20 +97,28 @@ func Local(url, model string, schema map[string]any, maxTokens int64, rec *Recor
 			msgs = append(msgs, chatMessage{Role: t.Role, Content: t.Text})
 			sent += len(t.Text)
 		}
-		body, err := json.Marshal(chatRequest{
-			Model:     model,
-			Messages:  msgs,
-			MaxTokens: maxTokens,
-			ResponseFormat: responseFormat{
-				Type:       "json_schema",
-				JSONSchema: namedSchema{Name: "answer", Strict: true, Schema: schema},
-			},
-		})
+
+		// Ollama is told the context window each request needs, so nobody has to start it with a
+		// larger one: its default on a laptop is a few thousand tokens, and it cuts a longer prompt
+		// without a word. Any other server is asked in the OpenAI way, and keeps its own window.
+		var body any
+		endpoint := url + "/chat/completions"
+		window := int64(0)
+		if srv.ollama {
+			endpoint = srv.root + "/api/chat"
+			window = contextWindow(int64(sent), maxTokens, srv.max)
+			body = ollamaRequest{Model: model, Messages: msgs, Stream: false, Format: schema,
+				Options: ollamaOptions{NumCtx: window, NumPredict: maxTokens}}
+		} else {
+			body = chatRequest{Model: model, Messages: msgs, MaxTokens: maxTokens,
+				ResponseFormat: responseFormat{Type: "json_schema", JSONSchema: namedSchema{Name: "answer", Strict: true, Schema: schema}}}
+		}
+		b, err := json.Marshal(body)
 		if err != nil {
 			return Reply{}, err
 		}
 
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(b))
 		if err != nil {
 			return Reply{}, fmt.Errorf("%s is not an address: %w", LocalURLVar, err)
 		}
@@ -131,30 +144,155 @@ func Local(url, model string, schema map[string]any, maxTokens int64, rec *Recor
 			return Reply{}, localError(resp.StatusCode, raw, url, model)
 		}
 
-		var r chatResponse
-		if err := json.Unmarshal(raw, &r); err != nil {
-			return Reply{}, fmt.Errorf("the server at %s did not answer as an OpenAI-compatible API: %w", url, err)
+		var a localAnswer
+		if srv.ollama {
+			a, err = readOllama(raw)
+		} else {
+			a, err = readOpenAI(raw)
 		}
-		in, out := r.Usage.PromptTokens, r.Usage.CompletionTokens
+		if err != nil {
+			return Reply{}, fmt.Errorf("the server at %s did not answer as expected: %w", url, err)
+		}
 
 		// A server whose context window is smaller than the prompt cuts it and answers anyway —
 		// Ollama does, with no error. A token is a few bytes of this JSON at most: a prompt that was
 		// read as far fewer tokens than that was not read whole, and its answer is not one.
-		if in > 0 && int64(sent)/in > maxBytesPerToken {
+		if a.in > 0 && int64(sent)/a.in > maxBytesPerToken {
+			if srv.ollama {
+				return Reply{}, fmt.Errorf("the local model read %d tokens of a request of about %d: the request is longer "+
+					"than %s can hold (%d tokens). Choose a model with a larger context window", a.in, int64(sent)/3, model, window)
+			}
 			return Reply{}, fmt.Errorf("the local model read %d tokens of a request of about %d: its context window cut "+
-				"the request. Give it a larger one (Ollama: OLLAMA_CONTEXT_LENGTH=32768 ollama serve; LM Studio: "+
-				"the model's context length) and try again", in, int64(sent)/3)
+				"the request. Give it a larger one (LM Studio: the model's context length) and try again", a.in, int64(sent)/3)
 		}
-
-		if len(r.Choices) == 0 {
-			return Reply{InputTokens: in, OutputTokens: out}, nil
+		if a.refused {
+			return Reply{Refused: true, InputTokens: a.in, OutputTokens: a.out}, nil
 		}
-		c := r.Choices[0]
-		if c.Message.Refusal != "" {
-			return Reply{Refused: true, InputTokens: in, OutputTokens: out}, nil
-		}
-		return Reply{Text: withoutThinking(c.Message.Content), Stop: stopReason(c.FinishReason), InputTokens: in, OutputTokens: out}, nil
+		return Reply{Text: withoutThinking(a.text), Stop: stopReason(a.stop), InputTokens: a.in, OutputTokens: a.out}, nil
 	}
+}
+
+// server is what one local server turned out to be, looked at once, on the first request.
+type server struct {
+	url, root string
+	once      sync.Once
+	ollama    bool
+	max       int64 // the model's own context length, when Ollama says it; 0 when unknown
+}
+
+// look asks the server, once, whether it is Ollama, and how much the model can hold. The look carries
+// nothing from the repository; it is not a run, and the run log does not hold it.
+func (s *server) look(ctx context.Context, model string) {
+	s.once.Do(func() {
+		ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		defer cancel()
+		var v struct {
+			Version string `json:"version"`
+		}
+		if getJSON(ctx, http.MethodGet, s.root+"/api/version", nil, &v) != nil || v.Version == "" {
+			return
+		}
+		s.ollama = true
+		var show struct {
+			ModelInfo map[string]any `json:"model_info"`
+		}
+		if getJSON(ctx, http.MethodPost, s.root+"/api/show", map[string]string{"model": model}, &show) == nil {
+			for k, val := range show.ModelInfo {
+				if n, ok := val.(float64); ok && strings.HasSuffix(k, ".context_length") && !strings.Contains(k, "original") {
+					s.max = int64(n)
+				}
+			}
+		}
+	})
+}
+
+// getJSON sends one small request outside any run's log and decodes its answer.
+func getJSON(ctx context.Context, method, url string, in, out any) error {
+	var body io.Reader
+	if in != nil {
+		b, err := json.Marshal(in)
+		if err != nil {
+			return err
+		}
+		body = bytes.NewReader(b)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, url, body)
+	if err != nil {
+		return err
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("%s answered %d", url, resp.StatusCode)
+	}
+	return json.NewDecoder(resp.Body).Decode(out)
+}
+
+// contextWindow is the window a request needs — its prompt at about three bytes a token, and its
+// answer — rounded up to a power of two from 8,192, so that a run's requests mostly share one size
+// and Ollama does not reload the model between them; never more than the model holds.
+func contextWindow(promptBytes, answerTokens, max int64) int64 {
+	need := promptBytes/3 + answerTokens
+	w := int64(8192)
+	for w < need {
+		w *= 2
+	}
+	if max > 0 && w > max {
+		w = max
+	}
+	return w
+}
+
+// localAnswer is one answer, whichever API it came back in.
+type localAnswer struct {
+	text, stop string
+	refused    bool
+	in, out    int64
+}
+
+func readOpenAI(raw []byte) (localAnswer, error) {
+	var r chatResponse
+	if err := json.Unmarshal(raw, &r); err != nil {
+		return localAnswer{}, err
+	}
+	a := localAnswer{in: r.Usage.PromptTokens, out: r.Usage.CompletionTokens}
+	if len(r.Choices) > 0 {
+		c := r.Choices[0]
+		a.text, a.stop, a.refused = c.Message.Content, c.FinishReason, c.Message.Refusal != ""
+	}
+	return a, nil
+}
+
+func readOllama(raw []byte) (localAnswer, error) {
+	var r struct {
+		Message struct {
+			Content string `json:"content"`
+		} `json:"message"`
+		DoneReason      string `json:"done_reason"`
+		PromptEvalCount int64  `json:"prompt_eval_count"`
+		EvalCount       int64  `json:"eval_count"`
+	}
+	if err := json.Unmarshal(raw, &r); err != nil {
+		return localAnswer{}, err
+	}
+	// Ollama keeps a thinking model's reasoning in message.thinking, apart from the answer.
+	return localAnswer{text: r.Message.Content, stop: r.DoneReason, in: r.PromptEvalCount, out: r.EvalCount}, nil
+}
+
+type ollamaRequest struct {
+	Model    string         `json:"model"`
+	Messages []chatMessage  `json:"messages"`
+	Stream   bool           `json:"stream"`
+	Format   map[string]any `json:"format"`
+	Options  ollamaOptions  `json:"options"`
+}
+
+type ollamaOptions struct {
+	NumCtx     int64 `json:"num_ctx"`
+	NumPredict int64 `json:"num_predict"`
 }
 
 // maxBytesPerToken is more bytes than any tokenizer packs into one token of a JSON prompt; real ones

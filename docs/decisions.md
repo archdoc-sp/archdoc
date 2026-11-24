@@ -1675,3 +1675,15 @@ person to run, hiding whether the schema was enforced and how tokens were counte
   grouping that fails on Immich, citations written into the prose. gpt-oss:20b is the better; the
   README recommends it. Offered as a choice labelled so, with Claude recommended.
 → `internal/semantic/local.go`, `egress.go` (`Recorder.Transport`, `Cost`); `generate.go`, `interpret.go`, `status.go`, `paid.go` (`CanAsk`, `LocalModel`); `internal/serve/ai.go`, `update.go`, `machine.go`; `cmd/archdoc/open.go`; `web/app/src/api.ts`, `shell/Update.tsx`, `screens/Ask.tsx`, `PlanCheck.tsx`; `TestALocalModelLabelsLikeClaude`, `TestAPromptCutByTheContextWindowIsRefused`, `TestTheEnvironmentChoosesTheLocalModel`
+
+**2026-11-24 — Ollama through its own API, told the context window**
+The plan's Enhance with AI (the platform's `docs/local-version.md` §14.4): nobody should have to start
+Ollama with a larger window. Its OpenAI-style API cannot take one, so the adapter looks once at the
+server (`/api/version`, then `/api/show` for the model's own context length) and, for Ollama, sends
+`/api/chat` with the schema as `format` and `num_ctx` sized to the request: its prompt at about three
+bytes a token plus its answer, rounded up to a power of two from 8,192 — so a run's requests mostly
+share one size and the model is not reloaded between them — and never more than the model holds. The
+look carries nothing from the repository and is not in the run log. Checked on the user's machine:
+plain `gpt-oss:20b` loaded at 32,768, the small script explained in 45 s. Any other server is asked as
+before.
+→ `internal/semantic/local.go` (`server.look`, `contextWindow`); `TestOllamaIsToldTheContextWindowItNeeds`, `TestTheContextWindowIsSizedAndCapped`, `TestARequestLongerThanTheModelHoldsIsRefused`
