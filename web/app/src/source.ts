@@ -1,6 +1,6 @@
 // Where the app's data comes from, and what the place it runs in can do (platform-plan step 2).
 //
-// One app runs in three places: on this machine through `archdoc serve`, as a published site of
+// One app runs in three places: on this machine through `archdoc`, as a published site of
 // static files, and on the archdoc website. The app never asks which; it asks its Source. Each place
 // gives one — an adapter — and the app reads every value through it, by the paths of archdoc
 // serve's API ('/api/model?v=3'), which every adapter answers in its own way.

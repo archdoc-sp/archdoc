@@ -192,8 +192,8 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 	}
 
 	// The semantic layer is opt-in and runs before the rules are applied, so a person's
-	// correction always overrides a model's suggestion. Without archdoc label no request is made
-	// and the diagram is complete anyway — that is AC-2.
+	// correction always overrides a model's suggestion. Without labels asked for (Enrich with AI) no
+	// request is made and the diagram is complete anyway — that is AC-2.
 	labels, err := loadLabels(facts.Root)
 	if err != nil {
 		return nil, err
@@ -260,7 +260,7 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 	}
 
 	// F-19, F-30 — what each component does. Answers remembered against their facts apply on every
-	// run, with no request; archdoc explain asks only about components whose facts are new or changed.
+	// run, with no request; explaining asks only about components whose facts are new or changed.
 	memory, err := loadMemory(facts.Root)
 	if err != nil {
 		return nil, err

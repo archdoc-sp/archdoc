@@ -1637,3 +1637,17 @@ the library is **Projects**, as on the platform — a project's first page keeps
   is `ARCHDOC_URL`, as CI's publishing reads it; until archdoc is published it defaults to the
   platform in its Dev Container, and becomes the published address at the first release.
 → `internal/serve/projects.go`, `home.go`; `server/server.go` (`add`); `web/app/src/screens/Projects.tsx` (was `Library.tsx`), `shell/HomeSite.tsx`; `TestThePickerListsFoldersFromHomeDown`, `TestAddAProject`, `TestShowInFolder`, `TestShareNamesTheRepositoryOnItsProvider`, `TestAddingAProjectDocumentsAndRemembersIt`
+
+**2026-11-23 — `archdoc mcp` is registered once; the texts say the local version as it is**
+The fourth step of the local plan (the platform's `docs/local-version.md`).
+- **One registration for every project**: `claude mcp add --scope user archdoc -- archdoc mcp`. Started
+  without a path, it answers for the repository around the folder the agent starts it in, found as
+  `archdoc .` finds it; an undocumented one answers "run archdoc . there first", in the agent's reply.
+- **The skill relies on MCP.** Its fallback to `archdoc show` went with `show`; without MCP an agent
+  has `status` and `diff`, and is told never to run `archdoc` or `archdoc .` itself — they keep
+  running in the terminal and would hang it.
+- **The texts**: the README (commands, a walkthrough with real output from Immich, the app's pages by
+  their names now), `web/README.md`, the CHANGELOG, `how-it-works.md`, a note under the catalog's
+  `SUR` table, the Action's comment, and the platform's `how-to-use.md`. The design documents keep
+  the commands they were written with.
+→ `cmd/archdoc/mcp.go` (`mcpRoot`), `mcp_tools.go`, `cli.go`; `skills/archdoc/SKILL.md`; `README.md`; `TestMCPFindsTheRepositoryAroundItsFolder`

@@ -292,7 +292,7 @@ func TestOnlyThisMachineIsServed(t *testing.T) {
 }
 
 func TestNoHistoryIsAClearError(t *testing.T) {
-	if _, err := New(t.TempDir(), nil); err == nil || !strings.Contains(err.Error(), "archdoc generate") {
+	if _, err := New(t.TempDir(), nil); err == nil || !strings.Contains(err.Error(), "no archdoc history") || !strings.Contains(err.Error(), "run 'archdoc ") {
 		t.Errorf("got %v", err)
 	}
 }

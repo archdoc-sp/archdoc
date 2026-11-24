@@ -10,7 +10,7 @@ import (
 // 18 Nov 2026).
 type Where struct {
 	// Kind is "repository" — one project, at Root; "folder" — a folder holding repositories, each
-	// one in Repos; or "none" — nothing to document from here, so only the library opens.
+	// one in Repos; or "none" — nothing to document from here, so only Projects opens.
 	Kind string
 	// Root is the repository, or the folder of them. Absolute.
 	Root string
@@ -21,7 +21,7 @@ type Where struct {
 // Locate finds what to document from dir. Inside a git repository, it is the repository, wherever
 // in it dir is. Outside one, a folder with repositories in it is a folder of them; any other folder
 // is documented as it is — a folder of scripts has no git. The home folder and the filesystem's root
-// are never documented whole: from there only the library opens.
+// are never documented whole: from there only Projects opens.
 func Locate(dir string) (Where, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {

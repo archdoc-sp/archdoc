@@ -12,17 +12,18 @@ not written by a model: where a sentence was written by one, it is marked ◇.
 
 ## How to ask
 
-If the archdoc MCP tools are connected, use them. If not, the CLI prints the same answers; run it
-from the repository's root.
+Through the archdoc MCP tools. If they are not connected, tell the user it takes one command, once for
+every project: `claude mcp add --scope user archdoc -- archdoc mcp`. Without them, the CLI answers
+two of these questions, from the repository's root: `archdoc status .` and `archdoc diff . HEAD`.
 
-| Question | MCP tool | CLI |
-|---|---|---|
-| What is this system? | `overview` | `archdoc status .` and `archdoc show . <service>` |
-| What is X, and where is it proven? | `show` — a name, id, class, `"METHOD /path"` or file | `archdoc show . "POST /api/assets"` |
-| Every route, table, component, job, outside service | `list`, with `filter` | `archdoc show . <part of a name>` lists what matches |
-| What does changing X touch? | `impact` — a service, component, table or class | `archdoc show . <X>` — its "used by" |
-| What did my change do to the architecture? | `changes` with `since: "HEAD"` | `archdoc diff . HEAD` |
-| Are the docs current? | `status` | `archdoc status .` |
+| Question | MCP tool |
+|---|---|
+| What is this system? | `overview` |
+| What is X, and where is it proven? | `show` — a name, id, class, `"METHOD /path"` or file |
+| Every route, table, component, job, outside service | `list`, with `filter` |
+| What does changing X touch? | `impact` — a service, component, table or class |
+| What did my change do to the architecture? | `changes` with `since: "HEAD"` — or `archdoc diff . HEAD` |
+| Are the docs current? | `status` — or `archdoc status .` |
 
 A name that matches several things comes back as a list of ids: ask again with one of them.
 
@@ -39,16 +40,20 @@ A name that matches several things comes back as a list of ids: ask again with o
    change did to the architecture. Nothing needs generating first.
 2. Tell the user in a line or two, in archdoc's words: "adds POST /api/albums/share in api; api now
    uses redis". Say nothing when it reports no change to the architecture.
-3. If the repository keeps its documentation current, run `archdoc generate .` so it records the
-   change. It is offline and free, and writes only `docs/architecture/*.generated.*` and `.archdoc/`.
+3. If the repository keeps its documentation current — it commits `docs/architecture/` — run
+   `archdoc generate .` so it records the change. It is offline and free, and writes only
+   `docs/architecture/*.generated.*` and `.archdoc/`.
 
 ## Rules
 
 - **Cite what you rely on**: archdoc's `path:line`, so the user can check it.
-- **The documentation is as of the last `archdoc generate`.** If `status` says the code has changed
-  since, treat answers as possibly stale; `changes` with `since` reads the code as it is now.
-- **Never run `archdoc label` or `archdoc explain`** unless the user asks: they send to Anthropic and
-  cost money. Everything else is offline and free.
+- **The documentation is as of the last time archdoc read the repository.** If `status` says the code
+  has changed since, treat answers as possibly stale; `changes` with `since` reads the code as it is now.
+- **Never run `archdoc` or `archdoc .` yourself**: they open archdoc's app and keep running in the
+  terminal until the person quits them. They are the user's to run. Nothing you can run sends anything
+  or costs money; asking a model (Enrich with AI) is a button in the user's app.
 - **Don't edit what archdoc writes** — `*.generated.md`, `.archdoc/model.json`. Regenerate instead. A
-  correction to what archdoc found goes in `.archdoc/rules.yaml` (`archdoc init .` creates it).
-- **Not documented yet?** `.archdoc/model.json` is missing: suggest `archdoc generate .` to the user.
+  correction to what archdoc found goes in `.archdoc/rules.yaml`, which archdoc creates the first time
+  it reads the repository.
+- **Not documented yet?** `.archdoc/model.json` is missing: suggest the user run `archdoc .` in a
+  terminal of their own — free and offline; it opens the documentation in their browser.

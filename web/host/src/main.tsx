@@ -11,7 +11,7 @@ import { published } from './adapters/published'
 
 const isPublished = !!document.querySelector('meta[name="archdoc-mode"][content="published"]')
 
-// archdoc home answers /api/home; archdoc serve on a folder of repositories answers /api/system; on
+// This machine's archdoc answers /api/home; archdoc serve on a folder of repositories answers /api/system; on
 // one repository, it says there is neither.
 async function place(): Promise<Source> {
   if (isPublished) return published

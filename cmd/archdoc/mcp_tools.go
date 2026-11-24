@@ -127,7 +127,7 @@ func committed(root string) (archdoc.Model, error) {
 		return m, err
 	}
 	if !ok {
-		return m, fmt.Errorf("%s is not documented yet — run 'archdoc generate %s' in a terminal first", absolute(root), absolute(root))
+		return m, fmt.Errorf("%s is not documented yet — run archdoc . there first, in a terminal: it reads the repository, free and offline", absolute(root))
 	}
 	return m, nil
 }

@@ -19,7 +19,7 @@ type env struct {
 	out      io.Writer
 	in       io.Reader
 	terminal bool
-	// remember keeps this machine's list of documented places, which the library shows: the real
+	// remember keeps this machine's list of documented places, which Projects shows: the real
 	// command only, so a test never writes into its user's list.
 	remember bool
 	// machine lets a command serve, find or stop this machine's one archdoc: the real command only,
@@ -62,10 +62,10 @@ func init() {
 				"is updating a project, it asks first: restarting would stop that.", groupUse, restart},
 		{"mcp", "[<path>]", "let a coding agent ask about the architecture",
 			"Speaks the Model Context Protocol on stdin and stdout, for Claude Code, Cursor or any MCP client, which\n" +
-				"starts it in the repository it works in. The agent asks what a part is, what a change touches and\n" +
-				"whether the docs are current — every fact cited, read from .archdoc/model.json, so run archdoc . there\n" +
-				"first. Writes nothing, sends nothing.\n" +
-				"Claude Code: claude mcp add archdoc -- archdoc mcp /path/to/repository",
+				"starts it in the folder it works in; archdoc finds the repository around it. The agent asks what a part\n" +
+				"is, what a change touches and whether the docs are current — every fact cited, read from\n" +
+				".archdoc/model.json, so run archdoc . there first. Writes nothing, sends nothing.\n" +
+				"Claude Code, once for every project: claude mcp add --scope user archdoc -- archdoc mcp",
 			groupUse, mcpCommand},
 		{"generate", "<path>", "read the repository and write its architecture documentation",
 			"Reads the code and configuration, builds the model, and writes docs/architecture/ and .archdoc/.\n" +

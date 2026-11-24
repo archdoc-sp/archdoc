@@ -14,7 +14,7 @@ import (
 
 // mcp answers a coding agent's questions about the architecture over the Model Context Protocol
 // (platform-surface §5.7, "Connect your agent"): JSON-RPC 2.0, one message per line on stdin and
-// stdout. The agent starts it in the repository it works in, and asks what show, status and the
+// stdout. The agent starts it in the repository it works in — any folder of it — and asks what show, status and the
 // app's Impact answer — every fact cited, read from the committed model. It writes nothing, asks no
 // model and opens no connection: the agent's own model does the thinking.
 //
@@ -26,10 +26,11 @@ func mcpCommand(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	root, err := readPath(fs, positional)
+	dir, err := readPath(fs, positional)
 	if err != nil {
 		return err
 	}
+	root := mcpRoot(dir)
 	// Stdout is the protocol's: anything printed there by accident would break the agent's reading
 	// of it. What the commands print goes to a buffer; whatever else writes to os.Stdout lands on
 	// stderr, which an agent shows as the server's log.
@@ -37,6 +38,16 @@ func mcpCommand(e env, args []string) error {
 	os.Stdout = os.Stderr
 	defer func() { os.Stdout = protocol }()
 	return serveMCP(os.Stdin, protocol, root)
+}
+
+// mcpRoot is the repository an agent started in dir works in: the top of the repository around it,
+// as archdoc . finds it, so one registration — claude mcp add --scope user archdoc -- archdoc mcp —
+// serves every project, from any of its folders. Anywhere else, dir itself.
+func mcpRoot(dir string) string {
+	if where, err := archdoc.Locate(dir); err == nil && where.Kind == "repository" {
+		return where.Root
+	}
+	return dir
 }
 
 // The protocol versions this server speaks. Tools are the same in each; an agent asking for one
@@ -187,6 +198,7 @@ func mcpInstructions(root string) string {
 	return "archdoc answers from the architecture documentation of the repository at " + absolute(root) + ", read from its code " +
 		"and configuration — not written by a model. Every fact cites the file and line that proves it (path:line); a sentence " +
 		"marked ◇ was written by a model from facts it cites. Start with overview; show follows one element, route or file; " +
-		"impact says what a change to something touches. The documentation is as of its last 'archdoc generate': status says " +
-		"whether the code has moved since, and running 'archdoc generate <path>' in a terminal brings it up to date."
+		"impact says what a change to something touches. The documentation is as of the last time archdoc read the repository: " +
+		"status says whether the code has moved since, and running 'archdoc .' in the repository, or Update in archdoc's app, " +
+		"brings it up to date."
 }

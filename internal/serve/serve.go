@@ -71,7 +71,7 @@ func New(root string, up Updater) (*Server, error) {
 		return nil, err
 	}
 	if _, err := os.Stat(filepath.Join(abs, store.File)); err != nil {
-		return nil, fmt.Errorf("no archdoc history in %s — run 'archdoc generate %s' first", abs, root)
+		return nil, fmt.Errorf("no archdoc history in %s — run 'archdoc %s' first", abs, root)
 	}
 	return newServer(abs, abs, up), nil
 }

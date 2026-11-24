@@ -6,6 +6,25 @@ what is different for a user.
 
 ## Unreleased
 
+- **`archdoc` opens the app; `archdoc .` documents a folder.** A bare `archdoc` opens **Projects** —
+  every project on this machine — wherever it is run, and documents nothing. `archdoc .` (or
+  `archdoc <path>`) documents that folder — a repository from any folder of it, or each one in a
+  folder of them — and opens it. archdoc runs in that terminal, with a small panel: `o` opens the
+  browser, `q` or Ctrl-C quits. A second terminal joins it, and says when it has an API key the
+  running one lacks; `archdoc restart` asks first when something is running in the app.
+- **Fewer commands; the rest are buttons.** `library`, `init`, `scan`, `show`, `history`, `runs`,
+  `label`, `explain` and `interpret` are gone, each saying where its work went: a part's page,
+  Changes, *What left this machine*, and **Enrich with AI**, which now also explains the whole
+  system. Nothing in the terminal costs money. The first `archdoc .` creates `.archdoc/rules.yaml`.
+  `archdoc help` is short; `archdoc help ci` lists `generate`, `export`, `status` and `diff`, which
+  CI runs as before.
+- **Projects.** The list is drawn like the platform's: *+ Add a project* chooses a folder with
+  archdoc's own picker, and each card has Update, Show in folder, Share with your team — the
+  repository set up on the platform, from its remote — and Remove from the list. A page left open
+  says when archdoc stopped, and reconnects when it is back.
+- **`archdoc mcp` is registered once for every project** — `claude mcp add --scope user archdoc --
+  archdoc mcp` — and answers for the repository around the folder the agent starts it in.
+
 - **Scenarios are drawn as the design draws them.** *As a sequence* is a UML sequence from the flow
   the story follows: a lifeline per app or service it crosses — or, where those are too few, the
   parts of the one app it runs in — a message per call between them with its step's number and what

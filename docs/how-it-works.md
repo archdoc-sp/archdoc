@@ -13,7 +13,7 @@ A quick orientation. The authoritative versions are §11 (pipeline) and §8 (out
                           │
                           ▼
    ┌──────────────────────────────────────────────────┐
-   │                  archdoc scan                    │
+   │           archdoc . · archdoc generate           │
    │                                                  │
    │  1  DISCOVER   which file is the architecture?   │ ✅
    │                10 candidates → 1 chosen          │
@@ -220,7 +220,7 @@ is as good as the environment**, and the environment is usually somewhere else.
 | 2 Extract | `internal/extract`, `internal/code` | Two passes — O-8 established that positions do not survive the merge. Also reads what the compose file *points at*: dotenv files it names, and gateway configs it mounts. Applications are found by their manifests — or, where no manifest describes anything that runs, from the files themselves: scripts, or a page and what it loads. Each running one's code is parsed: files, and every import resolved by path, alias or module, or kept unresolved. An OpenAPI document is read with the code that is a client of it |
 | 3 Derive | `internal/model` | The seam where the two workstreams meet: above it reads files, below it draws. Code becomes components — a feature where file names carry roles (`album.service.ts`) or where a name runs across a front end's layers, otherwise a directory under the source root — and imports become "uses"; table classes become tables — or, where the code declares none, the tables its SQL migrations leave; route decorators and page files become entries; a host named in a literal becomes an edge between containers; a configured URL or a known client library becomes an external system; a client of an API description calls the container whose routes it describes; a person reaches what a person runs; each route and job is followed into a flow, through events to their listeners and as far as the jobs it queues |
 | 4 Refine | `internal/rules` | `.archdoc/rules.yaml`; load-bearing, since O-4 made rules the primary mechanism for contract attachment. Compiles to the same operations the semantic layer emits |
-| 5 Label, explain | `internal/semantic` | The only package permitted outbound calls, reached only by `archdoc label` and `archdoc explain` — `generate` never sends anything. `label` names and describes containers; run live on Supabase, where structure was identical with it on and off (AC-2). `explain` asks what each component does: sent names and the code's own route summaries, answered in sentences that must each cite a fact or be refused, remembered in `.archdoc/interpretations.json` by a fingerprint of the facts so nothing is asked twice. Labels are remembered too, in `.archdoc/labels.json`, and applied again on every run while what they describe is unchanged. Both ask `claude-sonnet-5-5`; every request states its effort, and its cost and what it sent are logged under the name of its egress mode |
+| 5 Label, explain | `internal/semantic` | The only package permitted outbound calls, reached only by the app's Enrich with AI — `generate` and `archdoc .` never send anything. Labels name and describe containers; run live on Supabase, where structure was identical with it on and off (AC-2). Explaining asks what each component does: sent names and the code's own route summaries, answered in sentences that must each cite a fact or be refused, remembered in `.archdoc/interpretations.json` by a fingerprint of the facts so nothing is asked twice. Labels are remembered too, in `.archdoc/labels.json`, and applied again on every run while what they describe is unchanged. Both ask `claude-sonnet-5-5`; every request states its effort, and its cost and what it sent are logged under the name of its egress mode |
 | 6 Validate | `internal/validate` | Every rule traceable to a failure seen in the draw.io experiment. Two severities: wrong is refused, thin is published and reported |
 | 7 Store | `internal/store` | SQLite, cgo-free. A version is a change of *architecture*: a run that changes nothing records nothing, and a moved citation refreshes the latest version instead of minting one. Two commits are compared by reading the repository at each (`archdoc diff`), every change classified: added, removed, renamed, re-bounded, protocol-changed, changed |
 | 8 Render | `internal/render` | Graphviz places, archdoc draws the C4 SVG from stored coordinates, as arranged; Mermaid kept as text — an `erDiagram` for tables, a `sequenceDiagram` for flows; `render.Views` is the one list of diagrams, including a main view of sixteen components for a container with more than a picture can show; the coverage report as a page and as data, with what code was read; the documents sized to the project — one page and a story for something small, arc42 chapters for a system |
@@ -230,10 +230,11 @@ is as good as the environment**, and the environment is usually somewhere else.
 ## Three ways in, one engine
 
 ```
-archdoc scan | generate | diff | history | runs    the command line
-archdoc serve                                  the same engine, in a browser — this machine only
-archdoc export --site                          the same app as static files, for a team
-archdoc export --record                        the record a site is built from elsewhere, with no code
+archdoc · archdoc <path>        the app on this machine: Projects, and a folder documented and opened
+archdoc mcp                     the same answers for a coding agent
+generate | status | diff        the command line CI runs
+archdoc export --site           the same app as static files, for a team
+archdoc export --record         the record a site is built from elsewhere, with no code
 ```
 
 The web app holds no logic — it renders what the engine already computed. It draws each diagram

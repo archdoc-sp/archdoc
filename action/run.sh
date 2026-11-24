@@ -47,7 +47,7 @@ What this changes in the architecture, $from → $to:
 $lines
 \`\`\`
 
-<sub>Read from the code by <code>archdoc diff</code>: <code>archdoc show</code> follows any of these, every line cited.</sub>"
+<sub>Read from the code by <code>archdoc diff</code>: archdoc's app, or <code>archdoc mcp</code> for a coding agent, follows any of these, every line cited.</sub>"
   fi
   printf '%s\n' "$body" >>"$summary"
 

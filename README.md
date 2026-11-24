@@ -49,30 +49,28 @@ What it does now:
 
 | | |
 |---|---|
-| `archdoc`, in a project | The one command: documents the project you are in — from anywhere inside it — free and offline, and opens it in the browser. Writes only `.archdoc/`; the documents are written when you ask, from the app's Documents or with `generate`, and kept current after that. One archdoc serves the whole machine: run it in another project and that one opens in the same app, beside the first in the **library**. In a folder of repositories it reads each one. `archdoc restart` starts it again from the terminal you are in — after setting `ANTHROPIC_API_KEY`, say |
-| `archdoc generate` | C4 context and container diagrams; inside each container whose code it reads, its components and its tables; every route, page, command and background job; what each route or job sets off; the packages each container depends on and where it uses them; twelve arc42 sections and a coverage report — every element cited at its line |
-| `archdoc generate`, on something small | A folder of scripts or a single page, with no manifest, is documented from its files; a project of one application and a few files gets one page instead of twelve chapters |
-| `archdoc explain` | Asks a model what each component does — the one of two commands that cost money, and it says what it will send and what that should cost, and asks, first (`--dry-run` prints the requests). It is sent names, paths and the code's own one-line route summaries, never code — logged as `structure-and-summaries`; every sentence must cite the facts it rests on or it is refused; answers are remembered, so nothing is asked twice. `--limit N` and `--only <id>` ask about fewer; a component of one file with no route or table is not asked about |
-| `archdoc label` | The other: asks a model for descriptions and relationship labels, never structure — one request, about two cents on Immich. `--model` chooses the model |
-| `archdoc status` | Whether the documentation still matches the code — the code is read again and compared by structure — and what is open: stale explanations, gaps, what the network has cost |
-| `archdoc show <path> <thing>` | One element, route or file in the terminal, every line cited: a route with its flow as numbered steps, a component with what it uses and the tables it queries, a file with the component it is in |
-| `archdoc mcp [<path>]` | The same answers for a coding agent, over MCP: Claude Code, Cursor or any client asks what the system is, one thing with its proof, what a change to a part or a class touches, what changed, whether the documentation is current. Read-only and offline — `claude mcp add archdoc -- archdoc mcp /path/to/repository` |
-| `archdoc scan` | What `generate` would find, written nowhere |
-| `archdoc diff <path> <commit> [<commit>]` | What changed in the architecture between two commits, or since one, said as a reader would — "cache renamed to store"; `--detail` lists every change under its class: added, removed, renamed, re-bounded, protocol-changed, changed. Needs git |
-| `archdoc init` | A `.archdoc/rules.yaml` to correct the model in, every line a comment until you write one |
-| `archdoc serve` | The web app: the diagrams drawn interactively from context down to components and data, features and their flows, every value's citation, what changed between two versions, the documents, what archdoc could not see. Its status menu updates the documentation — free, as `generate` does, or **Enrich with AI** after saying what it would send and cost |
+| `archdoc .` — or `archdoc <path>` | Documents that folder and opens it in the browser, free and offline: a repository — from anywhere inside it — or each one in a folder of them, read together as one system. Writes only `.archdoc/`; the first time, it creates `.archdoc/rules.yaml` for corrections and says once what `.archdoc/` is. It runs in that terminal, like Expo: a panel with the address, `o` opens the browser, `q` or Ctrl-C quits. A second terminal joins the archdoc already running |
+| `archdoc` | Opens **Projects**: every project this machine has documented, and what changed in each since you last opened it. *+ Add a project* chooses a folder with archdoc's own picker; each card has Update, Show in folder, Share with your team and Remove from the list |
+| `archdoc restart` | Runs this machine's archdoc from the terminal you are in — after setting `ANTHROPIC_API_KEY`, say. It asks first if something is running in the app |
+| The app | The diagrams drawn interactively from context down to components and data, features and their flows, every value's citation, what changed between versions, the documents, what archdoc could not see. Its status menu updates the documentation — free — or **Enrich with AI**: descriptions, what each part does, and the whole system explained (its features, key scenarios and a review), each saying what it would send and cost first |
+| `archdoc mcp` | The same answers for a coding agent, over MCP: Claude Code, Cursor or any client asks what the system is, one thing with its proof, what a change to a part or a class touches, what changed, whether the documentation is current. Read-only and offline. Registered once for every project: `claude mcp add --scope user archdoc -- archdoc mcp` |
+| `archdoc generate <path>` | In CI. C4 context and container diagrams; inside each container whose code it reads, its components and its tables; every route, page, command and background job; what each route or job sets off; the packages each container depends on and where it uses them; twelve arc42 sections and a coverage report — every element cited at its line. A folder of scripts or a single page is documented from its files; a project of one application and a few files gets one page instead of twelve chapters |
+| `archdoc status <path>` | In CI, the docs check: whether the documentation still matches the code — read again and compared by structure — and what is open: gaps, what the network has cost |
+| `archdoc diff <path> <commit> [<commit>]` | In CI, the pull request comment: what changed in the architecture between two commits, or since one, said as a reader would — "cache renamed to store"; `--detail` lists every change under its class. Needs git |
 | `archdoc export --site` | The same app as a static site a team opens without archdoc — GitHub Pages, any static host |
-| `archdoc interpret` | The whole system explained by Claude (Haiku): what it is, its features, a few key scenarios, a review and a note on each diagram — every claim cited, no code sent, about 1¢ for a large repository. Asks first; kept in `.archdoc/interpretation.json` and not asked again until the architecture changes |
-| `archdoc export --record` | The record: the model, the coverage report and the documents in one file (`.archdoc/record.json`), with none of the code, so the site can be built where the repository is not. After `generate` |
+| `archdoc export --record` | The record: the model, the coverage report and the documents in one file (`.archdoc/record.json`), with none of the code, so the site can be built where the repository is not |
 
-Every command explains itself — `archdoc help <command>` — and exits 0 when done, 1 when something
-failed, 2 when used wrongly. Only `label` and `explain` use the network; every other command is
-offline, the ones that write need a path, and the ones that read write nothing.
+`archdoc help` lists the five commands a person uses; `archdoc help ci` the four CI runs. Every
+command exits 0 when done, 1 when something failed, 2 when used wrongly. **Nothing in the terminal
+uses the network or costs money**: a model is asked only from the app's Enrich with AI, on your key,
+after it says what it sends and what that should cost.
 
-**With a coding agent.** `archdoc mcp` gives Claude Code, Cursor or any MCP client the same answers —
-`claude mcp add archdoc -- archdoc mcp /path/to/repository`. The skill in `skills/archdoc/` tells an
-agent when to ask: before changing a part, what it touches; after, what the change did to the
-architecture. Copy the folder into a repository's `.claude/skills/`, or `~/.claude/skills/` for all.
+**With a coding agent.** `archdoc mcp` gives Claude Code, Cursor or any MCP client the same answers,
+registered once for every project — `claude mcp add --scope user archdoc -- archdoc mcp`; the agent
+starts it in the folder it works in, and archdoc finds the repository around it. The skill in
+`skills/archdoc/` tells an agent when to ask: before changing a part, what it touches; after, what the
+change did to the architecture. Copy the folder into a repository's `.claude/skills/`, or
+`~/.claude/skills/` for all.
 
 On Immich, at the revision the survey pins:
 
@@ -122,15 +120,14 @@ unresolved rather than given an arrow nothing supports.
 
 **No language model is involved in any of the above.** Routes, tables, flows and their descriptions
 come from the code itself — a route's description is the summary its own decorator states. A model
-is asked only by `archdoc label` or `archdoc explain`, only for wording, and what it writes is marked
-as interpretation wherever it appears.
+is asked only from the app's Enrich with AI, only for wording and explanation, and what it writes is
+marked as interpretation wherever it appears.
 
 ### Why discovery is harder than a glob
 
-```console
-$ archdoc scan ./immich --explain
+The app's coverage page lists every file discovery looked at, and why it was or wasn't used:
 
-Discovery:
+```text
     .devcontainer/mobile/container-compose-overrides.yml  deployable — 2 services with an image or build
     .devcontainer/server/container-compose-overrides.yml  deployable — 2 services with an image or build
     docker/docker-compose.dev.yml                         deployable — 6 services with an image or build
@@ -149,7 +146,7 @@ Content-sniffing finds them but then admits `hwaccel.ml.yml`, whose "services" a
 `armnn` and `rknn` and are hardware snippets rather than anything deployable.
 
 Recall comes from sniffing; precision comes from rejecting services that declare neither an
-image nor a build. `--explain` exists because *"trust me, I picked the right file"* is not good
+image nor a build. The list is there because *"trust me, I picked the right file"* is not good
 enough for a tool whose entire premise is traceability.
 
 ## Built on evidence
@@ -183,7 +180,7 @@ go build -o ./archdoc ./cmd/archdoc
 ```
 
 The built binary is git-ignored, so it can sit in the working copy. A binary built without the web
-step still works on the command line; `serve` then says what to run. Working on the app itself,
+step still works on the command line; the app's page then says what to run. Working on the app itself,
 `go build -tags dev` proxies to Vite (`cd web && npm run dev`) so a change shows on reload —
 [`web/README.md`](web/README.md) has the rest.
 
@@ -256,212 +253,69 @@ uninstall.
 excluded gateway, and the only one where the distinction between "declares a dependency" and
 "declares that traffic flows" is visible.
 
-### Every command, on Immich
+### Using it, on Immich
 
-The whole CLI, run from this directory against the Immich clone, in the order a person meets it.
-The output is real (9 October, Immich pinned at `cbf5d83`), shortened where marked `…`.
-`./archdoc help` lists the commands; `./archdoc help <command>` shows one command's flags.
+Run from the Immich clone, pinned at `cbf5d83`; the output is real (23 November).
 
-**Preview first.** `scan` reads the repository exactly as `generate` will, and writes nothing:
+**Document it and open it.** In the repository — from any folder of it:
 
 ```console
-$ ./archdoc scan ../subjects/immich
+$ archdoc .
+Reading immich … 7 containers, 304 routes, 68 tables · version 2, new (2.1s)
+
+  archdoc is running — http://localhost:7474/at/590d8efec7/
+  1 project · AI: key set in this terminal
+
+  o  open in the browser
+  q  quit (or Ctrl-C)
+```
+
+The first time in a project it also writes `.archdoc/rules.yaml`, where corrections go, and says once
+that `.archdoc/` can be committed — to keep the documentation with the code and use the docs check —
+or ignored. Everything else is in the app: a part, a route or a file with its proof; every version;
+Enrich with AI; and *What left this machine*, every request sent, byte for byte.
+
+**Is it still true?** `status` — the docs check CI runs — reads the code again and compares it with
+what was documented, by structure: a description a model reworded is not the code changing.
+
+```console
+$ archdoc status immich
 immich — …/subjects/immich
 
-APPLICATION              ROLE       BUILT ON    WHERE
-immich-ml                service    FastAPI     machine-learning
-immich_mobile            mobile     Flutter     mobile
-@immich/cli              cli        —           packages/cli
-immich                   service    NestJS      server
-immich-web               web        SvelteKit   web
-…                                                              (15 manifests in all)
-
-4 services in docker/docker-compose.yml
-15 elements, 17 relationships, from docker/docker-compose.yml
-179 components in 5 containers, 1694 uses between them, from the code
-68 tables in 1 container, 65 foreign keys between them, from the code
-304 routes, 55 pages, 17 commands, 66 jobs, and 11 calls whose target is computed at run time
-364 flows followed through the code from them
-
-Nothing written. 'archdoc generate ../subjects/immich' writes it.
-```
-
-**Where corrections go.** `init` creates `.archdoc/rules.yaml`, every line a comment until you write
-a rule; it never overwrites anything:
-
-```console
-$ ./archdoc init ../subjects/immich
-created .archdoc/rules.yaml — corrections that survive regeneration; every line is a comment until you write one
-kept    .archdoc/.gitignore — already there
-```
-
-**Write it.** `generate` is offline and free, always. Descriptions and explanations a model wrote
-before are reused while what they describe is unchanged:
-
-```console
-$ ./archdoc generate ../subjects/immich
-documenting …/subjects/immich
-wrote 41 files into docs/architecture and .archdoc — --verbose lists them
-architecture unchanged since version 30
-
-15 elements, 17 relationships, from docker/docker-compose.yml
-179 components in 5 containers, 1694 uses between them, from the code
-68 tables in 1 container, 65 foreign keys between them, from the code
-304 routes, 55 pages, 17 commands, 66 jobs, and 11 calls whose target is computed at run time
-364 flows followed through the code from them
-10 gap(s) — 'archdoc generate ../subjects/immich --gaps' lists them
-```
-
-**Is it still true?** `status` reads the code again and compares it with what was documented, by
-structure: a description a model reworded is not the code changing.
-
-```console
-$ ./archdoc status ../subjects/immich
-immich — …/subjects/immich
-
-documented     version 30, recorded 9 Oct 2026 01:10 at commit cbf5d83
+documented     version 2, recorded 23 Nov 2026 21:17 at commit cbf5d83
 the code now   at commit cbf5d83 — the architecture is as documented
-descriptions   15 written by a model, marked as such — 'archdoc label ../subjects/immich' asks again
-explanations   165 of 179 components, 8 of them about facts that have since changed
-gaps           10 — 'archdoc generate ../subjects/immich --gaps' lists them
-network        11 run(s), $3.29 in all — 'archdoc runs ../subjects/immich' lists them
+descriptions   none written by a model — Enrich with AI, in the app, asks for them
+explanations   0 of 179 components — Enrich with AI, in the app, would ask about 155, about $0.69
+gaps           22 — 'archdoc generate immich --gaps' lists them
+network        never used
 ```
 
-**Ask about one thing.** `show` answers from the committed model: a route with its flow as numbered
-steps, a component, a table and who queries it, or a file and the component it belongs to. Every
-line carries its citation; what a model wrote is marked `◇`.
+**What changed.** `diff` — the pull request comment in CI — reads the repository at a commit, and at
+another or as the files are now, and says what changed in the architecture. Immich's clone is one
+commit deep, so here it has nothing to say; on two commits it reads like "cache renamed to store":
 
 ```console
-$ ./archdoc show ../subjects/immich "POST /api/assets"
-POST /api/assets  [http in immich-server]
-  "Upload asset" — the code's own description, server/src/controllers/asset-media.controller.ts:72
-  handled by AssetMediaController.uploadAsset, declared at server/src/controllers/asset-media.controller.ts:51
-  in component asset
-
-flow — 40 step(s) through 27 participant(s), followed by name through the code:
-  1  AssetMediaController → AssetMediaService.uploadAsset             server/src/controllers/asset-media.controller.ts:83
-  2    AssetMediaService → AssetMediaService.requireAccess            server/src/services/asset-media.service.ts:133
-  3    AssetMediaService → AssetMediaService.requireQuota             server/src/services/asset-media.service.ts:140
-  4    AssetMediaService → AssetRepository.create                     server/src/services/asset-media.service.ts:149
-  5      AssetRepository writes asset                                 server/src/repositories/asset.repository.ts:448
-  …
- 21    AssetMediaService queues AssetExtractMetadata                  server/src/services/asset-media.service.ts:187
-       handled later by MetadataService.handleMetadataExtraction, a flow of its own
-  …
-
-$ ./archdoc show ../subjects/immich album
-"album" matches 4 things — name one:
-
-  cmp:immich-server/album                  component in immich-server
-  cmp:mobile/album                         component in immich_mobile
-  cmp:web/album                            component in immich-web
-  tbl:immich-server/album                  table in immich-server
-
-$ ./archdoc show ../subjects/immich tbl:immich-server/album
-album  [table in immich-server]
-  id tbl:immich-server/album · declared at server/src/schema/tables/album.table.ts:18
-  …
-queried by:
-  reads    album                                      7× · first at server/src/repositories/album.repository.ts:91
-  updates  album                                      4× · first at server/src/repositories/album.repository.ts:236
-  writes   album                                      1× · first at server/src/repositories/album.repository.ts:325
-  …
-
-$ ./archdoc show ../subjects/immich server/src/services/album.service.ts
-server/src/services/album.service.ts
-  in component album, component in immich-server
-  …
-```
-
-**What changed.** `diff` reads the repository at a commit — and at another, or as the files are now
-— and says what changed in the architecture. Immich's clone is one commit deep, so here it has
-nothing to say; on two commits it reads like "cache renamed to store", and `--detail` lists every
-change under its class:
-
-```console
-$ ./archdoc diff ../subjects/immich HEAD
+$ archdoc diff immich HEAD
 HEAD → the working tree
 
 no change to the architecture
 ```
 
-**Ask Claude — the only two commands that cost money.** Each says what it will send and what that
-should cost, and asks; with no one to ask it sends nothing unless given `--yes`. `--dry-run` prints
-every request exactly as it would go, and stops:
+**Share it.** In the app, *Share with your team* sets the repository up on the platform, whose CI
+publishes each version; or `export --site` builds the same app as a static site for any host.
 
-```console
-$ ./archdoc label ../subjects/immich
-documenting …/subjects/immich
-label: 1 request(s) to claude-sonnet-5-5, 7483 bytes — about $0.02, estimated from its size.
-Sends names, kinds, technologies and relationships of the containers — no path, no code. A corrected answer is asked for again and costs more.
-Send? [y/N]
-
-$ ./archdoc label ../subjects/immich --dry-run
-── request 1 of 1 · system · 7483 bytes ──
-[system]
-You label software architecture models for documentation.
-…
-dry run — 1 request(s) would go to claude-sonnet-5-5, 7483 bytes, about $0.02, estimated from its size. Nothing sent, nothing written.
-
-$ ./archdoc explain ../subjects/immich --dry-run
-documenting …/subjects/immich
-nothing to ask: every component has a remembered answer for its facts, or is too small to ask about
-dry run — nothing sent, nothing written.
-```
-
-Every component of Immich worth asking about has a remembered answer, so `explain` has nothing to
-send; on a repository explained for the first time it lists one request per component, and
-`--only <id>` or `--limit <n>` asks about fewer.
-
-**What was sent, and what it cost.** `runs` lists every run that used the network; `--show <run>`
-prints its requests byte for byte, and the answers:
-
-```console
-$ ./archdoc runs ../subjects/immich -n 3
-RUN  WHEN              MODE                     REQUESTS  BYTES SENT  TOKENS IN/OUT   COST     STATUS
-11   2026-10-09 07:14  structure-and-summaries  91        270139      107916 / 22358  $0.4394  ok
-10   2026-10-09 07:04  structure-only           1         7055        2555 / 1290     $0.0180  ok
-9    2026-10-09 06:53  structure-and-summaries  3         19799       7747 / 936      $0.0249  ok
-
-11 run(s), $3.29 in all — the latest 3 listed; -n shows more
-'archdoc runs ../subjects/immich --show <run>' prints exactly what a run sent.
-```
-
-**Every version.** A run that changes nothing records nothing, so this is the number of times the
-architecture moved:
-
-```console
-$ ./archdoc history ../subjects/immich -n 3
-VERSION  RECORDED          COMMIT        SOURCE
-30       2026-10-09 07:10  cbf5d83a693d  docker/docker-compose.yml
-29       2026-10-09 07:09  cbf5d83a693d  docker/docker-compose.yml
-28       2026-10-09 07:09  cbf5d83a693d  docker/docker-compose.yml
-
-The latest 3 of 30 versions — -n shows more. A run that changes nothing records nothing.
-```
-
-**Look at it, and share it.** `serve` opens the app on this machine only; `export --site` builds the
-same app as a static site for a team:
-
-```console
-$ ./archdoc serve ../subjects/immich --open
-archdoc serving ../subjects/immich at http://localhost:7474 — this machine only. Ctrl-C to stop.
-
-$ ./archdoc export ../subjects/immich --site
-```
-
-Scripts and coding agents get `--json` from every command that reads, and exit codes they can test:
-0 done, 1 failed, 2 used wrongly.
+Scripts and coding agents get `--json` from `status`, and exit codes they can test: 0 done, 1
+failed, 2 used wrongly.
 
 ### Checking it rather than trusting it
 
 ```console
-./archdoc scan ../subjects/immich --considered  # why that Compose file, and not the other nine
-./archdoc scan ../subjects/supabase --facts     # the raw FactSet, every fact with its line
-./archdoc show ../subjects/immich "POST /api/assets"   # a route and its flow, each step cited
-./archdoc status ../subjects/immich             # still matches the code? what is open?
-./archdoc history ../subjects/supabase          # every version, and when the architecture moved
+archdoc ../subjects/immich           # then Coverage: why that Compose file, and not the other nine
+archdoc status ../subjects/immich    # still matches the code? what is open?
 ```
+
+In the app, every value opens the line that proves it, and Changes lists every version and when the
+architecture moved.
 
 Pick any citation from an evidence table and open it. Supabase's
 `docker/docker-compose.yml:166` reads `GOTRUE_SMTP_HOST: ${SMTP_HOST}` — the diagram shows
@@ -473,9 +327,8 @@ was written.
 times the architecture actually moved:
 
 ```console
-./archdoc generate ../subjects/supabase   # recorded version 1
-./archdoc generate ../subjects/supabase   # architecture unchanged since version 1
-./archdoc history ../subjects/supabase
+archdoc generate ../subjects/supabase   # recorded version 1
+archdoc generate ../subjects/supabase   # architecture unchanged since version 1
 ```
 
 **Determinism** — five runs must be byte-identical (AC-7):
@@ -489,32 +342,34 @@ One line of output means five identical runs.
 ### Exploring it in the app
 
 ```console
-./archdoc serve ../subjects/supabase      # http://localhost:7474 — this machine only
+archdoc ../subjects/supabase      # http://localhost:7474 — this machine only
 ```
 
-Served on a folder that holds several documented repositories, the app opens on the **System
-map**: how they fit together — which repository requires which one's package, cited at both ends,
-and how far a pinned commit is behind — and each repository's pages under it.
+Run on a folder that holds several repositories, archdoc reads each one and the app opens on the
+**System map**: how they fit together — which repository requires which one's package, cited at both
+ends, and how far a pinned commit is behind — and each repository's pages under it.
 
-`./archdoc library` opens the **library**: every repository and system this machine has documented
-or served, and what changed in each since you last opened it here — in this machine's one archdoc, the
-one a bare `archdoc` starts. A bare `archdoc`, `generate` and `serve` remember the folder in a file in
-your user configuration folder — never in the repository.
+A bare `archdoc` opens **Projects**: every repository and system this machine has documented, and what
+changed in each since you last opened it here. The list is a file in your user configuration folder —
+never in the repository.
 
 With `ANTHROPIC_API_KEY` set where archdoc starts, the app also **asks**: a question typed
 into the search box is answered from what archdoc read, each sentence cited, and **Did it build what
 I asked?** reads the plan files you name against the code. Each says what it sends and what it
 costs before sending; every request is in *What left this machine*.
 
-| Screen | What it answers |
+| Page | What it answers |
 |---|---|
-| **Overview** | What the system is, how much of it is interpreted, what has ever left the machine, what changed |
-| **Explorer** | The diagrams, drawn from the engine's stored layout. Click a box or an arrow: every value with the line that proves it. `/` finds, *Focus* dims everything but the neighbours, *Compare with…* marks what changed since another version. Drag boxes into a readable arrangement and *Save* — it goes into `.archdoc/layout.yaml` and the committed SVG follows. *Save view…* names what you are looking at |
-| **Changes** | Any two versions side by side — structural change kept apart from changed words |
-| **Documents** | The arc42 sections. Generated ones render here; yours are never opened — the app shows their state and, for one nobody has started, the questions this system raises |
-| **Coverage** | What archdoc could not see: every gap by rule, what nothing connects to, the files it passed over, and the limits of reading configuration at all |
-| **Corrections** | What `rules.yaml` changed, and the rules that matched nothing |
-| **Network runs** | Every request that ever left the machine, exactly as sent |
+| **Home** | What the system is — and, once explained, a tour: what it is for, what happens when, what an architect would point out |
+| **Architecture** | The diagrams, from context down to components, drawn from the engine's stored layout. Click a box or an arrow: every value with the line that proves it. Drag boxes into a readable arrangement and save — it goes into `.archdoc/layout.yaml` and the committed SVG follows; *Save view…* names what you are looking at |
+| **Data** | What the system stores, drawn: its databases, their tables and the keys between them |
+| **Usage** | How it is used — the screens of an app, the API of a service, the command line of a tool — each entry with what handles it, what it uses and what it sets off |
+| **Features** · **Scenarios** | What it does, each feature from its routes; and, once explained, a few key scenarios played on the parts they cross |
+| **Changes** | Every version, and what changed in each — structural change kept apart from changed words |
+| **Reference** | Every entry point, component and dependency, each with its proof |
+| **Documentation** | The arc42 sections. Generated ones render here; yours are never opened — the app shows their state and, for one nobody has started, the questions this system raises |
+| **What archdoc knows** | What it read and could not see: every file discovery looked at, every gap by rule, what nothing connects to, and what `rules.yaml` changed |
+| **What left this machine** | Every request that ever left the machine, exactly as sent, and what it cost |
 
 `⌘K` searches everything — type a file path to see what it proves. `?` lists the shortcuts.
 

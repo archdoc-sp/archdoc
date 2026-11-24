@@ -57,7 +57,8 @@ quit); the reading commands (`library`, `show`, `history`, `runs`, …) are gone
 help is short — the CI commands are `archdoc help ci`. In the app, Enrich with AI also explains the whole system
 (so `interpret` is gone too), a project's card has Remove from the list, and a page left open says
 when archdoc stopped. The list is **Projects** now, drawn after the platform's: Add a project with archdoc's
-own folder picker, and on each card Update, Show in folder and Share with your team.
+own folder picker, and on each card Update, Show in folder and Share with your team. `archdoc mcp` is
+registered once for every project (`claude mcp add --scope user archdoc -- archdoc mcp`).
 A coding agent can ask archdoc too: `archdoc mcp` answers Claude Code, Cursor or any MCP client —
 what the system is, one thing with its proof, every route or table, what a change to a part or a
 class touches, what changed, whether the documentation is current — locally, read-only, cited. A

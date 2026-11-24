@@ -1,6 +1,6 @@
 # The web app
 
-The surface people see: `archdoc serve`'s live app, and the published site `archdoc export --site`
+The surface people see: the live app `archdoc` opens on this machine, and the published site `archdoc export --site`
 builds from the same code. What it shows and why is specified in
 [`../docs/surface-spec.md`](../docs/surface-spec.md); this file is how it is built.
 
@@ -12,7 +12,7 @@ the binary, so users install nothing.
 - **`app/` — `@archdoc/app`**: the shell and every page, the styles, the data types. It reads every
   value through a **Source** it is given (`app/src/source.ts`) and never asks where it runs.
 - **`host/`** — the build this binary embeds: `index.html`, the Vite config, and the two Sources the
-  engine ships — **local** (`archdoc serve`) and **published** (`export --site`). The archdoc
+  engine ships — **local** (`archdoc`, and `archdoc <path>`) and **published** (`export --site`). The archdoc
   website gives the same app a third, **hosted**, from the platform repository.
 
 ## Running it
@@ -33,6 +33,10 @@ npm run dev                                          # Vite on 127.0.0.1:5173
 go build -tags dev -o archdoc ../cmd/archdoc         # from web/, or adjust the path
 ./archdoc serve ../path/to/a/documented/repository   # http://localhost:7474
 ```
+
+`serve` is for this, and for the browser tests: one repository, or a folder of them, on a port of
+its own, apart from this machine's archdoc. It is hidden from `archdoc help`; a person runs
+`archdoc <path>`.
 
 `../subjects/mastodon` is the small case and `../subjects/immich` the one with code read — components,
 tables, routes, flows; for scale, generate a repository of a few hundred Compose services (the
@@ -87,10 +91,11 @@ one repository's Source. Given it, `App` shows the System map at `/`, what chang
 at `/changes`, and each repository's pages at `/repos/{name}`, after `#`, with the system first in the
 breadcrumb.
 
-**Home.** `archdoc home` answers `/api/home` and each remembered place's API under `/at/{id}/`; its
-Source has `home` — list the places, open one's Source (a repository's, or a system's), remember it
-was opened. Given it, `App` shows Home at `/` and each place at `/at/{id}`, Home first in the
-breadcrumb; with one place it opens that place. The levels above a repository move by path
+**Projects.** This machine's archdoc — a bare `archdoc` — answers `/api/home` and each remembered
+place's API under `/at/{id}/`; its Source has `home` — list the places, open one's Source (a
+repository's, or a system's), remember it was opened, forget one, show its folder, list folders for
+Add a project and add one. Given it, `App` shows Projects at `/` and each place at `/at/{id}`,
+Projects first in the breadcrumb. The levels above a repository move by path
 (`shell/path.ts`), and a repository's own pages stay after `#`.
 
 **Reading on request.** The website's Source also has `runs`: ask for a repository by its link,

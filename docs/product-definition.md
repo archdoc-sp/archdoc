@@ -480,6 +480,11 @@ Rules are applied *before* validation, so a rule can never produce an invalid mo
 | SUR-10 | Web: version timeline and diff viewer | DET |
 | SUR-11 | Web: rules viewer | DET |
 | SUR-12 | Web: generated docs preview | DET |
+
+> **23 Nov 2026:** locally, `archdoc` opens the app and `archdoc <path>` documents a folder; `init`,
+> `scan`, `history`, `label` and `explain` are gone into the app (`decisions.md`, 23 Nov) — the first
+> run creates `rules.yaml`, the app's Changes is the history, Enrich with AI asks the model.
+> `generate`, `diff` and `export` stay, for CI; `serve` stays for archdoc's own development.
 | SUR-15 | Web: **completeness view** — human-owned sections with empty/filled/stale status, each linking out to the file in the editor | DET |
 | SUR-13 | Cost and token reporting per run | DET |
 | SUR-14 | **Egress reporting** — print exactly what left the machine | DET |

@@ -116,14 +116,34 @@ func TestMCPSpeaksTheProtocol(t *testing.T) {
 	}
 }
 
-// Each tool reads the committed documentation: before generate, every one says to run it; after,
-// the overview, show, list and status answer, cited, and changes says one version has nothing to
-// compare.
+// Registered once for every project, the server is started in whatever folder the agent works in:
+// it answers for the repository around it.
+func TestMCPFindsTheRepositoryAroundItsFolder(t *testing.T) {
+	root := gitFixture(t, "endpoints", "")
+	sub := filepath.Join(root, "deep", "er")
+	os.MkdirAll(sub, 0o755)
+	if got := mcpRoot(sub); got != root {
+		t.Errorf("started in %s: answers for %s, want %s", sub, got, root)
+	}
+	elsewhere := t.TempDir()
+	if got := mcpRoot(elsewhere); got != elsewhere {
+		t.Errorf("outside a repository: %s", got)
+	}
+	cli(t, root)
+	text, failed := answer(t, session(t, mcpRoot(sub), call(1, "overview", nil))[0])
+	if failed {
+		t.Errorf("overview from a subfolder: %s", text)
+	}
+}
+
+// Each tool reads the committed documentation: before archdoc reads the repository, every one says
+// to run archdoc . there; after, the overview, show, list and status answer, cited, and changes says
+// one version has nothing to compare.
 func TestMCPAnswersFromTheCommittedModel(t *testing.T) {
 	root := copyFixture(t, "gateway")
 	for i, tool := range []string{"overview", "list", "impact", "changes"} {
 		text, failed := answer(t, session(t, root, call(i, tool, map[string]string{"kind": "services", "element": "db"}))[0])
-		if !failed || !strings.Contains(text, "archdoc generate") {
+		if !failed || !strings.Contains(text, "run archdoc . there first") {
 			t.Errorf("%s before generate: %q", tool, text)
 		}
 	}
