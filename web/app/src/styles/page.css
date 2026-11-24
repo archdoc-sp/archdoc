@@ -2023,70 +2023,166 @@ button.runs-row:hover {
   margin-top: 4px;
 }
 
-/* Home (platform-surface §5.3; App.dc.html): the question, the sentence, one card per place. */
-.home-head {
+/* Projects, on this machine (the platform's local-version.md §6): drawn after the platform's
+   Projects screen — the question, the sentence, Add a project, one card per project. */
+.projects-head {
+  margin: 8px 0 12px;
+  font: 400 22px/1.35 var(--font-serif);
+  color: var(--ink);
+  text-wrap: pretty;
+}
+.projects-p {
+  margin: 8px 0;
+  font-size: 14px;
+  line-height: 1.55;
+  max-width: 64ch;
+}
+.projects-acts {
   display: flex;
-  gap: 18px;
-  align-items: flex-start;
-  justify-content: space-between;
+  gap: 10px;
+  margin: 14px 0;
 }
-.home-head .btn {
-  margin-top: 4px;
+.projects-steps {
+  margin: 14px 0;
+  padding-left: 20px;
+  font-size: 14px;
+  line-height: 1.7;
 }
-.home-open {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 16px;
-  align-items: center;
-  margin-top: 16px;
-  padding: 12px 14px;
-  border: 1px solid var(--rule-soft);
-  background: var(--panel);
-  font-size: var(--t-body);
-  line-height: 1.5;
-}
-.home-open p {
-  margin: 0;
-  flex: 1 1 320px;
-}
-.home-cards {
+.projects-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 14px;
-  margin-top: 24px;
+  gap: 10px;
+  margin: 16px 0;
 }
-.home-card {
+.projects-card {
   display: grid;
-  grid-template-columns: 76px minmax(0, 1fr);
-  gap: 14px;
+  align-content: start;
+  gap: 6px;
   padding: 14px;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-box);
   background: var(--surface);
-  color: var(--ink);
-  text-align: left;
-  font: inherit;
-  cursor: pointer;
+  border: 1px solid var(--rule-soft);
+  min-width: 0;
 }
-.home-card:hover,
-.home-card:focus-visible {
-  border-color: var(--accent);
-}
-.home-card.gone {
-  cursor: default;
+.projects-card.gone {
   opacity: 0.75;
 }
-.home-card-wrap {
+.projects-card-head {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  gap: 10px;
 }
-.home-card-wrap > .home-card {
-  flex: 1 1 auto;
+.projects-av {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--page);
+  font: 600 10.5px var(--font-sans);
+  letter-spacing: 0.04em;
 }
-.home-forget {
-  align-self: flex-end;
-  font-size: var(--t-small);
+.projects-card-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font-size: 16px;
+  color: var(--ink);
+  cursor: pointer;
+}
+span.projects-card-title {
+  cursor: default;
+}
+button.projects-card-title:hover,
+button.projects-card-title:focus-visible {
+  color: var(--accent);
+}
+.projects-tag {
+  display: inline-block;
+  padding: 0 7px;
+  border: 1px solid var(--ink);
+  border-radius: 10px;
+  font: 500 11px/1.6 var(--font-sans);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.projects-tag.quiet {
+  border-style: dashed;
+  border-color: var(--rule);
+  color: var(--muted);
+}
+.projects-card-sub {
+  font-size: 11.5px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.projects-card-line {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.projects-card-line.muted {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.projects-card-line.is-changed {
+  font-weight: 600;
+}
+.projects-card-line.is-stale .home-glyph {
+  color: var(--accent);
+}
+.home-glyph {
+  flex: 0 0 12px;
+  font: 700 11px var(--font-mono);
+}
+.projects-card-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 4px;
+}
+.projects-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.projects-link:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+.projects-card-note {
+  margin: 2px 0 0;
+  font-size: 12px;
+}
+.projects-share {
+  margin-top: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--rule);
+  background: var(--panel);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.projects-share p {
+  margin: 0 0 6px;
+}
+.projects-share ul {
+  margin: 0;
+  padding-left: 16px;
 }
 .home-forget-ask {
   display: flex;
@@ -2095,83 +2191,71 @@ button.runs-row:hover {
   gap: 8px;
   padding: 8px 10px;
   border: 1px solid var(--rule);
-  border-radius: var(--radius-box);
   background: var(--panel);
   font-size: var(--t-small);
 }
 .home-forget-ask > span:first-child {
   flex: 1 1 100%;
 }
-.home-thumb {
-  align-self: start;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-  align-content: start;
-  padding: 8px;
-  border: 1px dashed var(--rule);
-  background: var(--panel);
-  min-height: 60px;
+
+/* Add a project: archdoc's own folder picker. */
+.dialog.picker {
+  width: min(560px, 100%);
 }
-.home-tile {
-  height: 12px;
-  border: 1px solid;
-  border-radius: 2px;
-}
-.home-tile-repo {
-  height: 16px;
-  border-color: var(--ink);
-  background: var(--surface);
-}
-.home-card-body {
-  min-width: 0;
-  display: grid;
-  gap: 3px;
-  align-content: start;
-}
-.home-kind {
-  font-size: var(--t-eyebrow);
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-.home-name {
-  font-weight: 600;
-  font-size: 14px;
-}
-.home-path {
-  font-size: 11px;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-.home-line {
+.picker-where {
   display: flex;
-  gap: 6px;
-  align-items: baseline;
-  margin-top: 4px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 10px 0 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--rule);
   font-size: 13px;
-  line-height: 1.4;
 }
-.home-line.is-changed {
-  font-weight: 600;
+.picker-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: min(46vh, 360px);
+  overflow: auto;
 }
-.home-line.is-stale .home-glyph {
-  color: var(--accent);
+.picker-list li {
+  display: flex;
+  align-items: stretch;
 }
-.home-glyph {
-  flex: 0 0 12px;
-  font: 700 11px var(--font-mono);
+.picker-row {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 80px;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 8px;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  cursor: pointer;
 }
-.home-last {
-  margin-top: 6px;
-  font-size: 10.5px;
+.picker-row:hover {
+  background: var(--panel);
+}
+.picker-row.chosen {
+  background: var(--accent-soft);
+}
+.picker-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.picker-kind,
+.picker-listed {
+  font-size: 12px;
   color: var(--muted);
 }
-@media (max-width: 520px) {
-  .home-head {
-    flex-direction: column;
-  }
+.picker-in {
+  flex: 0 0 auto;
 }
 
 /* What changed across a system (§4.6): each repository's latest version, told. */

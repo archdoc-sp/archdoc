@@ -9,6 +9,8 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 
 	"github.com/cruzambrociogl/archdoc"
 	"github.com/cruzambrociogl/archdoc/internal/serve"
@@ -46,8 +48,49 @@ func Running() (Machine, bool) { return serve.Running() }
 // as this machine's one archdoc, until ctx ends or another archdoc asks it to stop. It takes port,
 // or any free port when another program has that one. ready is called with the library's address.
 func ServeMachine(ctx context.Context, port int, ready func(url string)) error {
-	return serve.ServeMachine(ctx, port, update, ready)
+	return serve.ServeMachine(ctx, port, update, add, ready)
 }
+
+// add is Add a project, in the app: the folder documented as archdoc <path> documents it — a
+// repository, or each one in a folder of them, free and offline — and put on the projects list.
+func add(ctx context.Context, path string, log io.Writer) (string, error) {
+	where, err := archdoc.Locate(path)
+	if err != nil {
+		return "", err
+	}
+	repos := []string{where.Root}
+	switch where.Kind {
+	case "folder":
+		repos = where.Repos
+	case "none":
+		return "", nothing{fmt.Errorf("%s isn’t a project: choose the folder of one", where.Root)}
+	}
+	done := 0
+	var last error
+	for _, root := range repos {
+		_, err := archdoc.Generate(ctx, root, archdoc.GenerateOptions{Log: log, History: true, DocsIfThere: true, By: "the app"})
+		if err != nil {
+			last = err
+			continue
+		}
+		if _, err := archdoc.Init(root); err != nil {
+			return "", err
+		}
+		done++
+	}
+	if done == 0 {
+		if errors.Is(last, archdoc.ErrNothingToDocument) || last == nil {
+			return "", nothing{fmt.Errorf("%w in %s", archdoc.ErrNothingToDocument, where.Root)}
+		}
+		return "", last
+	}
+	return where.Root, archdoc.Remember(where.Root)
+}
+
+// nothing is a folder with nothing to document, as the app is told it.
+type nothing struct{ error }
+
+func (nothing) Is(target error) bool { return target == serve.ErrNothingHere }
 
 // Address is the path of a remembered place's pages in the library, for the folder at path.
 func Address(path string) string { return serve.Address(path) }

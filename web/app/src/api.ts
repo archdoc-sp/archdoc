@@ -538,6 +538,8 @@ export interface HomeResponse {
 export interface HomePlace {
   id: string
   path: string
+  /** The path from ~, when it is under the home folder. */
+  shown?: string
   name: string
   kind: 'repository' | 'system' | 'missing'
   /** When it was last opened in the app here; absent when it never was. */
@@ -559,8 +561,33 @@ export interface HomeRepo {
   /** Versions recorded since the place was last opened here; -1 when it never was. */
   since: number
   unresolved: number
-  /** Its containers' kinds, in model order: what its card draws. */
+  /** Its containers' kinds, in model order. */
   kinds?: string[]
+  /** The platform's setup for it, filled in from its remote; absent when its remote is on no provider the platform publishes from. */
+  share?: string
+}
+
+/** One folder in Add a project's picker. */
+export interface PickFolder {
+  name: string
+  path: string
+  /** A git repository, a folder holding some (added as a system), or neither. */
+  kind: 'repository' | 'system' | 'folder'
+  repos?: number
+  /** Its id on the projects list, when it is on it. */
+  listed?: string
+}
+
+/** A folder's folders, as Add a project shows them: from the home folder down. */
+export interface FolderListing {
+  path: string
+  /** The path as a person writes it: ~/code. */
+  shown: string
+  /** The folder above, unless this is the home folder. */
+  up?: string
+  /** Its id on the projects list, when the folder itself is on it. */
+  listed?: string
+  folders: PickFolder[]
 }
 
 /** What a question would send and cost, or the answer remembered for it (platform-surface §6.5). */

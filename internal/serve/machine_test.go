@@ -24,7 +24,7 @@ func TestTheMachineIsFoundAndHandsOver(t *testing.T) {
 	}
 	ready := make(chan string, 1)
 	done := make(chan error, 1)
-	go func() { done <- ServeMachine(context.Background(), 0, nil, func(url string) { ready <- url }) }()
+	go func() { done <- ServeMachine(context.Background(), 0, nil, nil, func(url string) { ready <- url }) }()
 	select {
 	case <-ready:
 	case err := <-done:
@@ -93,7 +93,7 @@ func TestTheMachineSaysItsKeyAndWhatItIsDoing(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	ready, done := make(chan string, 1), make(chan error, 1)
-	go func() { done <- ServeMachine(ctx, 0, nil, func(url string) { ready <- url }) }()
+	go func() { done <- ServeMachine(ctx, 0, nil, nil, func(url string) { ready <- url }) }()
 	// Stopped, and its record gone, before the cleanups put the files back.
 	defer func() { cancel(); <-done }()
 	select {

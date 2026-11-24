@@ -19,16 +19,22 @@ import (
 // and folders of them — at /api/home, and each one's own API under /at/{id}/, as `archdoc serve`
 // would serve it alone. Opening a place from Home is an action: it remembers each repository's
 // version then, which is what "changed since you last looked" counts from.
-func NewHome(up Updater) http.Handler { return newHome(up, nil) }
+func NewHome(up Updater) http.Handler { return newHome(up, nil, nil) }
 
 // newHome is Home, and — given stop — this machine's one archdoc, which another can ask to stop
 // (machine.go). Its session names its process, so the archdoc that finds it knows it is the one
-// that recorded itself.
-func newHome(up Updater, stop func()) http.Handler {
+// that recorded itself. Given add, the app can add a project (projects.go).
+func newHome(up Updater, add Adder, stop func()) http.Handler {
 	token := newToken()
 	mux := http.NewServeMux()
 	var mu sync.Mutex
 	places := map[string]http.Handler{} // by id, built when first asked for
+	drop := func(id string) {
+		mu.Lock()
+		delete(places, id)
+		mu.Unlock()
+	}
+	registerProjects(mux, token, add, drop)
 
 	mux.HandleFunc("GET /api/session", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -97,9 +103,7 @@ func newHome(up Updater, stop func()) http.Handler {
 			fail(w, err)
 			return
 		}
-		mu.Lock()
-		delete(places, body.ID)
-		mu.Unlock()
+		drop(body.ID)
 		send(w, map[string]any{"forgotten": body.ID})
 	}))
 	mux.HandleFunc("/at/{id}/", func(w http.ResponseWriter, r *http.Request) {
@@ -162,7 +166,7 @@ func placeHandler(path string, up Updater) (http.Handler, bool) {
 // homePlace is one place as Home shows it: each of its repositories' latest version, how many
 // versions came since it was last opened here, and what couldn't be resolved.
 func homePlace(p recent.Place) map[string]any {
-	out := map[string]any{"id": recent.ID(p.Path), "path": p.Path, "name": filepath.Base(p.Path), "touched": p.Touched}
+	out := map[string]any{"id": recent.ID(p.Path), "path": p.Path, "shown": shownPath(p.Path), "name": filepath.Base(p.Path), "touched": p.Touched}
 	if !p.Opened.IsZero() {
 		out["opened"] = p.Opened
 	}
@@ -225,5 +229,6 @@ func homeRepo(root string, p recent.Place) map[string]any {
 	return map[string]any{
 		"name": filepath.Base(root), "root": root, "version": latest.ID, "commit": latest.Commit, "head": render.Commit(root),
 		"created_at": latest.CreatedAt, "since": since, "unresolved": len(latest.Model.Unresolved), "kinds": kinds,
+		"share": shareURL(root),
 	}
 }

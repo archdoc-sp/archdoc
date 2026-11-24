@@ -78,7 +78,7 @@ function systemAt(prefix: string): Source {
 
 export const system = systemAt('')
 
-/** The library — this machine's one archdoc: every place it remembers, each under /at/{id}. */
+/** The projects — this machine's one archdoc: every place it remembers, each under /at/{id}. */
 export const home: Source = {
   ...local,
   home: {
@@ -86,5 +86,8 @@ export const home: Source = {
     open: (place) => (place.kind === 'system' ? systemAt : localAt)(`/at/${place.id}`),
     opened: (id) => local.act('/api/home/open', { id }),
     forget: (id) => local.act('/api/home/forget', { id }),
+    reveal: (id) => local.act('/api/home/reveal', { id }),
+    folders: (path) => local.act('/api/home/folders', { path: path ?? '' }),
+    add: (path) => local.act<{ id: string }>('/api/home/add', { path }).then((r) => r.id),
   },
 }

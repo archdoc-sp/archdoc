@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { HomePlace, HomeResponse } from '../api'
 import type { Homes } from '../source'
 import { SourceProvider } from '../source'
-import { Library } from '../screens/Library'
+import { Projects } from '../screens/Projects'
 import { Loading } from '../ui/marks'
 import { reached, unanswered, unreachable, useConnection } from '../connection'
 import { Band, downNotice } from './Notice'
@@ -12,10 +12,11 @@ import { goTo, replaceWith, usePath } from './path'
 import { SystemSite } from './SystemSite'
 
 /**
- * The library's pages (platform-surface §5.3, Home there): the library at `/`, and each place this
- * machine remembers at `/at/{id}` — a repository's pages after `#`, a system's map and repositories
- * under it — with the library first in the breadcrumb. It is there with one place too: this
- * machine's one archdoc serves every project, and the library is where the next one appears
+ * This machine's projects (platform-surface §5.3, Home there; the library until 23 Nov 2026): the
+ * list at `/`, and each place this machine remembers at `/at/{id}` — a repository's pages after `#`,
+ * a system's map and repositories under it — with Projects first in the breadcrumb. It is there with
+ * one place too: this machine's one archdoc serves every project, and the list is where the next one
+ * appears
  * (decisions, 18 Nov 2026).
  */
 export function HomeSite({ home, Repository }: { home: Homes; Repository: ComponentType }) {
@@ -70,7 +71,18 @@ export function HomeSite({ home, Repository }: { home: Homes; Repository: Compon
     },
     [home],
   )
-  const above = useMemo(() => [{ label: 'Library', open: () => goTo('/') }], [])
+  // A project just added: the list read again, so it is there to open, then opened.
+  const added = useMemo(
+    () => (newID: string) =>
+      home.get().then((d) => {
+        setData(d)
+        const p = d.places.find((x) => x.id === newID)
+        if (p) open(p)
+      }),
+    [home, open],
+  )
+
+  const above = useMemo(() => [{ label: 'Projects', open: () => goTo('/') }], [])
 
   if (!data && !error) {
     return (
@@ -93,12 +105,14 @@ export function HomeSite({ home, Repository }: { home: Homes; Repository: Compon
     )
   }
   return (
-    <Library
+    <Projects
       data={data}
       error={down ? undefined : error}
       missing={!!id}
       band={down ? <Band n={downNotice(down, 'local')} /> : undefined}
+      home={home}
       onOpen={(p) => open(p)}
+      onAdded={added}
       onForget={forget}
       onHome={() => goTo('/')}
     />

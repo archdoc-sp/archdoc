@@ -1617,3 +1617,23 @@ did, as buttons.
 - `scan --considered`, removed in the first step, is not lost: the app's coverage page lists every
   file discovery looked at and why it was or wasn't used.
 → `internal/serve/update.go` (`Run.Interpret`), `home.go` (`/api/home/forget`), `machine.go` (`busyIn`); `server/server.go`; `internal/recent` (`Forget`); `web/app/src/shell/Update.tsx`, `Notice.tsx` (`downNotice`), `HomeSite.tsx`, `screens/Library.tsx`; `TestTheAppsUpdateIsGenerate`, `TestHomeServesEveryRememberedPlace`, `TestForgetTakesOnePlaceOff`
+
+**2026-11-23 — Projects: the list redrawn, Add a project with archdoc's own picker, Share with your team**
+The third step of the local plan (the platform's `docs/local-version.md`). The user settled the name:
+the library is **Projects**, as on the platform — a project's first page keeps "Home".
+- **The list is drawn after the platform's Projects screen**, without its organisation and people:
+  the question, one sentence, *+ Add a project*, and a card each — name, Repository or System, its
+  path from `~`, the status lines as before, and Open, Update, Show in folder, Share with your team,
+  Remove from the list. Update on a card updates each repository through its own page's endpoint
+  and follows it there.
+- **Add a project** is archdoc's own folder picker: a web page cannot learn a folder's path. The
+  machine's archdoc lists folders from the home folder down — never above it, hidden ones left out —
+  marking git repositories, folders holding several (added as one system) and what is on the list;
+  the chosen one is documented as `archdoc <path>` documents it (an `Adder` package server gives
+  `internal/serve`), then opened. Behind the session token, as every action.
+- **Show in folder** opens the system's file manager on the project's folder.
+- **Share with your team** links each repository to the platform's `/o/new/project`, filled in from
+  its remote (GitHub, GitLab or Bitbucket; another remote is said, not linked). The platform's address
+  is `ARCHDOC_URL`, as CI's publishing reads it; until archdoc is published it defaults to the
+  platform in its Dev Container, and becomes the published address at the first release.
+→ `internal/serve/projects.go`, `home.go`; `server/server.go` (`add`); `web/app/src/screens/Projects.tsx` (was `Library.tsx`), `shell/HomeSite.tsx`; `TestThePickerListsFoldersFromHomeDown`, `TestAddAProject`, `TestShowInFolder`, `TestShareNamesTheRepositoryOnItsProvider`, `TestAddingAProjectDocumentsAndRemembersIt`

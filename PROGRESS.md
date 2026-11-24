@@ -5,7 +5,7 @@ criteria (§12). These are the project's own work breakdown — no parallel TODO
 
 **Status key:** `·` not started · `~` in progress · `✓` done · `⊘` superseded, see note
 
-Last updated: 2026-11-23 (`archdoc` opens the app, `archdoc .` documents a folder, and the app does what the removed commands did; before that, the local version in one command; the surface's revision 8, after round 7; before that, revision 7 and the facts since 29 Oct — see "Where this stands" below)
+Last updated: 2026-11-23 (`archdoc` opens the app, `archdoc .` documents a folder, and the app does what the removed commands did; Projects; before that, the local version in one command; the surface's revision 8, after round 7; before that, revision 7 and the facts since 29 Oct — see "Where this stands" below)
 
 ---
 
@@ -56,7 +56,8 @@ and `archdoc uninstall`, which need something published to download from.
 quit); the reading commands (`library`, `show`, `history`, `runs`, …) are gone into the app, and the
 help is short — the CI commands are `archdoc help ci`. In the app, Enrich with AI also explains the whole system
 (so `interpret` is gone too), a project's card has Remove from the list, and a page left open says
-when archdoc stopped.
+when archdoc stopped. The list is **Projects** now, drawn after the platform's: Add a project with archdoc's
+own folder picker, and on each card Update, Show in folder and Share with your team.
 A coding agent can ask archdoc too: `archdoc mcp` answers Claude Code, Cursor or any MCP client —
 what the system is, one thing with its proof, every route or table, what a change to a part or a
 class touches, what changed, whether the documentation is current — locally, read-only, cited. A

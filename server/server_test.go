@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/cruzambrociogl/archdoc"
+	"github.com/cruzambrociogl/archdoc/internal/recent"
 	"github.com/cruzambrociogl/archdoc/internal/serve"
 )
 
@@ -78,5 +79,37 @@ func TestTheAppsUpdateIsGenerate(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, archdoc.InterpretationFile)); !os.IsNotExist(err) {
 		t.Error("a refused explanation wrote one")
+	}
+}
+
+// Add a project is archdoc <path>: the folder documented, its corrections file made, and the folder
+// on the projects list; a folder with nothing to document is told as such, and not listed.
+func TestAddingAProjectDocumentsAndRemembersIt(t *testing.T) {
+	file, was := filepath.Join(t.TempDir(), "recent.json"), recent.File
+	recent.File = func() (string, error) { return file, nil }
+	t.Cleanup(func() { recent.File = was })
+
+	dir := shop(t)
+	root, err := add(context.Background(), dir, io.Discard)
+	if err != nil || root != dir {
+		t.Fatalf("add: %q %v", root, err)
+	}
+	if _, ok, _ := archdoc.CommittedModel(dir); !ok {
+		t.Error("no model written")
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".archdoc", "rules.yaml")); err != nil {
+		t.Error("no corrections file")
+	}
+	if list, _ := recent.List(); len(list) != 1 || list[0].Path != dir {
+		t.Errorf("the list: %+v", list)
+	}
+
+	empty := filepath.Join(t.TempDir(), "empty")
+	os.MkdirAll(empty, 0o755)
+	if _, err := add(context.Background(), empty, io.Discard); !errors.Is(err, serve.ErrNothingHere) {
+		t.Errorf("an empty folder: %v", err)
+	}
+	if list, _ := recent.List(); len(list) != 1 {
+		t.Errorf("an empty folder was listed: %+v", list)
 	}
 }
