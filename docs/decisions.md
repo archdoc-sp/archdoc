@@ -1376,6 +1376,10 @@ are gone; petclinic loses a validation helper.
 → `internal/code/script.go` (`caseOf`), `core.Mention.Case`, `internal/model/flows.go` (`queuedAfter`, `whenDone`, `handOffs`, `leaf`, `leadsOut`); `TestJobsQueuedWhenAJobIsDone`, `TestCutFlowsKeepWhereTheyLead`
 
 **2026-11-18 — The local version is one command: `archdoc`, in the project**
+> **Partly replaced on 23 Nov** (below, "`archdoc` opens the app; `archdoc .` documents a folder"): the
+> bare command no longer works out where it is, and `library`, `init`, `show` and the other reading
+> commands are gone into the app. One archdoc per machine, `restart`, `.archdoc/` only and AI never
+> automatic still hold.
 Installing and using archdoc should take no configuration. A bare `archdoc` documents where it is
 run and opens the app; the subcommands stay for scripts and anyone who wants the flags. Some
 configuration is given up for that.
@@ -1568,3 +1572,28 @@ site was built — and the two fell in different seconds. The test already set t
 as "the same content but for when each was built"; a model file's `created_at` is now set aside too.
 No output changed. 0 failures in 12 runs, from 6 in 12.
 → `record_test.go`
+
+**2026-11-23 — `archdoc` opens the app; `archdoc .` documents a folder**
+The user found the bare command's "work out where I am" too hard to get used to, and asked for fewer
+commands, each always doing the same thing, with the rest as buttons in the app. The plan is the
+platform's `docs/local-version.md`; this is its first step.
+- **`archdoc`** opens this machine's archdoc on the projects list, wherever it is run; it documents
+  nothing. **`archdoc .` / `archdoc <path>`** documents that folder — a repository, or each one in a
+  folder of them — and opens it; with nothing to document, or in the home folder, it says so and
+  opens the list. A name that looks like a path but is no folder is an error, not an unknown command.
+- **It runs in the terminal, like Expo:** a panel with the address, the number of projects and
+  whether this terminal has a key; `o` opens the browser, `q` or Ctrl-C quits. No service: a service
+  would need the key stored, and the key stays `ANTHROPIC_API_KEY`.
+- **A second terminal joins** the running archdoc, and says so when it has a key the running one
+  lacks (`running.json` now records whether it has one). **`restart` asks first** when the running
+  archdoc is updating or explaining something: it asks it, through the gated `/api/machine/busy`,
+  for the locks its own process holds.
+- **The first documenting run creates `.archdoc/rules.yaml`** and says once what `.archdoc/` is and
+  that it can be committed or ignored — archdoc never writes `.gitignore` itself.
+- **Removed:** `library`, `init`, `scan`, `show`, `history`, `runs`, `label`, `explain` — each now
+  answers where its work went in the app. Kept for CI, out of the short help: `generate`, `export`,
+  `status`, `diff` (`archdoc help ci`). Hidden: `serve`, which archdoc's own development and browser
+  tests use, and `interpret`, until the app can explain the whole system.
+- Messages that named the removed commands, in the engine and the app, now point to Enrich with AI
+  or the app's pages.
+→ `cmd/archdoc/open.go`, `cli.go`, `main.go`; `internal/serve/machine.go` (`Busy`, `Key`), `home.go`; `read.go` (`ErrNothingToDocument`); `TestTheMachineSaysItsKeyAndWhatItIsDoing`, `TestBareArchdocDocumentsNothing`, `TestTheHomeFolderIsNotAProject`, `TestTheFirstRunCreatesTheCorrectionsFile`

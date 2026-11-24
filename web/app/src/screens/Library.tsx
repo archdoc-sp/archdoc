@@ -84,11 +84,12 @@ function homeSentence(places: HomePlace[]): string {
 /** Reading a folder happens in a terminal, on this machine; the folder then appears here. */
 function OpenAFolder() {
   const [copied, setCopied] = useState(false)
-  const command = 'archdoc'
+  const command = 'archdoc .'
   return (
     <div className="home-open">
       <p>
-        In a terminal, go to a project’s folder and run <span className="mono">{command}</span>. It reads the project on this machine —
+        In a terminal, go to a project’s folder and run <span className="mono">{command}</span> — or name the folder: archdoc
+        ~/code/shop. It reads the project on this machine —
         free, offline, and nothing is sent — and opens it here, in this same archdoc. Run in a folder that holds several repositories,
         it reads each one, and they appear here together as a system.
       </p>

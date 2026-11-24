@@ -5,7 +5,7 @@ criteria (§12). These are the project's own work breakdown — no parallel TODO
 
 **Status key:** `·` not started · `~` in progress · `✓` done · `⊘` superseded, see note
 
-Last updated: 2026-11-18 (the local version in one command; the surface's revision 8, after round 7; before that, revision 7 and the facts since 29 Oct — see "Where this stands" below)
+Last updated: 2026-11-23 (`archdoc` opens the app, `archdoc .` documents a folder; before that, the local version in one command; the surface's revision 8, after round 7; before that, revision 7 and the facts since 29 Oct — see "Where this stands" below)
 
 ---
 
@@ -51,6 +51,10 @@ repository it is run in — from any subfolder, or each one in a folder of them 
 `.archdoc/` until the documents are asked for, and opens it in this machine's one archdoc; a second
 `archdoc` joins the running one, and `archdoc restart` takes it over. Not built yet: `archdoc update`
 and `archdoc uninstall`, which need something published to download from.
+**Since 23 Nov** (`docs/decisions.md`) the bare `archdoc` only opens the app on the projects list, and
+`archdoc .` / `archdoc <path>` documents a folder and opens it, in a terminal panel (`o` open, `q`
+quit); the reading commands (`library`, `show`, `history`, `runs`, …) are gone into the app, and the
+help is short — the CI commands are `archdoc help ci`.
 A coding agent can ask archdoc too: `archdoc mcp` answers Claude Code, Cursor or any MCP client —
 what the system is, one thing with its proof, every route or table, what a change to a part or a
 class touches, what changed, whether the documentation is current — locally, read-only, cited. A

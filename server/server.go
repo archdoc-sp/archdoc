@@ -33,6 +33,9 @@ type Machine = serve.Machine
 // ErrHandedOver ends ServeMachine when another archdoc asked it to stop — `archdoc restart`.
 var ErrHandedOver = serve.ErrHandedOver
 
+// Busy is one update or AI run the running archdoc is in the middle of.
+type Busy = serve.Busy
+
 // MachinePort is where the library is served when nothing else has the port.
 const MachinePort = serve.MachinePort
 

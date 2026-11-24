@@ -7,6 +7,9 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/cruzambrociogl/archdoc/internal/recent"
+	"github.com/cruzambrociogl/archdoc/internal/store"
 )
 
 // This machine's one archdoc records where it is, is found there as itself, and stops when another
@@ -66,5 +69,53 @@ func TestAStaleRecordFindsNothing(t *testing.T) {
 	}
 	if _, ok := Running(); ok {
 		t.Error("a record of nothing listening was taken for a running archdoc")
+	}
+}
+
+// The running archdoc says whether it has a key — a terminal with one can say it doesn't — and what
+// it is in the middle of, so archdoc restart asks before cutting an update off.
+func TestTheMachineSaysItsKeyAndWhatItIsDoing(t *testing.T) {
+	file, was := filepath.Join(t.TempDir(), "running.json"), MachineFile
+	MachineFile = func() (string, error) { return file, nil }
+	t.Cleanup(func() { MachineFile = was })
+	list, wasList := filepath.Join(t.TempDir(), "recent.json"), recent.File
+	recent.File = func() (string, error) { return list, nil }
+	t.Cleanup(func() { recent.File = wasList })
+	t.Setenv(keyVar, "not-a-real-key")
+
+	repo := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(repo, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := recent.Touch(repo, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	ready, done := make(chan string, 1), make(chan error, 1)
+	go func() { done <- ServeMachine(ctx, 0, nil, func(url string) { ready <- url }) }()
+	// Stopped, and its record gone, before the cleanups put the files back.
+	defer func() { cancel(); <-done }()
+	select {
+	case <-ready:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the machine did not start")
+	}
+	m, ok := Running()
+	if !ok || !m.Key {
+		t.Fatalf("found %+v, %v — want it running, with its key", m, ok)
+	}
+
+	if busy, err := m.Busy(ctx); err != nil || len(busy) != 0 {
+		t.Fatalf("idle: busy %v, %v", busy, err)
+	}
+	lock, err := store.Take(ctx, repo, "the app", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	busy, err := m.Busy(ctx)
+	lock.Release()
+	if err != nil || len(busy) != 1 || busy[0].Name != filepath.Base(repo) || busy[0].By != "the app" {
+		t.Errorf("updating: busy %+v, %v — want the repository, by the app", busy, err)
 	}
 }

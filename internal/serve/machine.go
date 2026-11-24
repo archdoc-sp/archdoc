@@ -11,12 +11,15 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/cruzambrociogl/archdoc/internal/core"
 	"github.com/cruzambrociogl/archdoc/internal/recent"
+	"github.com/cruzambrociogl/archdoc/internal/store"
+	"github.com/cruzambrociogl/archdoc/internal/system"
 )
 
 // One archdoc per machine (decisions, 18 Nov 2026). A bare `archdoc` serves the library — every
@@ -41,6 +44,9 @@ type Machine struct {
 	PID   int       `json:"pid"`
 	Build string    `json:"build"`
 	Since time.Time `json:"since"`
+	// Key is whether it was started with ANTHROPIC_API_KEY set: a terminal that has one can say the
+	// running archdoc doesn't, and that archdoc restart there would give it the key.
+	Key bool `json:"key,omitempty"`
 }
 
 // URL is the library's address in a browser.
@@ -141,6 +147,69 @@ func (m Machine) Stop(ctx context.Context) error {
 	return fmt.Errorf("the archdoc at %s said it would stop, and is still there", m.URL())
 }
 
+// Busy is what the running archdoc is in the middle of: each update or AI run the app started in it,
+// which stopping it would cut off. An archdoc too old to say answers nothing busy.
+type Busy struct {
+	Name  string    `json:"name"`
+	By    string    `json:"by"`
+	Doing string    `json:"doing,omitempty"`
+	Since time.Time `json:"since"`
+}
+
+// Busy asks the running archdoc what it is in the middle of, as its own page would ask.
+func (m Machine) Busy(ctx context.Context) ([]Busy, error) {
+	s, err := m.session()
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, m.loopback()+"/api/machine/busy", nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Origin", m.loopback())
+	req.Header.Set(TokenHeader, s.Token)
+	resp, err := local.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		return nil, nil
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("the archdoc at %s would not say: %s", m.URL(), resp.Status)
+	}
+	var out struct {
+		Busy []Busy `json:"busy"`
+	}
+	err = json.NewDecoder(resp.Body).Decode(&out)
+	return out.Busy, err
+}
+
+// busyHere is every remembered repository this process is updating now, by the lock each run holds.
+func busyHere() []Busy {
+	list, _ := recent.List()
+	out := []Busy{}
+	for _, p := range list {
+		// The place itself — a repository, even one being documented for the first time — and, for a
+		// folder of them, each repository in it.
+		roots := []string{p.Path}
+		if !system.IsRepo(p.Path) {
+			if sys, err := system.Read(p.Path); err == nil {
+				for _, r := range sys.Repos {
+					roots = append(roots, r.Root)
+				}
+			}
+		}
+		for _, root := range roots {
+			if b, ok := store.Running(root); ok && b.PID == os.Getpid() {
+				out = append(out, Busy{Name: filepath.Base(root), By: b.By, Doing: b.Doing, Since: b.Since})
+			}
+		}
+	}
+	return out
+}
+
 // ServeMachine serves the library as this machine's one archdoc until ctx ends, or until another
 // archdoc asks it to stop — then ErrHandedOver. It takes port, or any free one when another program
 // has port, and records itself in MachineFile for the next archdoc to find; the record goes when it
@@ -164,7 +233,8 @@ func ServeMachine(ctx context.Context, port int, up Updater, ready func(url stri
 	if err != nil {
 		return err
 	}
-	m := Machine{Port: ln.Addr().(*net.TCPAddr).Port, PID: os.Getpid(), Build: core.Build().String(), Since: time.Now().UTC()}
+	m := Machine{Port: ln.Addr().(*net.TCPAddr).Port, PID: os.Getpid(), Build: core.Build().String(), Since: time.Now().UTC(),
+		Key: strings.TrimSpace(os.Getenv(keyVar)) != ""}
 	if err := record(m); err != nil {
 		ln.Close()
 		return err

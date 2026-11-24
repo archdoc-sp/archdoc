@@ -1,6 +1,7 @@
 package archdoc
 
 import (
+	"errors"
 	"fmt"
 	"io"
 
@@ -10,6 +11,10 @@ import (
 	"github.com/cruzambrociogl/archdoc/internal/rules"
 	"github.com/cruzambrociogl/archdoc/internal/validate"
 )
+
+// ErrNothingToDocument is a folder with nothing archdoc reads: no Compose file, no application
+// manifest, and no Python, JavaScript or HTML files. Generate and ReadModel wrap it.
+var ErrNothingToDocument = errors.New("nothing to document")
 
 // Reading is a repository read the way Generate reads it, with nothing written and nothing asked.
 type Reading struct {
@@ -41,7 +46,7 @@ func ReadModel(root string) (Model, error) {
 		return core.Model{}, err
 	}
 	if !documentable(facts) {
-		return core.Model{}, fmt.Errorf("nothing to document: no Compose file, no application manifest, and no Python, JavaScript or HTML files")
+		return core.Model{}, fmt.Errorf("%w: no Compose file, no application manifest, and no Python, JavaScript or HTML files", ErrNothingToDocument)
 	}
 	return corrected(facts)
 }

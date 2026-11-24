@@ -9,9 +9,10 @@ import (
 	"github.com/cruzambrociogl/archdoc"
 )
 
-// show answers a question about one thing without opening the app: an element, a route and its
-// flow, or a file. Read from the committed model, so it answers in a terminal, in a script, and to
-// a coding agent asking what a part of the system is and where that is proven. Every line it prints
+// show answers a coding agent's question about one thing — an element, a route and its flow, or a
+// file — for archdoc mcp's show tool; a person opens it in the app (it was a command of its own until
+// 23 Nov 2026). Read from the committed model, so it says what a part of the system is and where that
+// is proven. Every line it prints
 // is a fact with its citation, or is marked as a model's (◇).
 func show(e env, args []string) error {
 	fs := flags("show")
@@ -21,7 +22,7 @@ func show(e env, args []string) error {
 		return err
 	}
 	if len(positional) < 2 {
-		return usagef("archdoc show <path> <element | route | file> — e.g. archdoc show . \"POST /api/assets\"")
+		return usagef("show needs a path and what to show: an element, a route such as \"POST /api/assets\", or a file")
 	}
 	root, query := positional[0], strings.Join(positional[1:], " ")
 	m, ok, err := archdoc.CommittedModel(root)
@@ -29,7 +30,7 @@ func show(e env, args []string) error {
 		return err
 	}
 	if !ok {
-		return fmt.Errorf("%s is not documented yet — 'archdoc generate %s' first", absolute(root), root)
+		return fmt.Errorf("%s is not documented yet — run archdoc . there first", absolute(root))
 	}
 
 	found := archdoc.Find(m, root, query)
@@ -170,7 +171,7 @@ func printNode(out io.Writer, m archdoc.Model, n archdoc.Node) {
 		}
 	}
 	if len(handles) > 0 {
-		fmt.Fprintf(out, "\nhandles %d way(s) in — 'archdoc show <path> \"METHOD /path\"' follows one:\n", len(handles))
+		fmt.Fprintf(out, "\nhandles %d way(s) in — show \"METHOD /path\" follows one:\n", len(handles))
 		for i, e := range handles {
 			if i == 15 {
 				fmt.Fprintf(out, "  … and %d more\n", len(handles)-15)
@@ -298,22 +299,4 @@ func matchJSON(f archdoc.Match, m archdoc.Model) any {
 		}
 	}
 	return map[string]any{"element": f.Node, "access": access, "explanation": explanation}
-}
-
-func nameOf(m archdoc.Model, id string) string {
-	if n, ok := m.Node(id); ok {
-		return n.Name
-	}
-	return id
-}
-
-// cite is a provenance as an editor opens it.
-func cite(p archdoc.Provenance) string { return p.String() }
-
-// interpreted marks what a model wrote rather than what was read.
-func interpreted(p archdoc.Provenance) string {
-	if p.Origin.Interpretation() {
-		return "◇ "
-	}
-	return ""
 }

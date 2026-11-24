@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/cruzambrociogl/archdoc"
 	"io"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -24,6 +25,9 @@ type env struct {
 	// machine lets a command serve, find or stop this machine's one archdoc: the real command only,
 	// so a test never opens a browser or stops the archdoc its user is running.
 	machine bool
+	// keys is the terminal the panel reads its keys from — o, q — while archdoc runs in it: a person
+	// at a terminal only.
+	keys *os.File
 }
 
 // command is one thing archdoc does. The table below is the only list of them: the usage text, a
@@ -37,91 +41,81 @@ type command struct {
 	run     func(e env, args []string) error
 }
 
-// The groups commands are listed in: what they may do is the first thing a person needs to know.
+// Where a command is listed (archdoc-platform's docs/local-version.md, 23 Nov 2026). The short
+// help is for a person: archdoc, archdoc <path> and the few commands around them; everything else
+// is a button in the app. CI's commands are listed by 'archdoc help ci'. A hidden command still
+// works and has its own help, and is listed nowhere.
 const (
-	groupWrite = "Write the documentation into the repository — offline, free"
-	groupRead  = "Read — write nothing, send nothing"
-	groupPaid  = "Ask Claude — sends to Anthropic and costs money; says what first, and asks"
+	groupUse    = "use"
+	groupCI     = "ci"
+	groupHidden = "hidden"
 )
-
-var groups = []string{groupWrite, groupRead, groupPaid}
 
 var commands []command
 
 // Set in init: the help command reads the table it is in.
 func init() {
 	commands = []command{
-		{"init", "<path>", "create .archdoc/ with a rules.yaml to correct the model in",
-			"Creates archdoc's own directory in the repository: a rules.yaml whose every line is a comment until\n" +
-				"you write a correction, and the .gitignore that keeps the local history out of git. Nothing that\n" +
-				"exists is overwritten. generate does not need it; it is where corrections go.",
-			groupWrite, initCommand},
+		{"restart", "", "run archdoc from this terminal, e.g. after setting ANTHROPIC_API_KEY",
+			"Stops the archdoc running on this machine and runs it here, on the same address, so pages open in a\n" +
+				"browser go on working. Run it after setting ANTHROPIC_API_KEY, or after updating archdoc. While the app\n" +
+				"is updating a project, it asks first: restarting would stop that.", groupUse, restart},
+		{"mcp", "[<path>]", "let a coding agent ask about the architecture",
+			"Speaks the Model Context Protocol on stdin and stdout, for Claude Code, Cursor or any MCP client, which\n" +
+				"starts it in the repository it works in. The agent asks what a part is, what a change touches and\n" +
+				"whether the docs are current — every fact cited, read from .archdoc/model.json, so run archdoc . there\n" +
+				"first. Writes nothing, sends nothing.\n" +
+				"Claude Code: claude mcp add archdoc -- archdoc mcp /path/to/repository",
+			groupUse, mcpCommand},
 		{"generate", "<path>", "read the repository and write its architecture documentation",
 			"Reads the code and configuration, builds the model, and writes docs/architecture/ and .archdoc/.\n" +
 				"Never uses the network: descriptions and explanations Claude wrote before are reused while what they\n" +
 				"describe is unchanged. A run that changes nothing records no new version.",
-			groupWrite, generate},
+			groupCI, generate},
 		{"export", "<path> --site | --record", "build the published site, or the record a site is built from elsewhere",
 			"--site builds .archdoc/site from the committed record — the app, read-only, with the latest version's\n" +
 				"data — for any static host. --record writes .archdoc/record.json: the model, the coverage report and the\n" +
 				"documents in one file, with none of the code, for a site to be built where the repository is not.\n" +
 				"Run 'archdoc generate' first. Never deploys; never calls a model.",
-			groupWrite, export},
-		{"status", "<path>", "is the documentation up to date with the code, and what is open",
+			groupCI, export},
+		{"status", "<path>", "is the documentation up to date with the code — the docs check",
 			"The latest version and the commit it was read at; whether the code has changed the architecture since\n" +
 				"(the code is read again, offline); stale explanations, open gaps, and what the network has cost.",
-			groupRead, status},
-		{"scan", "<path>", "preview what generate would find, writing nothing",
-			"Reads the repository exactly as generate does — applications, components, routes, tables, flows — and\n" +
-				"prints what it found. Nothing is written and nothing is recorded.",
-			groupRead, scan},
-		{"show", "<path> <element | route | file>", "one element, route or file, with every line that proves it",
-			"A container, component or table by name or id; a route as \"POST /api/assets\", with its flow as\n" +
-				"numbered, cited steps; or a file, with the component it belongs to. Read from .archdoc/model.json,\n" +
-				"so generate first. A name that matches several things lists them.",
-			groupRead, show},
+			groupCI, status},
 		{"diff", "<path> <commit> [<commit>]", "what changed in the architecture between two commits, or since one",
 			"Reads the repository at each commit — or at one, and as the files are now — and says what changed:\n" +
 				"elements, relationships, ways in, renames and moves. Needs git. Writes nothing.",
-			groupRead, diff},
-		{"history", "<path>", "every version archdoc has recorded", "", groupRead, history},
-		{"runs", "<path>", "every run that used the network, what it sent and what it cost", "", groupRead, runs},
-		{"serve", "<path>", "open the web app for a repository archdoc has documented, or a folder of them",
-			"Serves the app on this machine only. Ctrl-C stops it. A folder holding several documented repositories\n" +
-				"is served as one system: how they fit together, and each one's pages. The app can update the\n" +
-				"documentation as generate does; with AI only after showing what it sends and costs, on ANTHROPIC_API_KEY.", groupRead, serveCommand},
-		{"library", "", "open the library: every project this machine has documented",
-			"Opens this machine's archdoc on its library, starting it if none is running. The list is a file in your\n" +
-				"user configuration folder; a bare archdoc, generate and serve add to it.", groupRead, libraryCommand},
-		{"restart", "", "restart this machine's archdoc, reading this terminal's environment",
-			"Stops the archdoc serving this machine and starts it again here, on the same address, so pages open in\n" +
-				"a browser go on working. Run it after setting ANTHROPIC_API_KEY, or after updating archdoc.", groupRead, restart},
-		{"mcp", "[<path>]", "answer a coding agent's questions about the architecture, over MCP",
-			"Speaks the Model Context Protocol on stdin and stdout, for Claude Code, Cursor or any MCP client, which\n" +
-				"starts it in the repository it works in. The agent asks what show, status and the app's Impact answer —\n" +
-				"every fact cited, read from .archdoc/model.json, so generate first. Writes nothing, sends nothing.\n" +
-				"Claude Code: claude mcp add archdoc -- archdoc mcp /path/to/repository",
-			groupRead, mcpCommand},
-		{"label", "<path>", "ask Claude for the system's descriptions and relationship labels",
-			"One request with the names, kinds, technologies and relationships of the containers — never a path or\n" +
-				"a line of code. Says what it will send and what it should cost, and asks before sending; --dry-run\n" +
-				"prints the request and stops. Then writes the documentation, as generate does. Needs ANTHROPIC_API_KEY.",
-			groupPaid, label},
-		{"explain", "<path>", "ask Claude what each component does, every sentence cited",
-			"One request per component whose facts have no remembered answer: names, paths, counts and the code's\n" +
-				"own route summaries — never code. A sentence that cites nothing it was given is refused. Says how many\n" +
-				"requests and what they should cost, and asks first; --dry-run prints them and stops. Needs ANTHROPIC_API_KEY.",
-			groupPaid, explain},
+			groupCI, diff},
+		// For developing archdoc itself: the app's dev build and its browser tests serve one repository
+		// on a port they choose, apart from this machine's archdoc.
+		{"serve", "<path>", "serve the app for one documented repository, apart from this machine's archdoc",
+			"For developing archdoc: serves the app for one repository, or a folder of them as one system, on the port\n" +
+				"given. Ctrl-C stops it. A person runs archdoc <path> instead.", groupHidden, serveCommand},
+		// Until Enrich with AI in the app can explain the whole system, which replaces it.
 		{"interpret", "<path>", "ask Claude to explain the whole system: features, scenarios, a review",
 			"Two requests to Haiku: one groups what archdoc found by rule into features, concepts and areas; one writes\n" +
 				"what the system is, a few key scenarios, a review and a note on each diagram — every claim citing facts.\n" +
 				"Names and structure only, never code. Says what it will send and should cost (about 1¢ for a large\n" +
 				"repository) and asks first; --dry-run prints both requests. Keeps the result in .archdoc/interpretation.json,\n" +
 				"and asks nothing again until the architecture changes. Needs ANTHROPIC_API_KEY.",
-			groupPaid, interpret},
-		{"version", "", "print build information", "", "", func(e env, _ []string) error { return version(e) }},
-		{"help", "[<command>]", "this list, or one command's flags", "", "", helpCommand},
+			groupHidden, interpret},
+		{"version", "", "which version this is", "", groupUse, func(e env, _ []string) error { return version(e) }},
+		{"help", "[<command> | ci]", "this list, one command's flags, or the commands CI runs", "", groupUse, helpCommand},
 	}
+}
+
+// removed is each command the app now does, and where its work went: typed from habit or an old
+// guide, it says so instead of "unknown command".
+var removed = map[string]string{
+	"library": "run archdoc on its own: it opens every project on this machine",
+	"home":    "run archdoc on its own: it opens every project on this machine",
+	"init":    "archdoc <path> creates .archdoc/rules.yaml, where corrections go, the first time",
+	"scan":    "archdoc <path> reads it — free and offline — and opens what it found",
+	"show":    "run archdoc <path> and open the part, route or file in the app; a coding agent asks through archdoc mcp",
+	"history": "run archdoc <path>: every version is in the app, under Changes",
+	"runs":    "run archdoc <path>: every run that used the network is in the app, under What left this machine",
+	"label":   "run archdoc <path>, then Enrich with AI in the app",
+	"explain": "run archdoc <path>, then Enrich with AI in the app",
 }
 
 func lookupCommand(name string) (command, bool) {
@@ -160,24 +154,33 @@ func exitCode(err error) int {
 }
 
 func usage(out io.Writer) {
-	fmt.Fprint(out, "archdoc — architecture documentation, read from a repository's code and configuration\n\n")
-	fmt.Fprint(out, "usage:\n  archdoc                     document the project you are in and open it — free, offline\n"+
-		"  archdoc <command> <path> [flags]\n  archdoc help <command>      a command's flags and what it does\n")
-	for _, g := range groups {
-		fmt.Fprintf(out, "\n%s:\n", g)
-		for _, c := range commands {
-			if c.group != g {
-				continue
-			}
-			head := c.name + " " + c.args
-			if len(head) > 22 {
-				fmt.Fprintf(out, "  %s\n  %-22s %s\n", head, "", c.summary)
-				continue
-			}
-			fmt.Fprintf(out, "  %-22s %s\n", head, c.summary)
+	fmt.Fprint(out, "archdoc — architecture documentation, read from your code\n\n")
+	fmt.Fprintf(out, "  %-20s %s\n", "archdoc", "open archdoc: every project on this machine")
+	fmt.Fprintf(out, "  %-20s %s\n", "archdoc .", "document this folder and open it (or: archdoc <path>)")
+	for _, c := range commands {
+		if c.group == groupUse && c.name != "help" {
+			fmt.Fprintf(out, "  %-20s %s\n", "archdoc "+c.name, c.summary)
 		}
 	}
-	fmt.Fprint(out, "\n  version, help\n\nExit codes: 0 done, 1 failed, 2 used wrongly.\n")
+	fmt.Fprint(out, "\nEverything else is in the app. In CI: archdoc help ci\n")
+}
+
+// ciUsage lists the commands CI runs: the GitHub Action, the GitLab template, the Bitbucket pipe and
+// the platform's setup run them.
+func ciUsage(out io.Writer) {
+	fmt.Fprint(out, "archdoc in CI — the commands a pipeline runs; 'archdoc help <command>' gives each one's flags\n\n")
+	for _, c := range commands {
+		if c.group != groupCI {
+			continue
+		}
+		head := c.name + " " + c.args
+		if len(head) > 26 {
+			fmt.Fprintf(out, "  %s\n  %-26s %s\n", head, "", c.summary)
+			continue
+		}
+		fmt.Fprintf(out, "  %-26s %s\n", head, c.summary)
+	}
+	fmt.Fprint(out, "\nExit codes: 0 done, 1 failed, 2 used wrongly.\n")
 }
 
 func helpCommand(e env, args []string) error {
@@ -185,7 +188,14 @@ func helpCommand(e env, args []string) error {
 		usage(e.out)
 		return nil
 	}
+	if args[0] == "ci" {
+		ciUsage(e.out)
+		return nil
+	}
 	c, ok := lookupCommand(args[0])
+	if where, gone := removed[args[0]]; !ok && gone {
+		return usagef("archdoc %s is gone — %s", args[0], where)
+	}
 	if !ok {
 		return unknownCommand(args[0])
 	}
@@ -199,7 +209,9 @@ func helpCommand(e env, args []string) error {
 func unknownCommand(name string) error {
 	var names []string
 	for _, c := range commands {
-		names = append(names, c.name)
+		if c.group != groupHidden {
+			names = append(names, c.name)
+		}
 	}
 	if near := nearest(name, names); near != "" {
 		return usagef("unknown command %q — did you mean %q? 'archdoc help' lists them", name, near)
@@ -282,8 +294,8 @@ func commandHelp(out io.Writer, fs *flag.FlagSet) {
 	if c.about != "" {
 		fmt.Fprintf(out, "\n%s\n", c.about)
 	}
-	if c.group == groupPaid {
-		fmt.Fprintf(out, "\nEvery request is logged with what it cost: 'archdoc runs <path> --show <run>' prints it as sent.\n")
+	if c.name == "interpret" {
+		fmt.Fprintf(out, "\nEvery request is logged with what it cost: the app's What left this machine shows it as sent.\n")
 	}
 	var lines [][2]string
 	fs.VisitAll(func(f *flag.Flag) {

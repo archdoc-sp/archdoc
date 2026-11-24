@@ -29,7 +29,7 @@ func exists(t *testing.T, path string) bool {
 	return err == nil
 }
 
-// A bare archdoc, from anywhere in a repository, documents the repository and writes only
+// archdoc <path>, from anywhere in a repository, documents the repository and writes only
 // .archdoc/: a first look leaves no documents in the working tree.
 func TestBareArchdocWritesOnlyItsOwnFolder(t *testing.T) {
 	root := gitFixture(t, "endpoints", "")
@@ -50,12 +50,12 @@ func TestBareArchdocWritesOnlyItsOwnFolder(t *testing.T) {
 	if exists(t, filepath.Join(sub, ".archdoc")) {
 		t.Error("documented the subfolder it was run in, not the repository")
 	}
-	if !strings.Contains(out.String(), "no documents in docs/architecture") {
-		t.Errorf("did not say where the documents come from:\n%s", out.String())
+	if !strings.Contains(out.String(), "Reading "+filepath.Base(root)) || !strings.Contains(out.String(), "version 1, new") {
+		t.Errorf("did not say in a line what it read:\n%s", out.String())
 	}
 }
 
-// Documents someone asked for once stay current: a bare archdoc writes them where they are.
+// Documents someone asked for once stay current: archdoc <path> writes them where they are.
 func TestBareArchdocKeepsDocumentsThatAreThere(t *testing.T) {
 	root := gitFixture(t, "endpoints", "")
 	if err := run([]string{"generate", root}, &bytes.Buffer{}); err != nil {
@@ -97,5 +97,32 @@ func TestBareArchdocInAFolderOfRepositories(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "passed over") {
 		t.Errorf("the empty repository was not said to be passed over:\n%s", out.String())
+	}
+}
+
+// A bare archdoc opens the projects list, wherever it is run: in a repository it documents nothing.
+func TestBareArchdocDocumentsNothing(t *testing.T) {
+	root := gitFixture(t, "endpoints", "")
+	t.Chdir(root)
+	var out bytes.Buffer
+	if err := run(nil, &out); err != nil {
+		t.Fatalf("archdoc: %v\n%s", err, out.String())
+	}
+	if exists(t, filepath.Join(root, ".archdoc")) {
+		t.Errorf("a bare archdoc documented the folder it was run in:\n%s", out.String())
+	}
+}
+
+// The home folder is never documented whole: archdoc ~ says so, and opens the projects list.
+func TestTheHomeFolderIsNotAProject(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	gitFixture(t, "endpoints", filepath.Join(home, "code"))
+	var out bytes.Buffer
+	if err := run([]string{home}, &out); err != nil {
+		t.Fatalf("%v\n%s", err, out.String())
+	}
+	if !strings.Contains(out.String(), "is not a project") || exists(t, filepath.Join(home, ".archdoc")) || exists(t, filepath.Join(home, "code", ".archdoc")) {
+		t.Errorf("the home folder was documented, or not said to be no project:\n%s", out.String())
 	}
 }

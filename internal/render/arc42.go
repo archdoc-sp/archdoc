@@ -394,7 +394,7 @@ func runtimeFromCode(m core.Model) string {
 	b.WriteString("container — each step at its line, resolved by the declared type of the field it calls through.\n")
 	b.WriteString("A page's flow is the routes it calls through a generated client, matched by operationId.\n\n")
 	fmt.Fprintf(&b, "Below are the %d flows that reach the most participants; every flow is on the\n", min(shownFlows, len(m.Flows)))
-	b.WriteString("Features screen of `archdoc serve` and in `.archdoc/model.json`. An event is followed, by\n")
+	b.WriteString("Features screen of the app and in `.archdoc/model.json`. An event is followed, by\n")
 	b.WriteString("name, into the methods that listen for it; a job put on a queue is a step to that job, and a\n")
 	b.WriteString("route a page calls a step to that route, each with a flow of its own. What a flow cannot see —\n")
 	b.WriteString("failure handling, a call whose target only a run decides — is not drawn.\n")

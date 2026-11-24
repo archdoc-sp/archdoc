@@ -39,6 +39,9 @@ func newHome(up Updater, stop func()) http.Handler {
 			send(w, map[string]any{"stopping": true})
 			stop()
 		}))
+		mux.HandleFunc("/api/machine/busy", gated(token, func(w http.ResponseWriter, r *http.Request) {
+			send(w, map[string]any{"busy": busyHere()})
+		}))
 	}
 	mux.HandleFunc("GET /api/home", func(w http.ResponseWriter, r *http.Request) {
 		list, err := recent.List()

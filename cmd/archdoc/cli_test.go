@@ -41,15 +41,27 @@ func TestMistakesAreUsageErrorsThatSayWhatToDo(t *testing.T) {
 	}{
 		{[]string{"genrate", "."}, `did you mean "generate"`},
 		{[]string{"generate", "--verbsoe", "."}, "did you mean --verbose"},
-		{[]string{"generate", "--label", "."}, "archdoc label <path>"},
-		{[]string{"generate", "--explain", "."}, "archdoc explain <path>"},
+		{[]string{"generate", "--label", "."}, "Enrich with AI"},
+		{[]string{"generate", "--explain", "."}, "Enrich with AI"},
 		{[]string{"generate", "--explain-gaps", "."}, "renamed: --gaps"},
-		{[]string{"scan", "--explain", "."}, "renamed: --considered"},
-		{[]string{"history", "-n"}, "-n needs a value"},
+		{[]string{"diff", ".", "HEAD", "--fromm", "x"}, "has no flag --fromm"},
 		{[]string{"export", "."}, "--site"},
+		// A command the app does now says where its work went.
+		{[]string{"show", ".", "db"}, "open the part, route or file in the app"},
+		{[]string{"label", "."}, "Enrich with AI"},
+		{[]string{"library"}, "run archdoc on its own"},
+		{[]string{"help", "history"}, "under Changes"},
+		// A path that is not there is not taken for a command.
+		{[]string{"./no-such-folder"}, ""},
 	}
 	for _, c := range cases {
 		_, code, err := cli(t, c.args...)
+		if c.want == "" {
+			if code != 1 || err == nil || !strings.Contains(err.Error(), "no folder at") {
+				t.Errorf("%v: exit %d, %v — want exit 1, no folder", c.args, code, err)
+			}
+			continue
+		}
 		if code != 2 || err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%v: exit %d, %v — want exit 2 saying %q", c.args, code, err, c.want)
 		}
@@ -64,7 +76,7 @@ func TestWritingCommandsNeedAPath(t *testing.T) {
 	os.Chdir(dir)
 	defer os.Chdir(wd)
 	os.WriteFile("app.py", []byte("print('hi')\n"), 0o644)
-	for _, c := range []string{"generate", "init", "label", "explain"} {
+	for _, c := range []string{"generate", "interpret"} {
 		_, code, err := cli(t, c)
 		if code != 2 || !strings.Contains(err.Error(), "needs one") {
 			t.Errorf("%s with no path: exit %d, %v", c, code, err)
@@ -80,33 +92,31 @@ func TestWritingCommandsNeedAPath(t *testing.T) {
 func TestReadingCommandsWriteNothing(t *testing.T) {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "app.py"), []byte("print('hi')\n"), 0o644)
-	for _, args := range [][]string{{"scan", dir}, {"status", dir}, {"history", dir}, {"runs", dir}, {"show", dir, "app"}, {"scan", dir, "--json"}} {
+	for _, args := range [][]string{{"status", dir}, {"status", dir, "--json"}, {"mcp", dir, "--help"}} {
 		cli(t, args...)
 	}
+	show(env{out: &bytes.Buffer{}}, []string{dir, "app"})
 	if entries, _ := os.ReadDir(dir); len(entries) != 1 {
 		t.Errorf("reading wrote into the repository: %v", entries)
 	}
 }
 
-// init creates archdoc's directory and never overwrites what is there.
-func TestInitCreatesAndKeeps(t *testing.T) {
-	dir := t.TempDir()
-	out, code, _ := cli(t, "init", dir)
-	if code != 0 || !strings.Contains(out, "created .archdoc/rules.yaml") {
-		t.Fatalf("exit %d\n%s", code, out)
+// The first archdoc <path> in a project creates rules.yaml, the corrections file, and says once what
+// .archdoc/ is; it never overwrites the person's corrections, and says nothing the second time.
+func TestTheFirstRunCreatesTheCorrectionsFile(t *testing.T) {
+	root := gitFixture(t, "endpoints", "")
+	out, code, err := cli(t, root)
+	rules := filepath.Join(root, ".archdoc", "rules.yaml")
+	if code != 0 || !exists(t, rules) || !strings.Contains(out, "Wrote .archdoc/") {
+		t.Fatalf("exit %d, %v\n%s", code, err, out)
 	}
-	rules := filepath.Join(dir, ".archdoc", "rules.yaml")
 	os.WriteFile(rules, []byte("rules: []\n"), 0o644)
-	out, _, _ = cli(t, "init", dir)
-	if b, _ := os.ReadFile(rules); string(b) != "rules: []\n" || !strings.Contains(out, "kept") {
-		t.Errorf("init overwrote rules.yaml:\n%s", out)
+	out, _, _ = cli(t, root)
+	if b, _ := os.ReadFile(rules); string(b) != "rules: []\n" {
+		t.Errorf("the corrections were overwritten:\n%s", out)
 	}
-	// The template is all comments: generate reads it as no rules.
-	os.Remove(rules)
-	cli(t, "init", dir)
-	os.WriteFile(filepath.Join(dir, "app.py"), []byte("print('hi')\n"), 0o644)
-	if _, code, err := cli(t, "generate", dir); code != 0 {
-		t.Errorf("generate after init: %v", err)
+	if strings.Contains(out, "Wrote .archdoc/") {
+		t.Errorf("said again what .archdoc/ is:\n%s", out)
 	}
 }
 
@@ -116,22 +126,22 @@ func TestPaidRunsAskFirstAndDryRunsWriteNothing(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "not-a-real-key")
 	root := copyFixture(t, "gateway")
 
-	_, code, err := cli(t, "label", root)
+	_, code, err := cli(t, "interpret", root)
 	if code != 2 || !strings.Contains(err.Error(), "--yes") {
-		t.Errorf("label with no one to ask: exit %d, %v", code, err)
+		t.Errorf("interpret with no one to ask: exit %d, %v", code, err)
 	}
-	out, code, _ := cli(t, "label", root, "--dry-run")
-	if code != 0 || !strings.Contains(out, "[system]") || !strings.Contains(out, "Label this architecture") || !strings.Contains(out, "Nothing sent, nothing written") {
-		t.Errorf("label --dry-run: exit %d\n%s", code, out)
+	out, code, _ := cli(t, "interpret", root, "--dry-run")
+	if code != 0 || !strings.Contains(out, "[system]") || !strings.Contains(out, "Nothing sent, nothing written") {
+		t.Errorf("interpret --dry-run: exit %d\n%s", code, out)
 	}
 	if _, err := os.Stat(filepath.Join(root, archdoc.DocsDir)); !os.IsNotExist(err) {
 		t.Error("a refused or dry run wrote the documentation")
 	}
 
 	t.Setenv("ANTHROPIC_API_KEY", "")
-	_, code, err = cli(t, "label", root, "--yes")
+	_, code, err = cli(t, "interpret", root, "--yes")
 	if code != 1 || !strings.Contains(err.Error(), "ANTHROPIC_API_KEY") {
-		t.Errorf("label with no key: exit %d, %v", code, err)
+		t.Errorf("interpret with no key: exit %d, %v", code, err)
 	}
 }
 
@@ -152,24 +162,30 @@ func TestStatusSaysWhenTheCodeHasMoved(t *testing.T) {
 	}
 }
 
-// show finds a thing by id or name, lists what an ambiguous word matches, and fails on nothing.
+// show — archdoc mcp's show tool — finds a thing by id or name, lists what an ambiguous word
+// matches, and fails on nothing.
 func TestShowFindsWhatItIsAskedFor(t *testing.T) {
 	root := copyFixture(t, "gateway")
-	if _, code, err := cli(t, "show", root, "db"); code != 1 || !strings.Contains(err.Error(), "generate") {
-		t.Errorf("before generate: exit %d, %v", code, err)
+	ask := func(args ...string) (string, int, error) {
+		var out bytes.Buffer
+		err := show(env{out: &out}, append([]string{root}, args...))
+		return out.String(), exitCode(err), err
+	}
+	if _, code, err := ask("db"); code != 1 || !strings.Contains(err.Error(), "archdoc .") {
+		t.Errorf("before it is documented: exit %d, %v", code, err)
 	}
 	gen(t, root)
-	out, code, err := cli(t, "show", root, "svc:db")
+	out, code, err := ask("svc:db")
 	if code != 0 || !strings.Contains(out, "db  [datastore") || !strings.Contains(out, "docker-compose.yml:") {
 		t.Errorf("by id: exit %d, %v\n%s", code, err, out)
 	}
-	if out, code, _ := cli(t, "show", root, "DB"); code != 0 || !strings.Contains(out, "id svc:db") {
+	if out, code, _ := ask("DB"); code != 0 || !strings.Contains(out, "id svc:db") {
 		t.Errorf("by name, any case: exit %d\n%s", code, out)
 	}
-	if _, code, _ := cli(t, "show", root, "no-such-thing"); code != 1 {
+	if _, code, _ := ask("no-such-thing"); code != 1 {
 		t.Errorf("nothing found: exit %d", code)
 	}
-	if out, code, _ := cli(t, "show", root, "svc:db", "--json"); code != 0 || !strings.Contains(out, `"element"`) {
+	if out, code, _ := ask("svc:db", "--json"); code != 0 || !strings.Contains(out, `"element"`) {
 		t.Errorf("--json: exit %d\n%s", code, out)
 	}
 }

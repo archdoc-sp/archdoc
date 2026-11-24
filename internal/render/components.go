@@ -56,7 +56,7 @@ func Components(m core.Model, meta Meta) string {
 				}
 				note := "from the facts below"
 				if x.Stale {
-					note = "for an earlier version of the facts below; `archdoc explain` asks again"
+					note = "for an earlier version of the facts below; Enrich with AI asks again"
 				}
 				fmt.Fprintf(&b, "\n<sub>Interpreted by %s %s.</sub>\n\n", x.Prov.Note, note)
 			}

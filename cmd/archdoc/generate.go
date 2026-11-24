@@ -14,11 +14,11 @@ func generate(e env, args []string) error {
 	verbose := fs.Bool("verbose", false, "list every file written")
 
 	positional, err := parse(e, fs, args, map[string]string{
-		"label":         "it is a command of its own now, so generate never costs money: archdoc label <path>",
-		"label-model":   "now: archdoc label <path> --model <model>",
-		"explain":       "it is a command of its own now, so generate never costs money: archdoc explain <path>",
-		"explain-only":  "now: archdoc explain <path> --only <id>",
-		"explain-limit": "now: archdoc explain <path> --limit <n>",
+		"label":         "generate never costs money: run archdoc <path>, then Enrich with AI in the app",
+		"label-model":   "generate never costs money: run archdoc <path>, then Enrich with AI in the app",
+		"explain":       "generate never costs money: run archdoc <path>, then Enrich with AI in the app",
+		"explain-only":  "generate never costs money: run archdoc <path>, then Enrich with AI in the app",
+		"explain-limit": "generate never costs money: run archdoc <path>, then Enrich with AI in the app",
 		"explain-gaps":  "renamed: --gaps",
 	})
 	if err != nil {
@@ -37,7 +37,7 @@ func document(e env, root string, o archdoc.GenerateOptions) error {
 	o.Log, o.History = e.out, true
 	_, err := archdoc.Generate(context.Background(), root, o)
 	if err == nil && e.remember && !o.IndexOnly {
-		archdoc.Remember(root) // Home's list; a failure to keep it is no failure of this command
+		archdoc.Remember(root) // the projects list; a failure to keep it is no failure of this command
 	}
 	return err
 }

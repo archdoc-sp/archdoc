@@ -31,7 +31,7 @@ func status(e env, args []string) error {
 		if *asJSON {
 			return printJSON(e.out, r)
 		}
-		fmt.Fprintf(e.out, "%s is not documented yet — 'archdoc scan %s' previews it, 'archdoc generate %s' writes it.\n", r.Root, root, root)
+		fmt.Fprintf(e.out, "%s is not documented yet — 'archdoc generate %s' writes it; archdoc %s opens it in the app.\n", r.Root, root, root)
 		return nil
 	}
 	if *asJSON {
@@ -58,9 +58,9 @@ func status(e env, args []string) error {
 		}
 	}
 	if r.Labelled > 0 {
-		line("descriptions", "%d written by a model, marked as such — 'archdoc label %s' asks again", r.Labelled, root)
+		line("descriptions", "%d written by a model, marked as such — Enrich with AI, in the app, asks again", r.Labelled)
 	} else {
-		line("descriptions", "none written by a model — 'archdoc label %s' asks for them", root)
+		line("descriptions", "none written by a model — Enrich with AI, in the app, asks for them")
 	}
 	if r.Components > 0 {
 		x := fmt.Sprintf("%d of %d components", r.Explained, r.Components)
@@ -68,7 +68,7 @@ func status(e env, args []string) error {
 			x += fmt.Sprintf(", %d of them about facts that have since changed", r.Stale)
 		}
 		if r.WouldAsk > 0 {
-			x += fmt.Sprintf(" — 'archdoc explain %s' would ask about %d", root, r.WouldAsk)
+			x += fmt.Sprintf(" — Enrich with AI, in the app, would ask about %d", r.WouldAsk)
 			if r.AskEstimateKnown {
 				x += ", " + dollars(r.AskEstimate)
 			}
@@ -88,7 +88,7 @@ func status(e env, args []string) error {
 		if r.UnknownCosts > 0 {
 			x += fmt.Sprintf(" and %d of unknown cost", r.UnknownCosts)
 		}
-		line("network", "%s — 'archdoc runs %s' lists them", x, root)
+		line("network", "%s — the app's What left this machine lists them", x)
 	}
 	return nil
 }

@@ -14,9 +14,14 @@ func TestRun(t *testing.T) {
 		wantMatch string
 	}{
 		{
-			name:      "help prints usage",
+			name:      "help leads with archdoc and archdoc .",
 			args:      []string{"help"},
-			wantMatch: "usage:",
+			wantMatch: "archdoc .",
+		},
+		{
+			name:      "help ci lists what a pipeline runs",
+			args:      []string{"help", "ci"},
+			wantMatch: "generate <path>",
 		},
 		{
 			name:      "version prints the build",
@@ -29,9 +34,14 @@ func TestRun(t *testing.T) {
 			wantErr: true,
 		},
 		{
-			name:      "scan says when there is nothing to document",
+			name:      "a removed command is an error that says where it went",
 			args:      []string{"scan", t.TempDir()},
-			wantMatch: "Nothing to document",
+			wantErr:   true,
+		},
+		{
+			name:      "a folder with nothing to document says so, and opens the projects instead",
+			args:      []string{t.TempDir()},
+			wantMatch: "Opening your projects instead",
 		},
 	}
 

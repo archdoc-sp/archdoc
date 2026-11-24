@@ -24,3 +24,9 @@ func Opened(root string) error {
 	}
 	return recent.Open(root, time.Now().UTC(), seen)
 }
+
+// Remembered is how many places this machine's list holds: the projects the app's list shows.
+func Remembered() int {
+	list, _ := recent.List()
+	return len(list)
+}

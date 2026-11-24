@@ -596,3 +596,21 @@ func showTool(e env, root string, args map[string]string) error {
 	}
 	return show(e, []string{root, q})
 }
+
+func nameOf(m archdoc.Model, id string) string {
+	if n, ok := m.Node(id); ok {
+		return n.Name
+	}
+	return id
+}
+
+// cite is a provenance as an editor opens it.
+func cite(p archdoc.Provenance) string { return p.String() }
+
+// interpreted marks what a model wrote rather than what was read.
+func interpreted(p archdoc.Provenance) string {
+	if p.Origin.Interpretation() {
+		return "◇ "
+	}
+	return ""
+}

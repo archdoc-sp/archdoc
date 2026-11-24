@@ -9,7 +9,8 @@ import (
 	"github.com/cruzambrociogl/archdoc"
 )
 
-// The commands that send anything anywhere — label, explain and interpret. Each says what it will
+// The command that sends anything anywhere — interpret, until Enrich with AI in the app explains the
+// whole system; label and explain went into the app (23 Nov 2026). Each says what it will
 // send and what that should cost before sending, asks unless told not to, and can show the requests
 // instead (--dry-run) — built by the same functions the real requests are, so what is shown is what
 // would go.
@@ -68,46 +69,6 @@ func (c consent) ask(e env) archdoc.Consent {
 		fmt.Fprintln(e.out, "Nothing sent, nothing written.")
 		return errStopped
 	}
-}
-
-func label(e env, args []string) error {
-	fs := flags("label")
-	model := fs.String("model", archdoc.LabelModel, "the `model` to ask")
-	yes := fs.Bool("yes", false, "send without asking — for scripts; what it costs is still printed")
-	dry := fs.Bool("dry-run", false, "print exactly what would be sent, and stop: nothing sent, nothing written")
-	verbose := fs.Bool("verbose", false, "list every file written")
-	positional, err := parse(e, fs, args, map[string]string{"label-model": "renamed: --model"})
-	if err != nil {
-		return err
-	}
-	root, err := writePath(fs, positional)
-	if err != nil {
-		return err
-	}
-	return document(e, root, archdoc.GenerateOptions{Verbose: *verbose,
-		Label: &archdoc.LabelOptions{Model: *model, Consent: consent{yes: *yes, dry: *dry}.ask(e)}})
-}
-
-func explain(e env, args []string) error {
-	fs := flags("explain")
-	only := fs.String("only", "", "ask only about components whose id contains `text`")
-	limit := fs.Int("limit", 0, "ask about at most `n` components")
-	yes := fs.Bool("yes", false, "send without asking — for scripts; what it costs is still printed")
-	dry := fs.Bool("dry-run", false, "print exactly what would be sent, and stop: nothing sent, nothing written")
-	verbose := fs.Bool("verbose", false, "list every file written")
-	positional, err := parse(e, fs, args, map[string]string{
-		"explain-only":  "renamed: --only",
-		"explain-limit": "renamed: --limit",
-	})
-	if err != nil {
-		return err
-	}
-	root, err := writePath(fs, positional)
-	if err != nil {
-		return err
-	}
-	return document(e, root, archdoc.GenerateOptions{Verbose: *verbose,
-		Explain: &archdoc.ExplainOptions{Only: *only, Limit: *limit, DryRun: *dry, Consent: consent{yes: *yes, dry: *dry}.ask(e)}})
 }
 
 func interpret(e env, args []string) error {

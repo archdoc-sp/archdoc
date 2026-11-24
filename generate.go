@@ -166,7 +166,7 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 	}
 	res.Root = facts.Root
 	if facts.Source == "" && !hasContainerApp(facts.Apps) {
-		return nil, fmt.Errorf("nothing to document in %s: no Compose file, no application manifest, and no Python, JavaScript or HTML files", facts.Root)
+		return nil, fmt.Errorf("%w in %s: no Compose file, no application manifest, and no Python, JavaScript or HTML files", ErrNothingToDocument, facts.Root)
 	}
 	if err := hold(); err != nil {
 		return nil, err
@@ -207,7 +207,7 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 		if again, res := validate.Apply(m, recalled); res.OK() {
 			m = again
 		} else {
-			fmt.Fprintf(out, "remembered labels no longer fit the model and were left out — 'archdoc label' writes new ones\n")
+			fmt.Fprintf(out, "remembered labels no longer fit the model and were left out — Enrich with AI, in the app, writes new ones\n")
 		}
 	}
 	if o.Label != nil {
@@ -246,8 +246,7 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 		fmt.Fprintf(out, "sent %d request(s), %d bytes, structure only · %d tokens in, %d out · %s\n",
 			len(rec.Exchanges()), rec.Bytes(), rep.InputTokens, rep.OutputTokens, cost)
 		if runID > 0 {
-			fmt.Fprintf(out, "run %d logged — 'archdoc runs %s --show %d' prints exactly what was sent\n",
-				runID, root, runID)
+			fmt.Fprintf(out, "run %d logged — What left this machine, in the app, shows exactly what was sent\n", runID)
 		}
 	}
 
@@ -329,13 +328,13 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 				fmt.Fprintf(out, "no usable answer for %d, left unexplained: %s\n", len(xrep.Unanswered), strings.Join(xrep.Unanswered, ", "))
 			}
 			if xrep.Stopped != "" {
-				fmt.Fprintf(out, "asking stopped %s — what was answered before is kept; 'archdoc explain' again asks for the rest\n", xrep.Stopped)
+				fmt.Fprintf(out, "asking stopped %s — what was answered before is kept; Enrich with AI again asks for the rest\n", xrep.Stopped)
 			}
 			if c, ok := semantic.Cost(xrep.Model, xrep.InputTokens, xrep.OutputTokens); ok {
 				fmt.Fprintf(out, "sent %d request(s), %d bytes — names, paths and the code's own route summaries, no code · $%.4f\n", len(rec.Exchanges()), rec.Bytes(), c)
 			}
 			if runID > 0 {
-				fmt.Fprintf(out, "run %d logged — 'archdoc runs %s --show %d' prints exactly what was sent\n", runID, root, runID)
+				fmt.Fprintf(out, "run %d logged — What left this machine, in the app, shows exactly what was sent\n", runID)
 			}
 		}
 	}
@@ -495,7 +494,7 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 	}
 	switch {
 	case !docs:
-		fmt.Fprintf(out, "wrote %d files into %s; no documents in %s — 'archdoc generate' writes them, or the app's Documents\n", written, stateDir, docsDir)
+		fmt.Fprintf(out, "wrote %d files into %s; no documents in %s — the app's Documents writes them, or archdoc generate\n", written, stateDir, docsDir)
 	case !o.Verbose:
 		fmt.Fprintf(out, "wrote %d files into %s and %s — --verbose lists them\n", written, docsDir, stateDir)
 	}
