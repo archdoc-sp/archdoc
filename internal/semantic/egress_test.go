@@ -118,9 +118,9 @@ func TestTokensAreReportedFromTheResponse(t *testing.T) {
 	if !known {
 		t.Fatal("the default model's price is unknown")
 	}
-	// 1200 × $2/M + 300 × $10/M = $0.0054
-	if cost < 0.0053 || cost > 0.0055 {
-		t.Errorf("cost %.4f, want 0.0054", cost)
+	// Haiku, the default since 24 Nov: 1200 × $0.10/M + 300 × $0.50/M = $0.00027
+	if cost < 0.00026 || cost > 0.00028 {
+		t.Errorf("cost %.5f, want 0.00027", cost)
 	}
 }
 

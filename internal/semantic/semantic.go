@@ -27,9 +27,11 @@ import (
 	"github.com/cruzambrociogl/archdoc/internal/validate"
 )
 
-// Model is the default. A caller may override it; nothing else in archdoc depends on which model
-// answered, because nothing else trusts the answer beyond what the validator accepts.
-const Model = "claude-sonnet-5-5"
+// Model is the default for labels. A caller may override it; nothing else in archdoc depends on which
+// model answered, because nothing else trusts the answer beyond what the validator accepts. Haiku since
+// 24 Nov: measured against Sonnet on three repositories, its labels read alike at about a twentieth of
+// the price (the platform's docs/experiments/2026-11-24-haiku-labels-parts/).
+const Model = "claude-haiku-5-5"
 
 // The egress modes: what a run sends, by the name the run log records it under (AC-8). A mode is a
 // promise about every byte of every request, kept by the tests in egress_test.go, which read what
@@ -47,8 +49,8 @@ const (
 
 // ExplainModel writes what each component does (--explain). Turning a list of facts into three
 // cited sentences does not need the largest model, and there is a request per component: it runs
-// on a smaller one, at a fraction of the price (docs/decisions.md, 8 Oct).
-const ExplainModel = "claude-sonnet-5-5"
+// on the smallest that measured well — Haiku since 24 Nov, Sonnet before (docs/decisions.md).
+const ExplainModel = "claude-haiku-5-5"
 
 // Attempts is VAL-07's fixed retry budget: validation errors go back to the model this many times
 // at most, then the run fails loudly with the offending operations (VAL-08).
@@ -173,7 +175,8 @@ readable — never to change what it says exists.
 
 Return operations:
 - set_description: one sentence on what an element is responsible for. Every container and
-  external system should get one, and so should the element whose id is "system": what the
+  external system should get one, so should every actor — who the person is, or what the outside
+  system is, to this one — and so should the element whose id is "system": what the
   system as a whole is for, to the people who use it.
 - set_technology: only for elements whose technology is empty, and only when the name makes the
   technology evident. Leave it out when unsure.

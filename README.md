@@ -285,7 +285,7 @@ immich — …/subjects/immich
 documented     version 2, recorded 23 Nov 2026 21:17 at commit cbf5d83
 the code now   at commit cbf5d83 — the architecture is as documented
 descriptions   none written by a model — Enhance with AI, in the app, asks for them
-explanations   0 of 179 components — Enhance with AI, in the app, would ask about 155, about $0.69
+explanations   0 of 179 components — Enhance with AI, in the app, would ask about 155, about $0.03
 gaps           22 — 'archdoc generate immich --gaps' lists them
 network        never used
 ```

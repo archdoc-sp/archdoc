@@ -1768,3 +1768,13 @@ planned request; the whole system's requests were already priced one by one. Son
 was unaffected. Also `ExplainOptions.Model`, so a caller can ask another model about each part — the
 measurement's need, and the switch's.
 → `internal/semantic/semantic.go` (`Report.spent`); `paid.go` (`estimate`); `generate.go` (`ExplainOptions.Model`), `enhanced.go`, `status.go`, `internal/serve/ai.go`; `TestEachRequestIsPricedOnItsOwn`, `TestTheEstimatePricesEachRequest`
+
+**2026-11-24 — Haiku for descriptions and what each part does**
+Measured with the user's approval (the platform's `docs/experiments/2026-11-24-haiku-labels-parts/`, 13.1¢):
+Haiku against Sonnet on the small script and petclinic, and Haiku on all of Immich. Labels and part
+explanations read alike — Haiku keeps closer to the facts, Sonnet adds readings they don't show — at
+about a twentieth of the price: petclinic 0.42¢ against 7.67¢, Immich's 155 parts 4.2¢. `semantic.Model`
+and `semantic.ExplainModel` are Haiku; Sonnet stays a caller's choice. The one gap — Haiku left the user
+undescribed where Sonnet wrote a line unasked — is answered in the label prompt, which now asks for every
+actor too; not measured again (a paid run).
+→ `internal/semantic/semantic.go`; `TestTokensAreReportedFromTheResponse` (the default's price); README's status example

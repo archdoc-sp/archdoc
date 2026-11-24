@@ -6,6 +6,10 @@ what is different for a user.
 
 ## Unreleased
 
+- **Descriptions and what each part does are written by Haiku**, like the whole system since 18 Nov —
+  measured against Sonnet on three repositories, they read alike at about a twentieth of the price
+  (Immich's 155 parts: about 4¢). Sonnet stays a choice (`LabelOptions.Model`, `ExplainOptions.Model`).
+  The descriptions now ask for the people and outside systems that use it too.
 - **A run of many requests on Haiku is priced as charged.** Haiku's higher price is for a single
   prompt past 100,000 tokens; archdoc applied it when a whole run passed that, so what each part does
   for a large repository was shown — and recorded — at about five times its cost (Immich: 17¢ shown,
