@@ -1699,3 +1699,14 @@ measured on 24 Nov come first with their notes. The app reads both at `GET /api/
 `/api/ai/where`, behind the session token. Each test package that reaches it points the settings file
 at a temporary one, so a person's own choice never changes what a test sends.
 → `internal/semantic/where.go`; `internal/serve/where.go`; `main_test.go` in the root, `semantic` and `serve`; `TestWhereAIRunsIsChosenAndRemembered`, `TestTheEnvironmentDecidesOverTheApp`, `TestLookFindsTheLocalServersAndTheirModels`, `TestTheAppChoosesWhereAIRuns`
+
+**2026-11-24 — Enhance again, and Stop**
+The plan's Enhance with AI (the platform's `docs/local-version.md` §14.5, §14.9). `ExplainOptions.Again`
+asks every part anew, as if nothing were remembered; the memory still takes the new answers in, each
+replacing the last about its part. With `InterpretOptions.Again`, which existed, the app's `Run.Again`
+is *Enhance again*; without it only what is missing is asked — *Write about the new parts*, which
+needed nothing new. **Stop** (`/api/update/stop`, behind the session token) cancels the app's own run:
+the request in flight is dropped, and explaining already keeps every answer received before a failed
+request, so what was written stays. The page is told `stopped`. A run from a terminal is that
+terminal's to stop.
+→ `generate.go` (`ExplainOptions.Again`); `internal/serve/update.go` (`Run.Again`, `stopUpdate`); `server/server.go`; `TestExplainAgainAsksEveryPartAnew`, `TestEnhanceAgainAndStop`

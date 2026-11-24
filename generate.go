@@ -96,6 +96,9 @@ type ExplainOptions struct {
 	Limit   int
 	DryRun  bool
 	Consent Consent
+	// Again asks about every part anew, as if nothing were remembered: Enhance again, with another
+	// model or on request. Each new answer replaces the remembered one about the same part.
+	Again bool
 }
 
 // Generated is what a run produced.
@@ -266,12 +269,18 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 	if err != nil {
 		return nil, err
 	}
+	// Asked anew, nothing remembered counts: every part is planned, sent and answered again; the
+	// memory still takes the new answers in, each replacing the last about its part.
+	asked := memory
+	if o.Explain != nil && o.Explain.Again {
+		asked = semantic.Memory{}
+	}
 	var asker semantic.Completer
 	var rec *semantic.Recorder
 	only, limit := "", 0
 	if x := o.Explain; x != nil {
 		only, limit = x.Only, x.Limit
-		plans := semantic.ExplainPlan(m, memory, only, limit)
+		plans := semantic.ExplainPlan(m, asked, only, limit)
 		if len(plans) == 0 {
 			fmt.Fprintln(out, "nothing to ask: every component has a remembered answer for its facts, or is too small to ask about")
 			if x.DryRun {
@@ -305,7 +314,7 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 		return nil, ErrStopped
 	}
 	started := time.Now()
-	explained, remembered, xrep, err := semantic.ExplainSome(ctx, asker, semantic.Answering(semantic.ExplainModel), m, memory, only, limit)
+	explained, remembered, xrep, err := semantic.ExplainSome(ctx, asker, semantic.Answering(semantic.ExplainModel), m, asked, only, limit)
 	// The memory is written the moment answers are paid for, not at the end of a run something
 	// later could stop — and it only grows: every answer it held stays, unless a newer answer
 	// about the same element replaces it. A plain run writes it too when it has something to add:

@@ -16,7 +16,9 @@ what is different for a user.
   a prompt another server's window cut is refused, with how to raise it. Where AI runs can also be remembered for
   the machine — online, or a model on this machine — in archdoc's settings folder, beside the
   Projects list; `ARCHDOC_MODEL_URL` decides over it. The app looks for Ollama and LM Studio on their
-  usual ports, and their models, the measured ones first.
+  usual ports, and their models, the measured ones first. An update from the app can ask everything anew —
+  every part explained again, and the whole system even for the same architecture — and can be
+  stopped, keeping whatever was answered before it stopped.
 - **`archdoc` opens the app; `archdoc .` documents a folder.** A bare `archdoc` opens **Projects** —
   every project on this machine — wherever it is run, and documents nothing. `archdoc .` (or
   `archdoc <path>`) documents that folder — a repository from any folder of it, or each one in a

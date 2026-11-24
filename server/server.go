@@ -113,10 +113,10 @@ func update(ctx context.Context, root string, r serve.Run) (serve.Outcome, error
 		o.Label = &archdoc.LabelOptions{Model: archdoc.LabelModel, Consent: agree}
 	}
 	if r.Explain {
-		o.Explain = &archdoc.ExplainOptions{Consent: agree}
+		o.Explain = &archdoc.ExplainOptions{Consent: agree, Again: r.Again}
 	}
 	if r.Interpret {
-		o.Interpret = &archdoc.InterpretOptions{Consent: agree}
+		o.Interpret = &archdoc.InterpretOptions{Consent: agree, Again: r.Again}
 	}
 	g, err := archdoc.Generate(ctx, root, o)
 	if errors.Is(err, archdoc.ErrStopped) {

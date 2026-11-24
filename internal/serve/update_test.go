@@ -325,3 +325,46 @@ func TestTheAppChoosesWhereAIRuns(t *testing.T) {
 		t.Errorf("over the environment: %d %s", rec.Code, rec.Body)
 	}
 }
+
+// Enhance again reaches the pipeline, and Stop stops the app's own run: the run's context ends, and
+// the page is told it was stopped. With nothing started here, there is nothing to stop.
+func TestEnhanceAgainAndStop(t *testing.T) {
+	t.Setenv(semantic.LocalURLVar, "")
+	t.Setenv(keyVar, "sk-test")
+	runs := make(chan Run, 1)
+	_, do := updatingServer(t, func(ctx context.Context, root string, r Run) (Outcome, error) {
+		if r.DryRun {
+			return Outcome{}, ErrStopped
+		}
+		runs <- r
+		<-ctx.Done()
+		return Outcome{}, ctx.Err()
+	})
+	if rec := do("POST", "/api/update/stop", ""); rec.Code != http.StatusConflict {
+		t.Errorf("stopping nothing: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do("POST", "/api/update", `{"explain":true,"again":true,"agreed":{"explain":{"what":"explain","requests":1,"usd":0.01}}}`); rec.Code != http.StatusAccepted {
+		t.Fatalf("enhance again: %d %s", rec.Code, rec.Body)
+	}
+	select {
+	case r := <-runs:
+		if !r.Again || !r.Explain {
+			t.Errorf("the run was given %+v", r)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the run never started")
+	}
+	if rec := do("POST", "/api/update/stop", ""); rec.Code != http.StatusOK {
+		t.Fatalf("stop: %d %s", rec.Code, rec.Body)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for updatingNow(t, do).Running {
+		if time.Now().After(deadline) {
+			t.Fatal("the run didn't stop")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if last := updatingNow(t, do).Last; last == nil || !last.Stopped || !last.AI {
+		t.Errorf("the page isn't told it was stopped: %+v", last)
+	}
+}

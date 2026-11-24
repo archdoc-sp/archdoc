@@ -3,7 +3,10 @@ package archdoc_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,9 +14,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/cruzambrociogl/archdoc"
+	"github.com/cruzambrociogl/archdoc/internal/semantic"
 )
 
 // shop is a writable copy of the drift fixture, in a directory named shop: the model is named
@@ -288,5 +293,55 @@ func TestGenerateSaysWhatItIsDoing(t *testing.T) {
 	}
 	if last := steps[len(steps)-1]; len(last.Found) == 0 || !strings.Contains(last.Found[0], "apps and services") {
 		t.Errorf("what the last step had found: %v", last.Found)
+	}
+}
+
+// Enhance again: a part explained before is asked anew — with another model, say — where a plain
+// run asks nothing it has a remembered answer for.
+func TestExplainAgainAsksEveryPartAnew(t *testing.T) {
+	var mu sync.Mutex
+	asked := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/chat/completions" {
+			http.NotFound(w, r)
+			return
+		}
+		mu.Lock()
+		asked++
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]any{
+			"choices": []map[string]any{{"message": map[string]any{"role": "assistant",
+				"content": `{"sentences":[{"text":"It answers the shop's requests.","cites":["F1"]}]}`}, "finish_reason": "stop"}},
+			"usage": map[string]any{"prompt_tokens": 300, "completion_tokens": 20}})
+	}))
+	defer srv.Close()
+	t.Setenv(semantic.LocalURLVar, srv.URL+"/v1")
+	t.Setenv(semantic.LocalModelVar, "fake-local")
+
+	root := shop(t)
+	yes := func(archdoc.Request) error { return nil }
+	run := func(again bool) int {
+		t.Helper()
+		mu.Lock()
+		asked = 0
+		mu.Unlock()
+		if _, err := archdoc.Generate(context.Background(), root, archdoc.GenerateOptions{
+			Explain: &archdoc.ExplainOptions{Consent: yes, Again: again}}); err != nil {
+			t.Fatal(err)
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		return asked
+	}
+	first := run(false)
+	if first == 0 {
+		t.Fatal("nothing was asked the first time")
+	}
+	if n := run(false); n != 0 {
+		t.Errorf("a plain run asked %d part(s) it had answers for", n)
+	}
+	if n := run(true); n != first {
+		t.Errorf("enhance again asked %d part(s), want every one of the %d", n, first)
 	}
 }

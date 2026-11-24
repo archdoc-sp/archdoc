@@ -46,6 +46,9 @@ type Run struct {
 	// Docs writes the documents into docs/architecture/, as archdoc generate does. Without it an
 	// update writes them only where archdoc has written them before (decisions, 18 Nov 2026).
 	Docs bool
+	// Again asks anew what is remembered: every part explained again, and the whole system even for
+	// the same architecture — Enhance again. Without it, only what is missing is asked.
+	Again bool
 }
 
 // Ask is what one paid run would send, as Agree is shown it.
@@ -87,6 +90,8 @@ type finished struct {
 	Error    string    `json:"error,omitempty"`
 	Version  int64     `json:"version,omitempty"`
 	Changed  bool      `json:"changed"`
+	// Stopped is a run the person stopped; what was written before it stopped is kept.
+	Stopped bool `json:"stopped,omitempty"`
 	// Log is the end of what the run printed.
 	Log string `json:"log,omitempty"`
 }
@@ -96,6 +101,7 @@ type updates struct {
 	mu      sync.Mutex
 	running *time.Time
 	ai      bool
+	stop    context.CancelFunc
 	last    *finished
 }
 
@@ -103,6 +109,7 @@ func (s *Server) registerUpdate() {
 	s.mux.HandleFunc("GET /api/updating", s.updating)
 	s.mux.HandleFunc("/api/update/preview", s.action(s.previewUpdate))
 	s.mux.HandleFunc("/api/update", s.action(s.startUpdate))
+	s.mux.HandleFunc("/api/update/stop", s.action(s.stopUpdate))
 }
 
 // updating is the run updating the repository now, if any, and the last one the app ran.
@@ -135,6 +142,8 @@ type update struct {
 	Agreed    map[string]Ask `json:"agreed"`
 	// Docs also writes the documents into the repository — the Documents screen's button.
 	Docs bool `json:"docs"`
+	// Again is Enhance again: everything asked anew.
+	Again bool `json:"again"`
 }
 
 // ai is whether the update asks a model anything.
@@ -154,7 +163,7 @@ func (s *Server) previewUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	asks := []Ask{}
 	agree := func(a Ask) error { asks = append(asks, a); return nil }
-	_, err := s.update(r.Context(), s.root, Run{Label: body.Label, Explain: body.Explain, Interpret: body.Interpret, DryRun: true, Agree: agree, Log: io.Discard})
+	_, err := s.update(r.Context(), s.root, Run{Label: body.Label, Explain: body.Explain, Interpret: body.Interpret, Again: body.Again, DryRun: true, Agree: agree, Log: io.Discard})
 	if err != nil && !errors.Is(err, ErrStopped) {
 		fail(w, err)
 		return
@@ -192,26 +201,50 @@ func (s *Server) startUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := time.Now()
-	s.app.running, s.app.ai = &now, ai
+	ctx, stop := context.WithCancel(context.Background())
+	s.app.running, s.app.ai, s.app.stop = &now, ai, stop
 	s.app.mu.Unlock()
 
-	go s.runUpdate(body, now)
+	go s.runUpdate(ctx, body, now)
 	w.WriteHeader(http.StatusAccepted)
 	send(w, map[string]any{"started": true})
 }
 
-// runUpdate is one update from the app, to its end.
-func (s *Server) runUpdate(body update, started time.Time) {
+// runUpdate is one update from the app, to its end — or until Stop.
+func (s *Server) runUpdate(ctx context.Context, body update, started time.Time) {
 	var log bytes.Buffer
 	agree := func(a Ask) error { return withinAgreed(a, body.Agreed[a.What]) }
-	out, err := s.update(context.Background(), s.root, Run{Label: body.Label, Explain: body.Explain, Interpret: body.Interpret, Docs: body.Docs, Agree: agree, Log: &syncWriter{w: &log}})
+	out, err := s.update(ctx, s.root, Run{Label: body.Label, Explain: body.Explain, Interpret: body.Interpret, Docs: body.Docs, Again: body.Again, Agree: agree, Log: &syncWriter{w: &log}})
 	end := &finished{AI: body.ai(), Started: started, Finished: time.Now(), Version: out.Version, Changed: out.Changed, Log: tail(log.String(), 40)}
+	if ctx.Err() != nil {
+		end.Stopped = true
+	}
 	if err != nil {
 		end.Error = err.Error()
 	}
 	s.app.mu.Lock()
-	s.app.running, s.app.last = nil, end
+	s.app.stop()
+	s.app.running, s.app.stop, s.app.last = nil, nil, end
 	s.app.mu.Unlock()
+}
+
+// stopUpdate stops the update the app started: the request in flight is dropped, and whatever was
+// answered before it is kept — a part already explained stays explained (Enhance with AI's Stop).
+// An update running from a terminal is that terminal's to stop.
+func (s *Server) stopUpdate(w http.ResponseWriter, r *http.Request) {
+	s.app.mu.Lock()
+	stop := s.app.stop
+	s.app.mu.Unlock()
+	if stop == nil {
+		if busy, ok := store.Running(s.root); ok {
+			refuse(w, http.StatusConflict, busy.By+" is updating this repository — stop it there")
+			return
+		}
+		refuse(w, http.StatusConflict, "nothing started here is running")
+		return
+	}
+	stop()
+	send(w, map[string]any{"stopping": true})
 }
 
 // withinAgreed lets a paid run go ahead only within what the person was shown and agreed to: no
