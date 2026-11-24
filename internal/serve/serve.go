@@ -106,6 +106,7 @@ func newServer(root, history string, up Updater) *Server {
 	s.mux.HandleFunc("/api/layout/reset", s.action(s.resetLayout))
 	s.mux.HandleFunc("/api/views/save", s.action(s.saveView))
 	s.registerAI()
+	s.registerWhere()
 	s.registerUpdate()
 	// Anything else under /api is not an endpoint: an answer, not the app's page.
 	s.mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) { notFound(w, "no such endpoint: "+r.URL.Path) })

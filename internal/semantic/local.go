@@ -31,17 +31,19 @@ const (
 	LocalModelVar = "ARCHDOC_MODEL"
 )
 
-// LocalModel is the local model requests go to, and its server's address; ok is false when no
-// local model is set and requests go to the Anthropic API.
+// LocalModel is the local model requests go to, and its server's address; ok is false when AI runs
+// online and requests go to the Anthropic API. The environment decides first, then the app's choice
+// (Current).
 func LocalModel() (model, url string, ok bool) {
-	url = strings.TrimRight(strings.TrimSpace(os.Getenv(LocalURLVar)), "/")
-	if url == "" {
+	c := Current()
+	if c.Where != ThisMachine {
 		return "", "", false
 	}
-	return strings.TrimSpace(os.Getenv(LocalModelVar)), url, true
+	return c.Model, c.URL, true
 }
 
-// Ready says whether a request could be sent at all: a local model is set, or an Anthropic key is.
+// Ready says whether a request could be sent at all: a local model is chosen, or AI runs online and
+// an Anthropic key is set.
 func Ready() bool {
 	if _, _, ok := LocalModel(); ok {
 		return true

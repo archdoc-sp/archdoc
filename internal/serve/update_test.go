@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -271,5 +272,56 @@ func TestWithinAgreed(t *testing.T) {
 	}
 	if err := withinAgreed(Ask{What: "label"}, Ask{}); err == nil || errors.Is(err, ErrStopped) {
 		t.Errorf("nothing agreed: %v", err)
+	}
+}
+
+// Where AI runs, as the app reads and changes it: what is chosen and found, a choice remembered behind
+// the session token, and refused when the terminal's environment decides.
+func TestTheAppChoosesWhereAIRuns(t *testing.T) {
+	path, was := filepath.Join(t.TempDir(), "settings.json"), semantic.SettingsFile
+	semantic.SettingsFile = func() (string, error) { return path, nil }
+	t.Cleanup(func() { semantic.SettingsFile = was })
+	t.Setenv(semantic.LocalURLVar, "")
+	t.Setenv(keyVar, "")
+	wasO, wasL := semantic.OllamaURL, semantic.LMStudioURL
+	semantic.OllamaURL, semantic.LMStudioURL = "http://127.0.0.1:1", "http://127.0.0.1:1"
+	t.Cleanup(func() { semantic.OllamaURL, semantic.LMStudioURL = wasO, wasL })
+
+	s, do := updatingServer(t, func(context.Context, string, Run) (Outcome, error) { return Outcome{}, nil })
+	var got struct {
+		Can    bool
+		Ready  bool
+		Choice semantic.Choice
+		Found  semantic.Found
+	}
+	rec := do("GET", "/api/ai", "")
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || !got.Can || got.Ready || got.Choice.Where != semantic.Online ||
+		got.Choice.By != semantic.ByDefault || got.Found.Servers == nil {
+		t.Fatalf("where AI runs: %d %s", rec.Code, rec.Body)
+	}
+
+	// An action like any other: without the session token it is refused, and nothing is remembered.
+	req := httptest.NewRequest("POST", "/api/ai/where", strings.NewReader(`{"where":"local","url":"http://localhost:11434/v1","model":"gpt-oss:20b"}`))
+	plain := httptest.NewRecorder()
+	s.ServeHTTP(plain, req)
+	if plain.Code == http.StatusOK || semantic.Current().Where != semantic.Online {
+		t.Fatalf("a choice without the token: %d, now %+v", plain.Code, semantic.Current())
+	}
+
+	rec = do("POST", "/api/ai/where", `{"where":"local","url":"http://localhost:11434/v1","model":"gpt-oss:20b"}`)
+	var chosen struct{ Ready bool }
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &chosen) != nil || !chosen.Ready {
+		t.Fatalf("choosing this machine: %d %s", rec.Code, rec.Body)
+	}
+	if c := semantic.Current(); c.Where != semantic.ThisMachine || c.Model != "gpt-oss:20b" || c.By != semantic.BySettings {
+		t.Errorf("remembered: %+v", c)
+	}
+	if rec := do("POST", "/api/ai/where", `{"where":"elsewhere"}`); rec.Code != http.StatusBadRequest {
+		t.Errorf("a choice that isn't one: %d %s", rec.Code, rec.Body)
+	}
+
+	t.Setenv(semantic.LocalURLVar, "http://localhost:1234/v1")
+	if rec := do("POST", "/api/ai/where", `{"where":"online"}`); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), semantic.LocalURLVar) {
+		t.Errorf("over the environment: %d %s", rec.Code, rec.Body)
 	}
 }

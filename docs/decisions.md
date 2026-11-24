@@ -1687,3 +1687,15 @@ look carries nothing from the repository and is not in the run log. Checked on t
 plain `gpt-oss:20b` loaded at 32,768, the small script explained in 45 s. Any other server is asked as
 before.
 → `internal/semantic/local.go` (`server.look`, `contextWindow`); `TestOllamaIsToldTheContextWindowItNeeds`, `TestTheContextWindowIsSizedAndCapped`, `TestARequestLongerThanTheModelHoldsIsRefused`
+
+**2026-11-24 — Where AI runs: remembered for the machine, the environment over it**
+The plan's Enhance with AI (the platform's `docs/local-version.md` §14.4). `semantic.Current` is where
+AI runs: `ARCHDOC_MODEL_URL` first (*environment*), then the app's choice in `settings.json` in archdoc's
+settings folder beside the Projects list (*settings*), then online (*default*). `Choose` writes it, and
+refuses while the environment decides. No key is ever stored: online still reads `ANTHROPIC_API_KEY`.
+`Look` asks Ollama (`:11434/api/tags`) and LM Studio (`:1234/v1/models`) for their models, a second and
+a half at most, carrying nothing from the repository — not a run, not in the run log; the models
+measured on 24 Nov come first with their notes. The app reads both at `GET /api/ai` and chooses at
+`/api/ai/where`, behind the session token. Each test package that reaches it points the settings file
+at a temporary one, so a person's own choice never changes what a test sends.
+→ `internal/semantic/where.go`; `internal/serve/where.go`; `main_test.go` in the root, `semantic` and `serve`; `TestWhereAIRunsIsChosenAndRemembered`, `TestTheEnvironmentDecidesOverTheApp`, `TestLookFindsTheLocalServersAndTheirModels`, `TestTheAppChoosesWhereAIRuns`

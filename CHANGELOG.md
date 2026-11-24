@@ -13,7 +13,10 @@ what is different for a user.
   left this machine* under the local model's name and cost nothing. The app says where its requests
   go before sending, and a local model counts as able to run AI with no key. Ollama is asked through
   its own API and given the context window each request needs, so it needs no setting of its own;
-  a prompt another server's window cut is refused, with how to raise it.
+  a prompt another server's window cut is refused, with how to raise it. Where AI runs can also be remembered for
+  the machine — online, or a model on this machine — in archdoc's settings folder, beside the
+  Projects list; `ARCHDOC_MODEL_URL` decides over it. The app looks for Ollama and LM Studio on their
+  usual ports, and their models, the measured ones first.
 - **`archdoc` opens the app; `archdoc .` documents a folder.** A bare `archdoc` opens **Projects** —
   every project on this machine — wherever it is run, and documents nothing. `archdoc .` (or
   `archdoc <path>`) documents that folder — a repository from any folder of it, or each one in a
