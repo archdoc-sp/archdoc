@@ -290,7 +290,7 @@ func (s *Server) logRun(h *store.Store, mode string, rec *semantic.Recorder, rep
 	if runErr != nil {
 		status = runErr.Error()
 	}
-	usd, known := semantic.Cost(rep.Model, rep.InputTokens, rep.OutputTokens)
+	usd, known := rep.Cost, rep.CostKnown
 	run := store.Run{StartedAt: started, FinishedAt: time.Now(), Status: status, Commit: render.Commit(s.root), EgressMode: mode,
 		Model: rep.Model, BytesSent: rec.Bytes(), TokensIn: rep.InputTokens, TokensOut: rep.OutputTokens, CostUSD: usd, CostKnown: known}
 	for _, ex := range rec.Exchanges() {

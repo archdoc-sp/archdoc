@@ -354,8 +354,7 @@ func AskQuestion(ctx context.Context, complete Completer, model, question string
 		if err != nil {
 			return out, rep, err
 		}
-		rep.InputTokens += reply.InputTokens
-		rep.OutputTokens += reply.OutputTokens
+		rep.spent(reply)
 		if reply.Refused {
 			return out, rep, fmt.Errorf("the model declined to answer")
 		}

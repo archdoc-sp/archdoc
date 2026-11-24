@@ -6,6 +6,11 @@ what is different for a user.
 
 ## Unreleased
 
+- **A run of many requests on Haiku is priced as charged.** Haiku's higher price is for a single
+  prompt past 100,000 tokens; archdoc applied it when a whole run passed that, so what each part does
+  for a large repository was shown — and recorded — at about five times its cost (Immich: 17¢ shown,
+  3.6¢ the real estimate). Each request is now priced on its own, before sending and after.
+- The model asked about each part can be chosen (`ExplainOptions.Model`), as the label run's could.
 - **The app sees a commit land.** When the commit checked out moves past the one the docs are from,
   a strip says so — "The code moved on: you're on 5ffb518; these docs are from 1d76b00" — with
   **Update**, free, offline, a few seconds. It asks every few seconds, so it shows without a reload,

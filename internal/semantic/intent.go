@@ -189,8 +189,7 @@ func CheckPlan(ctx context.Context, complete Completer, model string, items []co
 		if err != nil {
 			return out, rep, err
 		}
-		rep.InputTokens += reply.InputTokens
-		rep.OutputTokens += reply.OutputTokens
+		rep.spent(reply)
 		if reply.Refused {
 			return out, rep, fmt.Errorf("the model declined to read the plan")
 		}

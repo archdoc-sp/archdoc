@@ -357,8 +357,7 @@ func ask(ctx context.Context, complete Completer, model string, facts []Fact, re
 		if err != nil {
 			return nil, false, "", err
 		}
-		rep.InputTokens += reply.InputTokens
-		rep.OutputTokens += reply.OutputTokens
+		rep.spent(reply)
 		if reply.Refused {
 			return nil, false, "the model declined", nil
 		}

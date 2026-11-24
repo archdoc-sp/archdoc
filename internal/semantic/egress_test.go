@@ -175,3 +175,25 @@ func TestExplainSendsStructureAndSummariesAndNothingElse(t *testing.T) {
 		t.Errorf("the recorder holds %d bytes, the server received %d", rec.Bytes(), len(sent))
 	}
 }
+
+// Haiku's price changes past a 100,000-token prompt. That is a request's prompt: a run of many small
+// requests is priced at the normal rate however many tokens it sends in all, and one long request at
+// the long rate.
+func TestEachRequestIsPricedOnItsOwn(t *testing.T) {
+	many := Report{Model: Haiku}
+	many.spent(Reply{InputTokens: 60_000, OutputTokens: 1_000})
+	many.spent(Reply{InputTokens: 60_000, OutputTokens: 1_000})
+	if want := (120_000*0.10 + 2_000*0.50) / 1e6; !many.CostKnown || many.Cost < want-1e-9 || many.Cost > want+1e-9 || many.InputTokens != 120_000 {
+		t.Errorf("two requests of 60,000 tokens: $%f (known %v), want $%f", many.Cost, many.CostKnown, want)
+	}
+	long := Report{Model: Haiku}
+	long.spent(Reply{InputTokens: 150_000, OutputTokens: 1_000})
+	if want := (150_000*0.50 + 1_000*2.50) / 1e6; long.Cost < want-1e-9 || long.Cost > want+1e-9 {
+		t.Errorf("one request of 150,000 tokens: $%f, want $%f", long.Cost, want)
+	}
+	unknown := Report{Model: "some-model"}
+	unknown.spent(Reply{InputTokens: 10, OutputTokens: 10})
+	if unknown.CostKnown {
+		t.Error("an unknown model's cost is known")
+	}
+}

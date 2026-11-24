@@ -88,6 +88,22 @@ type Report struct {
 	// billed like any other request, so it is counted like one.
 	InputTokens  int64
 	OutputTokens int64
+	// Cost is what the requests cost in US dollars, each priced on its own: a model whose price
+	// changes past a long prompt (Haiku, past 100,000 tokens) charges by the request's prompt, never
+	// by the run's total. CostKnown is false when a model's price is unknown.
+	Cost      float64
+	CostKnown bool
+	priced    bool
+}
+
+// spent counts one request's tokens and its cost.
+func (r *Report) spent(reply Reply) {
+	r.InputTokens += reply.InputTokens
+	r.OutputTokens += reply.OutputTokens
+	usd, known := Cost(r.Model, reply.InputTokens, reply.OutputTokens)
+	r.Cost += usd
+	r.CostKnown = known && (r.CostKnown || !r.priced)
+	r.priced = true
 }
 
 // Label asks the model for names, descriptions and edge labels, and returns the model with the
@@ -116,8 +132,7 @@ func Label(ctx context.Context, complete Completer, model string, m core.Model) 
 		if err != nil {
 			return m, rep, err
 		}
-		rep.InputTokens += reply.InputTokens
-		rep.OutputTokens += reply.OutputTokens
+		rep.spent(reply)
 		if reply.Refused {
 			return m, rep, fmt.Errorf("the model declined to label this architecture; the diagram is unchanged")
 		}

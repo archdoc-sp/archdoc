@@ -99,6 +99,19 @@ type ExplainOptions struct {
 	// Again asks about every part anew, as if nothing were remembered: Enhance again, with another
 	// model or on request. Each new answer replaces the remembered one about the same part.
 	Again bool
+	// Model is the model asked about each part: ExplainModel when empty. A local model, when one is
+	// set, answers instead (semantic.Answering).
+	Model string
+}
+
+// ExplainModel is the model an explain run asks unless told otherwise.
+const ExplainModel = semantic.ExplainModel
+
+func (o *ExplainOptions) model() string {
+	if o == nil || o.Model == "" {
+		return semantic.ExplainModel
+	}
+	return o.Model
 }
 
 // Generated is what a run produced.
@@ -239,7 +252,7 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 			return nil, fmt.Errorf("labelling failed, nothing written: %w", err)
 		}
 		m = labelled
-		enh.paid(rep.Model, rep.InputTokens, rep.OutputTokens)
+		enh.paid(rep.Model, rep.Cost, rep.CostKnown)
 		enh.described(rep.Accepted)
 		if kept := semantic.Remember(labels, extracted, rep.Accepted); len(kept) > 0 {
 			pretty, _ := json.MarshalIndent(kept, "", "  ")
@@ -249,7 +262,7 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 		}
 
 		cost := "cost unknown for this model"
-		if c, ok := semantic.Cost(rep.Model, rep.InputTokens, rep.OutputTokens); ok {
+		if c, ok := rep.Cost, rep.CostKnown; ok {
 			cost = fmt.Sprintf("$%.4f", c)
 		}
 		fmt.Fprintf(out, "labelled by %s: %d operation(s) in %d attempt(s)\n", rep.Model, rep.Ops, rep.Attempts)
@@ -294,12 +307,12 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 				return nil, ErrStopped
 			}
 		} else {
-			if err := x.Consent.ask("explain", semantic.Answering(semantic.ExplainModel), explainSends, plans, explainAnswer*int64(len(plans))); err != nil {
+			if err := x.Consent.ask("explain", semantic.Answering(x.model()), explainSends, plans, explainAnswer*int64(len(plans))); err != nil {
 				return nil, err
 			}
 			if !o.DryRun {
 				rec = &semantic.Recorder{}
-				asker = semantic.New(semantic.ExplainModel, semantic.ExplainSchema(), semantic.ExplainMaxTokens, "low", rec)
+				asker = semantic.New(x.model(), semantic.ExplainSchema(), semantic.ExplainMaxTokens, "low", rec)
 				// Each request says how far along the run is, for Enhance with AI's "12 of 40". A
 				// corrected answer is a request too, so the count stops at the parts planned.
 				ask, total, asked := asker, len(plans), 0
@@ -328,7 +341,7 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 		return nil, ErrStopped
 	}
 	started := time.Now()
-	explained, remembered, xrep, err := semantic.ExplainSome(ctx, asker, semantic.Answering(semantic.ExplainModel), m, asked, only, limit)
+	explained, remembered, xrep, err := semantic.ExplainSome(ctx, asker, semantic.Answering(o.Explain.model()), m, asked, only, limit)
 	// The memory is written the moment answers are paid for, not at the end of a run something
 	// later could stop — and it only grows: every answer it held stays, unless a newer answer
 	// about the same element replaces it. A plain run writes it too when it has something to add:
@@ -345,7 +358,7 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 	}
 	if asker != nil {
 		if xrep.Attempts > 0 {
-			enh.paid(xrep.Model, xrep.InputTokens, xrep.OutputTokens)
+			enh.paid(xrep.Model, xrep.Cost, xrep.CostKnown)
 			enh.e.Parts = xrep.Asked - len(xrep.Unanswered)
 		}
 		runID := logRun(facts.Root, semantic.StructureAndSummaries, rec, xrep.Report, started, err, out)
@@ -358,7 +371,7 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 			if xrep.Stopped != "" {
 				fmt.Fprintf(out, "asking stopped %s — what was answered before is kept; Enhance with AI again asks for the rest\n", xrep.Stopped)
 			}
-			if c, ok := semantic.Cost(xrep.Model, xrep.InputTokens, xrep.OutputTokens); ok {
+			if c, ok := xrep.Cost, xrep.CostKnown; ok {
 				fmt.Fprintf(out, "sent %d request(s), %d bytes — names, paths and the code's own route summaries, no code · $%.4f\n", len(rec.Exchanges()), rec.Bytes(), c)
 			}
 			if runID > 0 {
@@ -576,7 +589,7 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 		it, err := interpretIn(ctx, facts.Root, root, m, *interpret, out)
 		if it != nil {
 			for _, c := range it.Calls {
-				enh.paid(c.Model, c.InputTokens, c.OutputTokens)
+				enh.paid(c.Model, c.Cost, c.CostKnown)
 			}
 		}
 		if err != nil {
@@ -660,7 +673,7 @@ func logRun(root, mode string, rec *semantic.Recorder, rep semantic.Report, star
 	if runErr != nil {
 		status = runErr.Error()
 	}
-	cost, known := semantic.Cost(rep.Model, rep.InputTokens, rep.OutputTokens)
+	cost, known := rep.Cost, rep.CostKnown
 
 	r := store.Run{
 		StartedAt: started, FinishedAt: time.Now(), Status: status,

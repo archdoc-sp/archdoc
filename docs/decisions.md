@@ -1758,3 +1758,13 @@ once at load. No false "behind" after an update that changed nothing: `Save` mov
 commit to the one just read. Update stays the person's click. Checked live on a scratch copy of
 petclinic: an empty commit showed within five seconds; Update cleared it.
 → `internal/store/store.go` (`LatestCommit`); `internal/serve/update.go`; `web/app/src/shell/Notice.tsx`, `updating.ts`, `TopBar.tsx`; `TestTheAppSeesACommitLand`
+
+**2026-11-24 — Each request priced on its own; the explain run's model a choice**
+Found preparing the platform's measurement (the platform's `docs/local-version.md` §15.4): `Cost` was
+given a run's total tokens, and Haiku's long-prompt price (past 100,000 tokens, per prompt) applied to
+any run whose requests added up past it. Immich's 155 parts, about 1,000 tokens each, were estimated at
+17¢ instead of 3.6¢ — and recorded the same way in the run log and `enhanced.json`. Now `Report.spent` prices each reply as it comes back, and `estimate` prices each
+planned request; the whole system's requests were already priced one by one. Sonnet has no such step and
+was unaffected. Also `ExplainOptions.Model`, so a caller can ask another model about each part — the
+measurement's need, and the switch's.
+→ `internal/semantic/semantic.go` (`Report.spent`); `paid.go` (`estimate`); `generate.go` (`ExplainOptions.Model`), `enhanced.go`, `status.go`, `internal/serve/ai.go`; `TestEachRequestIsPricedOnItsOwn`, `TestTheEstimatePricesEachRequest`

@@ -69,13 +69,12 @@ func newEnhancing() *enhancing {
 	return &enhancing{e: Enhancement{Where: c.Where, CostKnown: true, Models: []string{}}}
 }
 
-// paid adds one paid run's model and cost.
-func (x *enhancing) paid(model string, in, out int64) {
+// paid adds one paid run's model and cost, priced request by request where it ran.
+func (x *enhancing) paid(model string, usd float64, known bool) {
 	x.sent = true
 	if model != "" && !slices.Contains(x.e.Models, model) {
 		x.e.Models = append(x.e.Models, model)
 	}
-	usd, known := semantic.Cost(model, in, out)
 	x.e.Cost += usd
 	x.e.CostKnown = x.e.CostKnown && known
 }

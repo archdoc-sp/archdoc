@@ -62,7 +62,7 @@ func (c Consent) ask(what, model, sends string, plans []Plan, answerTokens int64
 	for _, p := range plans {
 		bytes += p.Bytes()
 	}
-	usd, known := semantic.Cost(model, int64(float64(bytes)/bytesPerToken), answerTokens)
+	usd, known := estimate(model, plans, answerTokens)
 	if c == nil {
 		return errNoConsent
 	}
@@ -78,3 +78,18 @@ func CanAsk() bool { return semantic.Ready() }
 // OpenAI chat-completions API. A local model's runs cost nothing, and its requests are logged like
 // any other.
 func LocalModel() (model, url string, ok bool) { return semantic.LocalModel() }
+
+// estimate prices each planned request on its own, its share of the answer with it: a model whose
+// price changes past a long prompt charges by the request, never by the run's total.
+func estimate(model string, plans []Plan, answerTokens int64) (float64, bool) {
+	if len(plans) == 0 {
+		return 0, true
+	}
+	total, known := 0.0, true
+	for _, p := range plans {
+		usd, k := semantic.Cost(model, int64(float64(p.Bytes())/bytesPerToken), answerTokens/int64(len(plans)))
+		total += usd
+		known = known && k
+	}
+	return total, known
+}
