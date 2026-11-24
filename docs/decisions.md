@@ -1807,3 +1807,16 @@ decides, as before. The notice band adds a status strip on the platform for a ve
 *Details* opening the button (`enhanceEvent`); the website's repository page adds "main has moved on…"
 with *Document the latest*, from `Runs.head`. Notices may carry an `aside`; the local behind strip uses it.
 → `web/app/src/shell/Enhance.tsx` (`PlatformButton`, `usePlatformAI`), `Notice.tsx`, `TopBar.tsx`, `Website.tsx`; `source.ts` (`Runs.head`)
+
+**2026-11-24 — A local model is shown the schema it answers in**
+Found on the user's machine: archdoc-platform, enhanced with `gpt-oss:20b`, had no Scenarios. Its run log
+showed why: the three scenarios were the right flows, but each story was in `flow` and each flow's raw lines
+were copied as `steps`, so every one was dropped ("its flow was not given"). Ollama's and the OpenAI-style
+servers' structured outputs constrain the answer to the schema without showing it to the model. Two
+changes: `withSchema` adds the schema to a local request's instructions; the write schema's scenario fields
+carry descriptions — `flow` only the id after "steps of", `steps` sentences of the model's own, `from` the
+step number — and the prompt says the same. Checked twice on a copy of archdoc-platform, free: one
+scenario of eight steps, then three, none dropped. A repair in code was not made: the story's sentences
+carry no step numbers, and archdoc does not guess which step a sentence starts at. Claude reads the same
+descriptions; not measured again (a paid run).
+→ `internal/semantic/local.go` (`withSchema`), `interpret.go` (`writeSystem`, `WriteSchema`)

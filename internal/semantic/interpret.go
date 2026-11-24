@@ -171,7 +171,9 @@ Below are archdoc's facts about the repository, each with an id in square bracke
 	`sets it apart. The point of view an architect opens with, not an inventory. Cite the facts that show it.
 - scenarios: up to 3 key scenarios, from the flows given step by step. Tell each in 3 to 8 steps in plain ` +
 	`words, through what happens later in the background where the flow sets that off. Each step names the flow step ` +
-	`number it starts at: the first starts at 1, each later one after the one before.
+	`number it starts at: the first starts at 1, each later one after the one before. In each scenario, "flow" is ` +
+	`only the flow's id, copied from its heading after "steps of" — for example route:cmd/api POST /runs — and each ` +
+	`step's "text" is one sentence of your own: never the flow's lines copied, never the whole story in "flow".
 - review: 3 to 8 points an architect would raise about the code: risks, couplings, inconsistencies, decisions ` +
 	`worth knowing. Kind "observation" when the facts show it, "question" when they cannot settle it. Cite what each ` +
 	`rests on. The concepts, areas and systems are archdoc's grouping, not the code's: use them to explain, never ` +
@@ -207,8 +209,11 @@ var (
 	WriteSchema = objectSchema([]string{"thesis", "scenarios", "review", "notes"}, `{`+
 		`"thesis":{"type":"object","additionalProperties":false,"required":["text","cites"],"properties":{"text":`+strJSON+`,"cites":`+arrJSON+`}},`+
 		`"scenarios":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["title","flow","steps"],"properties":{`+
-		`"title":`+strJSON+`,"flow":`+strJSON+`,"steps":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["text","from"],`+
-		`"properties":{"text":`+strJSON+`,"from":{"type":"integer"}}}}}}},`+
+		`"title":{"type":"string","description":"A few words: what someone does, e.g. Uploading a photo"},`+
+		`"flow":{"type":"string","description":"Only the flow's id, copied from its heading after 'steps of', e.g. route:cmd/api POST /runs"},`+
+		`"steps":{"type":"array","description":"3 to 8 steps, in order","items":{"type":"object","additionalProperties":false,"required":["text","from"],`+
+		`"properties":{"text":{"type":"string","description":"One plain sentence of your own: what happens here. Never the flow's lines copied"},`+
+		`"from":{"type":"integer","description":"The flow step number this step starts at: 1 for the first, rising"}}}}}}},`+
 		`"review":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["text","kind","cites"],"properties":{`+
 		`"text":`+strJSON+`,"kind":{"type":"string","enum":["observation","question"]},"cites":`+arrJSON+`}}},`+
 		`"notes":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["diagram","text","cites"],"properties":{`+

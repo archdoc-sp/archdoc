@@ -6,6 +6,12 @@ what is different for a user.
 
 ## Unreleased
 
+- **Scenarios come back with a local model.** A local server holds the answer to its schema but never
+  shows it to the model, which then could not tell one text field from another: `gpt-oss:20b` wrote each
+  scenario's story into the field for its flow's id and copied the flow's lines as its steps, so archdoc
+  dropped all three and Scenarios disappeared. The local adapter now puts the schema, with what each field
+  is for, into the instructions, and the scenario fields say what goes in them. On archdoc-platform,
+  `gpt-oss:20b` now keeps one to three scenarios a run, where it kept none.
 - **Enhance with AI on the platform.** The same button says what the AI did with the version on screen:
   *Enhanced · Haiku*, *Enhancing…*, *Not enhanced* — the month used up, or AI paused — or, to those who
   can act, *Enhancing failed*; Admins and Owners see the month and can *Explain now*. A version without

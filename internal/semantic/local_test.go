@@ -81,7 +81,9 @@ func TestALocalModelLabelsLikeClaude(t *testing.T) {
 	if req.Model != "qwen3:30b-a3b" || req.MaxTokens != 16000 {
 		t.Errorf("model %q, max tokens %d", req.Model, req.MaxTokens)
 	}
-	if len(req.Messages) != 2 || req.Messages[0].Role != "system" || req.Messages[0].Content != system || req.Messages[1].Role != "user" {
+	// The instructions, then the schema the answer is held to — which a local server never shows the model.
+	if len(req.Messages) != 2 || req.Messages[0].Role != "system" || !strings.HasPrefix(req.Messages[0].Content, system) ||
+		!strings.Contains(req.Messages[0].Content, `"operations"`) || req.Messages[1].Role != "user" {
 		t.Errorf("messages: %+v", req.Messages)
 	}
 	if req.ResponseFormat.Type != "json_schema" || !req.ResponseFormat.JSONSchema.Strict || req.ResponseFormat.JSONSchema.Schema["required"] == nil {

@@ -93,7 +93,9 @@ func Local(url, model string, schema map[string]any, maxTokens int64, rec *Recor
 		}
 		srv.look(ctx, model)
 
-		msgs := []chatMessage{{Role: "system", Content: system}}
+		// A local server holds the answer to the schema but does not show it to the model, which then
+		// cannot tell one string field from another: what each field is for is said in the instructions.
+		msgs := []chatMessage{{Role: "system", Content: withSchema(system, schema)}}
 		sent := len(system)
 		for _, t := range turns {
 			msgs = append(msgs, chatMessage{Role: t.Role, Content: t.Text})
@@ -395,4 +397,15 @@ func Destination() string {
 		return fmt.Sprintf("the local model %s at %s", model, url)
 	}
 	return "Anthropic, on your key"
+}
+
+// withSchema adds the answer's JSON schema to the instructions a local model reads, with what each field
+// is for: Ollama's and the OpenAI-style servers' structured outputs constrain the answer to the schema,
+// but the model never sees it.
+func withSchema(system string, schema map[string]any) string {
+	b, err := json.Marshal(schema)
+	if err != nil || len(schema) == 0 {
+		return system
+	}
+	return system + "\n\nAnswer with JSON only, matching this schema — each field's description says what goes in it:\n" + string(b)
 }
