@@ -56,7 +56,12 @@ func EnhanceModel(ctx context.Context, m Model, o EnhanceOptions) (Model, Memory
 	}
 
 	var failed error
-	if o.Label != nil {
+	// Descriptions are asked for only while something lacks one: a version of an architecture whose every
+	// element was described before reads its remembered descriptions, and asks nothing — the same model,
+	// and no cost, as Generate's plain run after a label run.
+	if o.Label != nil && !undescribed(m) {
+		// nothing to ask
+	} else if o.Label != nil {
 		model := semantic.Answering(labelModel(o.Label))
 		plan, err := semantic.LabelPlan(m)
 		if err != nil {
@@ -76,8 +81,9 @@ func EnhanceModel(ctx context.Context, m Model, o EnhanceOptions) (Model, Memory
 		if err != nil {
 			failed = fmt.Errorf("the descriptions: %w", err)
 		} else if send == nil {
-			// The model's operations, but none over a person's correction.
-			accepted := unruled(m, rep.Accepted)
+			// The model's operations, but none over a person's correction, and none over what a model
+			// wrote before: a remembered description keeps its words, so the version keeps its fingerprint.
+			accepted := unrecalled(m, unruled(m, rep.Accepted))
 			if labelled, res := validate.Apply(m, accepted); res.OK() {
 				m = labelled
 				enh.described(accepted)
@@ -187,6 +193,55 @@ func unruled(m core.Model, ops []core.Op) []core.Op {
 			ruled = edges[op.Target+"\x00"+op.To].LabelProv.Origin == core.Rules
 		}
 		if !ruled {
+			out = append(out, op)
+		}
+	}
+	return out
+}
+
+// undescribed says whether an element a label run describes — the system, a container, an external
+// system or an actor — has no description yet.
+func undescribed(m core.Model) bool {
+	if m.Description == "" {
+		return true
+	}
+	for _, n := range m.Nodes {
+		if !n.Kind.Part() && n.Description == "" {
+			return true
+		}
+	}
+	return false
+}
+
+// unrecalled drops the operations that would reword a value a model wrote before: the remembered words
+// stay, and only what had none is filled in.
+func unrecalled(m core.Model, ops []core.Op) []core.Op {
+	nodes := map[string]core.Node{}
+	for _, n := range m.Nodes {
+		nodes[n.ID] = n
+	}
+	edges := map[string]core.Edge{}
+	for _, e := range m.Edges {
+		edges[e.From+"\x00"+e.To] = e
+	}
+	var out []core.Op
+	for _, op := range ops {
+		var was core.Origin
+		switch op.Kind {
+		case core.SetDescription:
+			if op.Target == core.SystemID {
+				was = m.DescProv.Origin
+			} else {
+				was = nodes[op.Target].DescProv.Origin
+			}
+		case core.SetName:
+			was = nodes[op.Target].NameProv.Origin
+		case core.SetTechnology:
+			was = nodes[op.Target].TechProv.Origin
+		case core.SetEdgeLabel:
+			was = edges[op.Target+"\x00"+op.To].LabelProv.Origin
+		}
+		if was != core.Semantic {
 			out = append(out, op)
 		}
 	}

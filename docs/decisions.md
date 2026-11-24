@@ -1789,4 +1789,7 @@ project) and the `Enhancement`. The model arrives with `rules.yaml` applied, whe
 after labels: so `unruled` drops any operation over a value whose provenance is the rules — a person's
 correction still wins. A Consent answering `ErrStopped` sends nothing and still applies what was
 remembered: a version the allowance stopped reads as the last one written, and fingerprints the same.
+Two rules found building the platform's side: descriptions are asked for only while an element lacks one,
+and a label run then fills only what had none — a remembered description keeps its words. Otherwise every
+version would pay again, and new wording would change its fingerprint and make a version nothing caused.
 → `enhance.go`; `TestEnhanceModelWritesOnAModelAlone`, `TestEnhanceModelStoppedStillRecalls`
