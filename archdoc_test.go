@@ -455,3 +455,55 @@ func TestEnhanceModelWritesOnAModelAlone(t *testing.T) {
 		t.Errorf("asked for nothing: %v", err)
 	}
 }
+
+// When its Consent answers ErrStopped — the platform's allowance said no — EnhanceModel sends nothing,
+// and still applies what was remembered: the version reads as the last one written did, and is the
+// same model.
+func TestEnhanceModelStoppedStillRecalls(t *testing.T) {
+	root := shop(t)
+	if _, err := archdoc.Generate(context.Background(), root, archdoc.GenerateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	m, _, _ := archdoc.CommittedModel(root)
+	t.Setenv(semantic.LocalModelVar, "fake-local")
+	var app string
+	for _, n := range m.Nodes {
+		if n.Kind == core.Application {
+			app = n.ID
+			break
+		}
+	}
+	// A memory from a run that wrote the app's description, made by EnhanceModel itself against a fake.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct{ Messages []struct{ Content string } }
+		json.NewDecoder(r.Body).Decode(&body)
+		answer := `{"sentences":[{"text":"It answers the shop's requests.","cites":["F1"]}]}`
+		if strings.HasPrefix(body.Messages[0].Content, "You label") {
+			answer = `{"operations":[{"kind":"set_description","target":"` + app + `","to":"","value":"Serves the shop."}]}`
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]any{"choices": []map[string]any{{"message": map[string]any{"content": answer}, "finish_reason": "stop"}},
+			"usage": map[string]any{"prompt_tokens": 300, "completion_tokens": 20}})
+	}))
+	defer srv.Close()
+	t.Setenv(semantic.LocalURLVar, srv.URL+"/v1")
+	yes := func(archdoc.Request) error { return nil }
+	written, mem, _, err := archdoc.EnhanceModel(context.Background(), m, archdoc.EnhanceOptions{
+		Label: &archdoc.LabelOptions{Consent: yes}, Explain: &archdoc.ExplainOptions{Consent: yes}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.Close() // from here a request would fail
+
+	no := func(archdoc.Request) error { return archdoc.ErrStopped }
+	again, _, e, err := archdoc.EnhanceModel(context.Background(), m, archdoc.EnhanceOptions{
+		Label: &archdoc.LabelOptions{Consent: no}, Explain: &archdoc.ExplainOptions{Consent: no}, Memory: mem})
+	if err != nil || e.Cost != 0 || len(e.Models) != 0 {
+		t.Fatalf("stopped: %+v, %v", e, err)
+	}
+	a, _ := archdoc.Fingerprint(again)
+	b, _ := archdoc.Fingerprint(written)
+	if a != b || len(again.Explanations) != len(written.Explanations) {
+		t.Errorf("recalled model differs: fingerprint %s against %s, %d explanations against %d", a, b, len(again.Explanations), len(written.Explanations))
+	}
+}

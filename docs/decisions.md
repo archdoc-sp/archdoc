@@ -1787,5 +1787,6 @@ Generate's label and explain steps on `m` — the same plans, Consents, checks a
 and returns the model, a `Memory` (the label and part memories, opaque JSON the caller keeps per
 project) and the `Enhancement`. The model arrives with `rules.yaml` applied, where Generate applies rules
 after labels: so `unruled` drops any operation over a value whose provenance is the rules — a person's
-correction still wins.
-→ `enhance.go`; `TestEnhanceModelWritesOnAModelAlone`
+correction still wins. A Consent answering `ErrStopped` sends nothing and still applies what was
+remembered: a version the allowance stopped reads as the last one written, and fingerprints the same.
+→ `enhance.go`; `TestEnhanceModelWritesOnAModelAlone`, `TestEnhanceModelStoppedStillRecalls`

@@ -23,8 +23,10 @@ import (
 // rules are applied after. What was remembered is applied first, with no request; then only what is
 // asked for is asked, each run put to its Consent with what it would send and cost.
 //
-// A failed label run leaves the descriptions as they were and returns its error, with the memory and the
-// enhancement so far; a failed request while explaining stops the asking, keeping every part answered
+// A Consent that answers ErrStopped sends nothing for its run, and what was remembered is applied all the
+// same — so a version the AI was not allowed for still reads what was written for its architecture
+// before, and is the same model as the last one written. A failed label run leaves the descriptions as
+// they were and returns its error, with the memory and the enhancement so far; a failed request while explaining stops the asking, keeping every part answered
 // before it, as in Generate.
 func EnhanceModel(ctx context.Context, m Model, o EnhanceOptions) (Model, Memory, Enhancement, error) {
 	mem := o.Memory
@@ -60,16 +62,20 @@ func EnhanceModel(ctx context.Context, m Model, o EnhanceOptions) (Model, Memory
 		if err != nil {
 			return m, mem, enh.e, err
 		}
-		if err := o.Label.Consent.ask("label", model, labelSends, []Plan{plan}, labelAnswer(plan)); err != nil {
-			return m, mem, enh.e, err
+		send := o.Label.Consent.ask("label", model, labelSends, []Plan{plan}, labelAnswer(plan))
+		if send != nil && !errors.Is(send, ErrStopped) {
+			return m, mem, enh.e, send
 		}
-		_, rep, err := semantic.Label(ctx, semantic.New(model, semantic.Schema(), 16000, "medium", nil), model, m)
+		var rep semantic.Report
+		if send == nil {
+			_, rep, err = semantic.Label(ctx, semantic.New(model, semantic.Schema(), 16000, "medium", nil), model, m)
+		}
 		if rep.Attempts > 0 {
 			enh.paid(rep.Model, rep.Cost, rep.CostKnown)
 		}
 		if err != nil {
 			failed = fmt.Errorf("the descriptions: %w", err)
-		} else {
+		} else if send == nil {
 			// The model's operations, but none over a person's correction.
 			accepted := unruled(m, rep.Accepted)
 			if labelled, res := validate.Apply(m, accepted); res.OK() {
@@ -88,10 +94,13 @@ func EnhanceModel(ctx context.Context, m Model, o EnhanceOptions) (Model, Memory
 		}
 		var asker semantic.Completer
 		if plans := semantic.ExplainPlan(m, asked, o.Explain.Only, o.Explain.Limit); len(plans) > 0 {
-			if err := o.Explain.Consent.ask("explain", model, explainSends, plans, explainAnswer*int64(len(plans))); err != nil {
-				return m, mem, enh.e, err
+			send := o.Explain.Consent.ask("explain", model, explainSends, plans, explainAnswer*int64(len(plans)))
+			if send != nil && !errors.Is(send, ErrStopped) {
+				return m, mem, enh.e, send
 			}
-			asker = semantic.New(o.Explain.model(), semantic.ExplainSchema(), semantic.ExplainMaxTokens, "low", nil)
+			if send == nil {
+				asker = semantic.New(o.Explain.model(), semantic.ExplainSchema(), semantic.ExplainMaxTokens, "low", nil)
+			}
 		}
 		explained, remembered, xrep, err := semantic.ExplainSome(ctx, asker, model, m, asked, o.Explain.Only, o.Explain.Limit)
 		if xrep.Attempts > 0 {
