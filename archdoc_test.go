@@ -344,4 +344,19 @@ func TestExplainAgainAsksEveryPartAnew(t *testing.T) {
 	if n := run(true); n != first {
 		t.Errorf("enhance again asked %d part(s), want every one of the %d", n, first)
 	}
+
+	// Each run that asked is one enhancement, newest first; the plain run between them is none. A
+	// model on this machine costs nothing, and that is known.
+	list, err := archdoc.ReadEnhancements(root)
+	if err != nil || len(list) != 2 {
+		t.Fatalf("enhancements: %+v, %v", list, err)
+	}
+	for _, e := range list {
+		if e.Where != "local" || !slices.Equal(e.Models, []string{"fake-local"}) || e.Cost != 0 || !e.CostKnown || e.Parts != first || e.At.IsZero() {
+			t.Errorf("enhancement: %+v", e)
+		}
+	}
+	if !list[0].At.After(list[1].At) && !list[0].At.Equal(list[1].At) {
+		t.Errorf("not newest first: %v, then %v", list[0].At, list[1].At)
+	}
 }

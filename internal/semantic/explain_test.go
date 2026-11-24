@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/cruzambrociogl/archdoc/internal/core"
 	"github.com/cruzambrociogl/archdoc/internal/validate"
@@ -299,5 +300,40 @@ func TestTheSystemItselfIsDescribed(t *testing.T) {
 	prompt, _ := describe(m)
 	if !strings.Contains(prompt, `"id": "system"`) {
 		t.Error("the system is not among what the model is asked to describe")
+	}
+}
+
+// An answer says which model wrote it, and when, whichever model is set to answer now: a part Haiku
+// explained still says Haiku after the person moves to a model on this machine, until it is asked
+// again. A memory from before models were recorded takes the model asked now, as it always did.
+func TestAnAnswerKeepsTheModelThatWroteIt(t *testing.T) {
+	was := now
+	now = func() time.Time { return time.Date(2026, 11, 24, 14, 2, 0, 0, time.UTC) }
+	t.Cleanup(func() { now = was })
+
+	var prompts []string
+	answers := map[string][]string{`component "controllers" inside`: {`{"sentences":[{"text":"Serves the album routes.","cites":["F4"]}]}`}}
+	first, mem, _, _ := Explain(context.Background(), fake(answers, &prompts), Haiku, explainModel(), nil)
+	if len(first.Explanations) != 1 || first.Explanations[0].Prov.Note != Haiku {
+		t.Fatalf("written by %+v", first.Explanations)
+	}
+	for _, r := range mem {
+		if r.Model != Haiku || !r.At.Equal(now()) {
+			t.Errorf("remembered as written by %q at %v", r.Model, r.At)
+		}
+	}
+
+	later, _, rep, _ := Explain(context.Background(), nil, "gpt-oss:20b", explainModel(), mem)
+	if rep.Remembered != 1 || later.Explanations[0].Prov.Note != Haiku {
+		t.Errorf("a remembered answer now says %q", later.Explanations[0].Prov.Note)
+	}
+
+	old := Memory{}
+	for fp, r := range mem {
+		old[fp] = Remembered{Element: r.Element, Claims: r.Claims}
+	}
+	legacy, _, _, _ := Explain(context.Background(), nil, "gpt-oss:20b", explainModel(), old)
+	if legacy.Explanations[0].Prov.Note != "gpt-oss:20b" {
+		t.Errorf("an answer from an older memory says %q", legacy.Explanations[0].Prov.Note)
 	}
 }

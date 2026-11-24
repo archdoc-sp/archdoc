@@ -223,6 +223,9 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 			return nil, err
 		}
 	}
+	// What this run asks a model is recorded as one enhancement, whatever stops it later.
+	enh := newEnhancing()
+	defer enh.write(facts.Root, out)
 	if o.Label != nil && !o.DryRun {
 		rec := &semantic.Recorder{}
 		started := time.Now()
@@ -235,6 +238,8 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 			return nil, fmt.Errorf("labelling failed, nothing written: %w", err)
 		}
 		m = labelled
+		enh.paid(rep.Model, rep.InputTokens, rep.OutputTokens)
+		enh.described(rep.Accepted)
 		if kept := semantic.Remember(labels, extracted, rep.Accepted); len(kept) > 0 {
 			pretty, _ := json.MarshalIndent(kept, "", "  ")
 			if werr := write(facts.Root, labelsOut, string(pretty)+"\n"); werr != nil {
@@ -330,6 +335,10 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 		}
 	}
 	if asker != nil {
+		if xrep.Attempts > 0 {
+			enh.paid(xrep.Model, xrep.InputTokens, xrep.OutputTokens)
+			enh.e.Parts = xrep.Asked - len(xrep.Unanswered)
+		}
 		runID := logRun(facts.Root, semantic.StructureAndSummaries, rec, xrep.Report, started, err, out)
 		if err == nil {
 			fmt.Fprintf(out, "explained by %s: %d component(s) asked, %d remembered, %d too small to ask about, %d sentence(s) refused for want of a citation\n",
@@ -555,9 +564,15 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 
 	if interpret != nil {
 		it, err := interpretIn(ctx, facts.Root, root, m, *interpret, out)
+		if it != nil {
+			for _, c := range it.Calls {
+				enh.paid(c.Model, c.InputTokens, c.OutputTokens)
+			}
+		}
 		if err != nil {
 			return res, err
 		}
+		enh.e.System = true
 		res.Interpretation = it
 	}
 	return res, nil

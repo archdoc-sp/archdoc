@@ -18,7 +18,9 @@ what is different for a user.
   Projects list; `ARCHDOC_MODEL_URL` decides over it. The app looks for Ollama and LM Studio on their
   usual ports, and their models, the measured ones first. An update from the app can ask everything anew —
   every part explained again, and the whole system even for the same architecture — and can be
-  stopped, keeping whatever was answered before it stopped.
+  stopped, keeping whatever was answered before it stopped. Each run that asked a model is recorded in
+  `.archdoc/enhanced.json` — when, where, which models, what it cost and what it wrote — and an answer
+  remembered for a part keeps the model that wrote it, and when, whichever model is set now.
 - **`archdoc` opens the app; `archdoc .` documents a folder.** A bare `archdoc` opens **Projects** —
   every project on this machine — wherever it is run, and documents nothing. `archdoc .` (or
   `archdoc <path>`) documents that folder — a repository from any folder of it, or each one in a

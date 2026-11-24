@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/cruzambrociogl/archdoc/internal/core"
 )
@@ -50,6 +51,10 @@ type Memory map[string]Remembered
 type Remembered struct {
 	Element string       `json:"element,omitempty"`
 	Claims  []core.Claim `json:"claims"`
+	// Model wrote the answer, on At: what its ◇ says, whichever model answers now. Empty in a memory
+	// written before 24 Nov 2026, when the model asked now stands in, as it always had.
+	Model string    `json:"model,omitempty"`
+	At    time.Time `json:"at,omitzero"`
 }
 
 // UnmarshalJSON also reads the first format of the memory file: a bare list of claims.
@@ -282,8 +287,9 @@ func ExplainSome(ctx context.Context, complete Completer, model string, m core.M
 		fp := Fingerprint(facts)
 		stale := false
 		var claims []core.Claim
+		by := Remembered{Model: model}
 		if r, ok := mem[fp]; ok {
-			claims = r.Claims
+			claims, by = r.Claims, r
 			rep.Remembered++
 		} else if complete != nil && trivial(facts) {
 			rep.Skipped++
@@ -294,6 +300,7 @@ func ExplainSome(ctx context.Context, complete Completer, model string, m core.M
 			var err error
 			var why string
 			claims, answered, why, err = ask(ctx, complete, model, facts, &rep)
+			by.At = now()
 			if err != nil {
 				rep.Stopped = fmt.Sprintf("at %s: %v", id, err)
 				complete = nil
@@ -313,15 +320,19 @@ func ExplainSome(ctx context.Context, complete Completer, model string, m core.M
 				old = legacyFingerprint(m, id)
 			}
 			if r, found := mem[old]; found && len(r.Claims) > 0 {
-				claims, stale, fp = r.Claims, true, old
+				claims, stale, fp, by = r.Claims, true, old, r
 				rep.Stale++
 			}
 		}
 		if len(claims) == 0 {
 			continue
 		}
-		next[fp] = Remembered{Element: id, Claims: claims}
-		m.Explanations = append(m.Explanations, core.Explanation{Element: id, Claims: claims, Fingerprint: fp, Stale: stale, Prov: prov})
+		if by.Model == "" {
+			by.Model = model
+		}
+		next[fp] = Remembered{Element: id, Claims: claims, Model: by.Model, At: by.At}
+		m.Explanations = append(m.Explanations, core.Explanation{Element: id, Claims: claims, Fingerprint: fp, Stale: stale,
+			Prov: core.Provenance{Origin: prov.Origin, Note: by.Model}})
 	}
 	return m, next, rep, nil
 }
@@ -427,3 +438,6 @@ func checkClaims(a sentences, byID map[string]Fact) ([]core.Claim, []string) {
 	}
 	return kept, problems
 }
+
+// now is when an answer came back, to the second, in UTC. A variable, so a test fixes it.
+var now = func() time.Time { return time.Now().UTC().Truncate(time.Second) }

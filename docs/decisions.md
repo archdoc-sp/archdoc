@@ -1710,3 +1710,21 @@ the request in flight is dropped, and explaining already keeps every answer rece
 request, so what was written stays. The page is told `stopped`. A run from a terminal is that
 terminal's to stop.
 → `generate.go` (`ExplainOptions.Again`); `internal/serve/update.go` (`Run.Again`, `stopUpdate`); `server/server.go`; `TestExplainAgainAsksEveryPartAnew`, `TestEnhanceAgainAndStop`
+
+**2026-11-24 — What the button shows: each enhancement recorded, each answer its own model**
+The plan's Enhance with AI (the platform's `docs/local-version.md` §14.3, §14.9).
+- **Found, and fixed:** an answer remembered for a part was stamped with the model set *now*, so after
+  moving from Haiku to a local model every remembered answer claimed the local model. `Remembered`
+  keeps `model` and `at`; the part's explanation takes its own. A memory from before keeps the old
+  behaviour.
+- **The model's shape is unchanged.** Putting `at` on `core.Explanation` would raise `RecordFormat`, and
+  the platform would refuse records from this engine until its pin moved. The date is local: in the
+  memory file, which no record carries.
+- **`.archdoc/enhanced.json`**: each run that asked a model, newest first, twenty kept — when, where,
+  which models, cost, and what it wrote (descriptions, parts, the whole system). Written even when a
+  later step fails, so what was paid for is accounted for; committed like the model, so a clone says
+  it too. A whole-system explanation that failed is in the run log, not here.
+- **`GET /api/ai/enhanced`** reads files and history only: the enhancements, what AI wrote of the
+  latest version by model, whether the whole system explains this architecture, and the parts an
+  enhancement would ask about now — *the 4 new parts*.
+→ `enhanced.go`; `internal/semantic/explain.go` (`Remembered`); `internal/serve/where.go` (`aiEnhanced`); `TestAnAnswerKeepsTheModelThatWroteIt`, `TestExplainAgainAsksEveryPartAnew`, `TestTheButtonSaysWhatAIWroteAndWhatIsMissing`
