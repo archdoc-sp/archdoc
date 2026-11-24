@@ -18,6 +18,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -278,6 +279,19 @@ func (s *Store) Save(m core.Model, layouts map[string]core.Layout, commit, tool 
 
 	id, err = res.LastInsertId()
 	return id, true, err
+}
+
+// LatestCommit is the latest version's number and the commit it documents — the last one read, since
+// a run that finds the same architecture moves it forward (Save) — without reading its model: cheap
+// enough to ask every few seconds. Zero and empty when there is no history yet.
+func (s *Store) LatestCommit() (int64, string, error) {
+	var id int64
+	var commit string
+	err := s.db.QueryRow(`SELECT id, commit_sha FROM versions ORDER BY id DESC LIMIT 1`).Scan(&id, &commit)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, "", nil
+	}
+	return id, commit, err
 }
 
 // Latest returns the most recent version, or nil when there is no history yet.

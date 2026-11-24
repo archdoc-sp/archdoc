@@ -6,7 +6,7 @@ import { retryFailed, useConnection } from '../connection'
 import { aiFailure } from '../screens/Ask'
 import type { Capabilities } from '../source'
 import { useCapabilities, useSource } from '../source'
-import { loadedAt, useUpdating } from './updating'
+import { behind, lookNow, loadedAt, useUpdating } from './updating'
 
 /**
  * A notice above the page (platform-surface §4.8; App.dc.html): what happened, in one sentence;
@@ -58,6 +58,7 @@ export function downNotice(down: { since: number; offline: boolean }, place: Cap
 /** The one notice that matters most now: the connection, then a newer version, then the host's. */
 export function NoticeBand({ summary }: { summary: Summary }) {
   const can = useCapabilities()
+  const source = useSource()
   const { down } = useConnection()
   const given = useContext(NoticeContext)
   const updating = useUpdating()
@@ -127,6 +128,34 @@ export function NoticeBand({ summary }: { summary: Summary }) {
       acts: [
         { label: 'Show it', on: () => location.reload(), primary: true },
         { label: 'Later', on: dismiss(`newer-${newer.id}`) },
+      ],
+    })
+  }
+  // Behind (local-version §15.2): a commit landed past the one documented. Update is the person's
+  // click, though it is free: the page never changes on its own. Gone once an update has run.
+  if (can.update && !busy && behind(updating) && !dismissed.includes(`behind-${updating!.head}`)) {
+    const id = `behind-${updating!.head}`
+    notices.push({
+      id,
+      glyph: 'changed',
+      what: (
+        <>
+          The code moved on: you’re on <span className="mono">{updating!.head!.slice(0, 7)}</span>; these docs are from{' '}
+          <span className="mono">{updating!.documented!.slice(0, 7)}</span>.
+        </>
+      ),
+      still: 'Update reads it again — free, offline, a few seconds. Nothing is sent.',
+      acts: [
+        {
+          label: 'Update',
+          primary: true,
+          on: () =>
+            void source.act('/api/update').then(
+              () => lookNow(source),
+              () => lookNow(source),
+            ),
+        },
+        { label: 'Later', on: dismiss(id) },
       ],
     })
   }

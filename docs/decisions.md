@@ -1747,3 +1747,14 @@ The plan's §14.8 step 3, built from `design/Enhance with AI.dc.html` as the use
   a sheet from the bottom, rather than moving into the drawer; the platform's *being written* face
   waits for the hosted pipeline to say so.
 → `web/app/src/shell/Enhance.tsx`, `TopBar.tsx`, `Update.tsx`, `Notice.tsx`, `Rail.tsx`; `screens/Overview.tsx`, `Component.tsx`, `explained/Explained.tsx`; `styles/shell.css`, `tokens.css`; `generate.go` (progress); "Enrich" → "Enhance" in every message
+
+**2026-11-24 — The app sees a commit land (behind, as a strip)**
+The platform's `docs/local-version.md` §15.2, step 1 of §15.7. `/api/updating`, which the app already
+asks every three seconds on this machine, also says `head` — the commit checked out — and `documented`,
+the latest version's commit, read by `store.LatestCommit` without decoding a model. When they differ
+the notice band shows a status strip, "The code moved on: you're on 5ffb518; these docs are from
+1d76b00", with Update and Later; the status pill reads the same live values, where it read the summary
+once at load. No false "behind" after an update that changed nothing: `Save` moves the latest version's
+commit to the one just read. Update stays the person's click. Checked live on a scratch copy of
+petclinic: an empty commit showed within five seconds; Update cleared it.
+→ `internal/store/store.go` (`LatestCommit`); `internal/serve/update.go`; `web/app/src/shell/Notice.tsx`, `updating.ts`, `TopBar.tsx`; `TestTheAppSeesACommitLand`

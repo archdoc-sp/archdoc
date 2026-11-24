@@ -6,6 +6,10 @@ what is different for a user.
 
 ## Unreleased
 
+- **The app sees a commit land.** When the commit checked out moves past the one the docs are from,
+  a strip says so — "The code moved on: you're on 5ffb518; these docs are from 1d76b00" — with
+  **Update**, free, offline, a few seconds. It asks every few seconds, so it shows without a reload,
+  and the status pill follows; nothing updates on its own.
 - **Enhance with AI: one button for everything AI does**, last in the top bar — filled until the
   first enhancement, then *◇ Enhanced · Haiku*, *Enhancing… 12 of 40* while it runs, *N left* when parts
   aren't written about, *Enhancing failed*. It opens what it would write, send, cost and take before

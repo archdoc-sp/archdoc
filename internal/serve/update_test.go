@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -366,5 +367,51 @@ func TestEnhanceAgainAndStop(t *testing.T) {
 	}
 	if last := updatingNow(t, do).Last; last == nil || !last.Stopped || !last.AI {
 		t.Errorf("the page isn't told it was stopped: %+v", last)
+	}
+}
+
+// Behind (local-version §15.2): what the page polls says the commit checked out and the one the latest
+// version documents, so a commit shows as it lands; the same commit is not behind.
+func TestTheAppSeesACommitLand(t *testing.T) {
+	s, do := updatingServer(t, func(context.Context, string, Run) (Outcome, error) { return Outcome{}, nil })
+	var got struct {
+		Head, Documented string
+		Latest           int64
+	}
+	read := func() {
+		t.Helper()
+		if err := json.Unmarshal(do("GET", "/api/updating", "").Body.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read()
+	if got.Documented != "def456" || got.Latest != 2 || got.Head != "" {
+		t.Fatalf("with no git: %+v", got)
+	}
+
+	git := filepath.Join(s.root, ".git")
+	if err := os.MkdirAll(git, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(git, "HEAD"), []byte("9c3e7d1aa0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	read()
+	if got.Head != "9c3e7d1aa0b1" || got.Documented != "def456" {
+		t.Errorf("a commit landed: %+v", got)
+	}
+
+	h, err := s.open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, _ := h.Latest()
+	if _, _, err := h.Save(v.Model, nil, "9c3e7d1aa0b1", "test"); err != nil {
+		t.Fatal(err)
+	}
+	h.Close()
+	read()
+	if got.Head != got.Documented || got.Latest != 2 {
+		t.Errorf("updated, the same architecture: %+v", got)
 	}
 }

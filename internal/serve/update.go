@@ -131,6 +131,17 @@ func (s *Server) updating(w http.ResponseWriter, r *http.Request) {
 	if mine != nil {
 		out["mine"], out["ai"] = true, ai
 	}
+	// Behind (the platform's docs/local-version.md §15.2): the commit checked out now, and the one the
+	// latest version documents — asked here, every few seconds, so the page sees a commit as it lands.
+	if s.fixed == nil {
+		out["head"] = s.head()
+		if h, err := s.open(); err == nil {
+			if id, commit, err := h.LatestCommit(); err == nil && id > 0 {
+				out["documented"], out["latest"] = commit, id
+			}
+			h.Close()
+		}
+	}
 	send(w, out)
 }
 

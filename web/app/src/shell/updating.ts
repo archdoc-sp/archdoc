@@ -14,7 +14,15 @@ export interface Updating {
   doing?: string
   found?: string[]
   last?: UpdateEnd
+  /** The commit checked out now, and the one the latest version documents, with that version's
+   * number: when they differ the code has moved on (local-version §15.2). Asked with the rest. */
+  head?: string
+  documented?: string
+  latest?: number
 }
+
+/** The code has moved past what the docs say: the commit checked out is not the one documented. */
+export const behind = (u?: Updating) => !!u?.head && !!u?.documented && u.head !== u.documented
 
 // One watch per repository, however many parts of the page follow it: the top bar's pill and the
 // notice band ask once between them.

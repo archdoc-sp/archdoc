@@ -89,7 +89,10 @@ export function TopBar(props: {
   const busy = !!updating?.running
   // Updated since this page loaded: what it shows is behind until the reader chooses to see it.
   const updated = !busy && !!updating?.last && !updating.last.error && Date.parse(updating.last.finished) > loadedAt
-  const stale = can.place === 'local' && !older && !updated && movedOn(s.commit, s.head)
+  // Behind, from what the page asks every few seconds — so a commit shows as it lands — or, before
+  // the first answer, from what the page loaded with.
+  const head = updating?.head ?? s.head
+  const stale = can.place === 'local' && !older && !updated && movedOn(updating?.documented ?? s.commit, head)
   // Copy link (platform-surface §17.6): the address of exactly what is on screen, and a short
   // message that says the view in words.
   const [toast, setToast] = useState<string | null>(null)
@@ -228,9 +231,9 @@ export function TopBar(props: {
                     <>. They have been updated since this page loaded: Show it, in the band above, loads them.</>
                   ) : stale ? (
                     <>
-                      . The code has moved on since: <span className="mono">{s.head?.slice(0, 7)}</span> is checked out now. Update reads it again — free, offline, nothing sent.
+                      . The code has moved on since: <span className="mono">{head?.slice(0, 7)}</span> is checked out now. Update reads it again — free, offline, nothing sent.
                     </>
-                  ) : s.head ? (
+                  ) : head ? (
                     <>, the commit checked out now. Changes not yet committed aren’t compared.</>
                   ) : (
                     '.'
