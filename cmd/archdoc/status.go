@@ -114,3 +114,11 @@ func firstLine(s string) string {
 	first, _, _ := strings.Cut(s, "\n")
 	return first
 }
+
+// dollars is an estimate in words: a figure to the cent, never "$0.00".
+func dollars(usd float64) string {
+	if usd < 0.01 {
+		return "under a cent"
+	}
+	return fmt.Sprintf("about $%.2f", usd)
+}

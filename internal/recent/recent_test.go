@@ -50,6 +50,23 @@ func TestTheListKeepsTheMostRecentPlacesFirst(t *testing.T) {
 	}
 }
 
+// Forgetting a place takes it off the list and leaves the rest as they were.
+func TestForgetTakesOnePlaceOff(t *testing.T) {
+	keep(t)
+	at := time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)
+	Touch("/w/a", at)
+	Open("/w/b", at.Add(time.Minute), map[string]int64{"/w/b": 2})
+	if err := Forget("/w/a"); err != nil {
+		t.Fatal(err)
+	}
+	if err := Forget("/w/never"); err != nil {
+		t.Errorf("a place not on the list: %v", err)
+	}
+	if places, _ := List(); len(places) != 1 || places[0].Path != "/w/b" || places[0].Seen["/w/b"] != 2 {
+		t.Errorf("after forgetting: %+v", places)
+	}
+}
+
 func TestNoFileIsAnEmptyList(t *testing.T) {
 	keep(t)
 	if places, err := List(); err != nil || len(places) != 0 {

@@ -3,6 +3,8 @@ import type { Interpretation, Model, ModelResponse, Scenario, SceneResponse, Sum
 import { useApi } from '../../api'
 import type { Route } from '../../route'
 import { Failure, Loading, TruthMark } from '../../ui/marks'
+import { useCapabilities } from '../../source'
+import { openEnrich } from '../../shell/Update'
 import { ViewDiagram } from '../explorer/ViewDiagram'
 import { ReturnVisit } from '../home/ReturnVisit'
 import type { Highlight } from '../explorer/scene'
@@ -56,20 +58,24 @@ export function Cites({ ids, model, it, go }: { ids: string[]; model: Model; it:
 
 /**
  * A version with no explanation (§4.8, the state without AI): why, in one sentence, and that what
- * archdoc proves stands without it. Locally, how to get one.
+ * archdoc proves stands without it. Locally, the button that explains it: Enrich with AI.
  */
 export function NotExplained({ why, go, onFeatures }: { why?: string; go: Go; onFeatures?: boolean }) {
+  const can = useCapabilities()
   const plain = !why || /not explained —/.test(why) ? 'This version is not explained.' : why[0].toUpperCase() + why.slice(1) + (why.endsWith('.') ? '' : '.')
   return (
     <div className="not-explained" role="note">
       <TruthMark state="proven" />
       <span>
         {plain} Everything here is proven from the code; the explanations written by AI are absent.
-        {(!why || /archdoc interpret/.test(why)) && (
-          <span className="muted">
+        {can.update && (!why || /Enrich with AI/.test(why)) && (
+          <>
             {' '}
-            <span className="mono">archdoc interpret</span> explains it, for about a cent.
-          </span>
+            <button className="link-btn" onClick={openEnrich}>
+              Explain it with AI…
+            </button>
+            <span className="muted"> about a cent, on your key; it says what it sends first.</span>
+          </>
         )}{' '}
         {!onFeatures && (
           <button className="link-btn" onClick={() => go({ screen: 'features' })}>

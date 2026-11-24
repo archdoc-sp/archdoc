@@ -1597,3 +1597,23 @@ platform's `docs/local-version.md`; this is its first step.
 - Messages that named the removed commands, in the engine and the app, now point to Enrich with AI
   or the app's pages.
 → `cmd/archdoc/open.go`, `cli.go`, `main.go`; `internal/serve/machine.go` (`Busy`, `Key`), `home.go`; `read.go` (`ErrNothingToDocument`); `TestTheMachineSaysItsKeyAndWhatItIsDoing`, `TestBareArchdocDocumentsNothing`, `TestTheHomeFolderIsNotAProject`, `TestTheFirstRunCreatesTheCorrectionsFile`
+
+**2026-11-23 — The app explains the whole system, forgets a project, and says archdoc stopped**
+The second step of the local plan (the platform's `docs/local-version.md`): what the removed commands
+did, as buttons.
+- **Explain the whole system** is a third choice in Enrich with AI, beside the descriptions and what
+  each part does: Generate's `Interpret`, through the app's update, shown first with its two requests
+  and cost like the others and sent only within what was agreed to. Already explained for this
+  architecture, it is not offered, and the menu says so. A page with no explanation has *Explain it
+  with AI…*, which opens that menu. `archdoc interpret` is removed, and with it the CLI's last paid
+  run: its `--model` (Sonnet) and `--cap` are given up locally.
+- **Remove from the list**, on each project's card, asked once on the card: the list only
+  (`recent.Forget`) — the folder's `.archdoc/` stays and `archdoc .` there brings it back. Behind the
+  session token like every action; refused while the app is updating that project.
+- **archdoc stopped**: on this machine, nothing answering means archdoc was quit, so the band says
+  so — "archdoc stopped at 14:02. Run archdoc in a terminal: this page reconnects on its own." —
+  and the page stays readable. The projects list reads itself again every few seconds, so it shows
+  the band too, and a project documented in a terminal appears without a reload.
+- `scan --considered`, removed in the first step, is not lost: the app's coverage page lists every
+  file discovery looked at and why it was or wasn't used.
+→ `internal/serve/update.go` (`Run.Interpret`), `home.go` (`/api/home/forget`), `machine.go` (`busyIn`); `server/server.go`; `internal/recent` (`Forget`); `web/app/src/shell/Update.tsx`, `Notice.tsx` (`downNotice`), `HomeSite.tsx`, `screens/Library.tsx`; `TestTheAppsUpdateIsGenerate`, `TestHomeServesEveryRememberedPlace`, `TestForgetTakesOnePlaceOff`

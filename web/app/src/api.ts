@@ -577,7 +577,7 @@ export interface AskPreview {
 
 /** What one paid run of Enrich with AI would send, from a dry run of the pipeline. */
 export interface UpdateAsk {
-  what: 'label' | 'explain'
+  what: 'label' | 'explain' | 'interpret'
   model: string
   sends: string
   requests: number
@@ -663,7 +663,7 @@ export interface PlanCheck {
 }
 
 // ——— the system explained ———
-// What 'archdoc interpret' (and the website's Explaining phase) made of a version: the engine's
+// What Enrich with AI's Explain the whole system (and the website's Explaining phase) made of a version: the engine's
 // Interpretation, read at /api/interpretation. Every claim cites facts by their IDs and carries its
 // mark; the app computes nothing it did not store.
 

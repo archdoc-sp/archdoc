@@ -117,6 +117,8 @@ export interface Homes {
   get(): Promise<HomeResponse>
   open(place: HomePlace): Source
   opened(id: string): Promise<void>
+  /** Takes a place off the list — the list only: what archdoc wrote in its folder stays. */
+  forget(id: string): Promise<void>
 }
 
 /** A system's repositories, and each one's own Source. */

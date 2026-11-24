@@ -7,6 +7,10 @@ import { useSource } from '../source'
 import { TruthMark } from '../ui/marks'
 import { lookNow } from './updating'
 
+/** Opens Enrich with AI in the top bar from anywhere on the page — a page that says it is not explained. */
+export const enrichEvent = 'archdoc:enrich-with-ai'
+export const openEnrich = () => window.dispatchEvent(new Event(enrichEvent))
+
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /**
@@ -47,12 +51,18 @@ export function UpdateButton(props: { busy: boolean }) {
 const runs: Record<UpdateAsk['what'], { title: string; one: string; many: string }> = {
   label: { title: 'Descriptions and relationship labels', one: 'one request for the whole system', many: 'requests for the whole system' },
   explain: { title: 'What each part does, every sentence cited', one: 'one request, for one part', many: 'requests, one per part' },
+  interpret: {
+    title: 'Explain the whole system — what it is, its features, key scenarios and a review',
+    one: 'one request for the whole system',
+    many: 'requests for the whole system',
+  },
 }
 
 const size = (bytes: number) => (bytes < 1024 ? `${bytes} bytes` : `${Math.round(bytes / 1024)} KB`)
 
 /**
- * Enrich with AI (§4.3, rule 19; named so on 18 Nov 2026): a separate, deliberate step. First what each paid run would send
+ * Enrich with AI (§4.3, rule 19; named so on 18 Nov 2026): a separate, deliberate step — the
+ * descriptions, what each part does and, since 23 Nov, the whole system explained. First what each paid run would send
  * and roughly what it costs — from a dry run of the pipeline, so the figures are the engine's — and
  * only then, on the person's say, the update. The server sends nothing beyond what was shown here.
  */
@@ -64,7 +74,7 @@ export function EnrichWithAI(props: { busy: boolean; go: (r: Partial<Route>) => 
 
   useEffect(() => {
     let live = true
-    source.act<UpdatePreview>('/api/update/preview', { label: true, explain: true }).then(
+    source.act<UpdatePreview>('/api/update/preview', { label: true, explain: true, interpret: true }).then(
       (data) => live && setPreview({ data }),
       (e) => live && setPreview({ error: message(e) }),
     )
@@ -84,13 +94,14 @@ export function EnrichWithAI(props: { busy: boolean; go: (r: Partial<Route>) => 
   const { asks, key } = preview.data
   const chosen = asks.filter((a) => !off[a.what])
   const explains = asks.some((a) => a.what === 'explain')
+  const interprets = asks.some((a) => a.what === 'interpret')
   const total = { usd: chosen.reduce((n, a) => n + a.usd, 0), known: chosen.every((a) => a.known) }
 
   const send = async () => {
     setStart({ asking: true })
     try {
       const agreed = Object.fromEntries(chosen.map((a) => [a.what, a]))
-      await source.act('/api/update', { label: !!agreed.label, explain: !!agreed.explain, agreed })
+      await source.act('/api/update', { label: !!agreed.label, explain: !!agreed.explain, interpret: !!agreed.interpret, agreed })
       lookNow(source)
       props.onStarted()
     } catch (e) {
@@ -115,11 +126,12 @@ export function EnrichWithAI(props: { busy: boolean; go: (r: Partial<Route>) => 
         </label>
       ))}
       {!explains && <p className="update-ai-sub">Nothing new to explain: every part already has an explanation for what it is now, or is too small to ask about.</p>}
+      {!interprets && <p className="update-ai-sub">The whole system is explained already, for the architecture it has now: it is asked again when the architecture changes.</p>}
       {key ? (
         <p className="update-ai-sub">
           {chosen.length ? (
             <>
-              In all {dollars(total)}, estimated from its size, to {asks[0]?.model}. A corrected answer is asked for again and costs a little more; never more requests than these.
+              In all {dollars(total)}, estimated from its size, to {[...new Set(chosen.flatMap((a) => a.model.split(', then ')))].join(', ')}. A corrected answer is asked for again and costs a little more; never more requests than these.
             </>
           ) : (
             'Choose at least one.'

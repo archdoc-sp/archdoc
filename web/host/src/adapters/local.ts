@@ -85,5 +85,6 @@ export const home: Source = {
     get: () => read('/api/home').then((r) => r.json()),
     open: (place) => (place.kind === 'system' ? systemAt : localAt)(`/at/${place.id}`),
     opened: (id) => local.act('/api/home/open', { id }),
+    forget: (id) => local.act('/api/home/forget', { id }),
   },
 }

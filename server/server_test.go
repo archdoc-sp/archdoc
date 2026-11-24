@@ -38,19 +38,21 @@ func shop(t *testing.T) string {
 }
 
 // The app's update is generate: a plain one records a version, as the command does; a dry run puts
-// label's and explain's requests to Agree, as the command's --dry-run would print them, and sends
-// and writes nothing; and a paid run Agree refuses sends nothing.
+// label's, explain's and the whole system's explanation's requests to Agree, and sends and writes
+// nothing; and a paid run Agree refuses sends nothing.
 func TestTheAppsUpdateIsGenerate(t *testing.T) {
 	ctx := context.Background()
 	dir := shop(t)
 
 	var asks []serve.Ask
 	agree := func(a serve.Ask) error { asks = append(asks, a); return nil }
-	if _, err := update(ctx, dir, serve.Run{Label: true, Explain: true, DryRun: true, Agree: agree, Log: io.Discard}); !errors.Is(err, serve.ErrStopped) {
+	if _, err := update(ctx, dir, serve.Run{Label: true, Explain: true, Interpret: true, DryRun: true, Agree: agree, Log: io.Discard}); !errors.Is(err, serve.ErrStopped) {
 		t.Fatalf("a dry run came back as %v", err)
 	}
-	if len(asks) != 2 || asks[0].What != "label" || asks[1].What != "explain" || asks[1].Requests == 0 || asks[0].Model == "" || !asks[0].Known {
+	if len(asks) != 3 || asks[0].What != "label" || asks[1].What != "explain" || asks[1].Requests == 0 || asks[0].Model == "" || !asks[0].Known {
 		t.Errorf("asked %+v", asks)
+	} else if it := asks[2]; it.What != "interpret" || it.Requests != 2 || it.Bytes == 0 || !it.Known {
+		t.Errorf("the whole system's explanation was asked as %+v", it)
 	}
 	if _, err := os.Stat(filepath.Join(dir, ".archdoc")); !os.IsNotExist(err) {
 		t.Error("a dry run wrote .archdoc")
@@ -70,5 +72,11 @@ func TestTheAppsUpdateIsGenerate(t *testing.T) {
 	}
 	if _, err := update(ctx, dir, serve.Run{Explain: true, Log: io.Discard}); err == nil {
 		t.Error("a paid run with no Agree went ahead")
+	}
+	if _, err := update(ctx, dir, serve.Run{Interpret: true, Agree: refuse, Log: io.Discard}); !errors.Is(err, serve.ErrStopped) {
+		t.Errorf("a refused explanation of the whole system came back as %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, archdoc.InterpretationFile)); !os.IsNotExist(err) {
+		t.Error("a refused explanation wrote one")
 	}
 }

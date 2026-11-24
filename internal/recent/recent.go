@@ -79,6 +79,25 @@ func Open(path string, at time.Time, seen map[string]int64) error {
 	return change(path, func(p *Place) { p.Touched, p.Opened, p.Seen = at, at, seen })
 }
 
+// Forget takes a place off the list — the list only: what archdoc wrote in the folder stays. A place
+// not on it is no error.
+func Forget(path string) error {
+	places, err := List()
+	if err != nil {
+		return err
+	}
+	kept := places[:0]
+	for _, p := range places {
+		if p.Path != path {
+			kept = append(kept, p)
+		}
+	}
+	if len(kept) == len(places) {
+		return nil
+	}
+	return save(kept)
+}
+
 func change(path string, f func(*Place)) error {
 	abs, err := filepath.Abs(path)
 	if err != nil {

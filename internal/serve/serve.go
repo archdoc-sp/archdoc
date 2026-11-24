@@ -211,8 +211,8 @@ func (s *Server) coverage(w http.ResponseWriter, r *http.Request) {
 	w.Write(b)
 }
 
-// interpretationFile is where 'archdoc interpret' keeps the system explained (package archdoc's
-// InterpretationFile), beside the model.
+// interpretationFile is where Enrich with AI's Explain the whole system keeps the system explained
+// (package archdoc's InterpretationFile), beside the model.
 const interpretationFile = "interpretation.json"
 
 // interpretation serves the AI's explanation of the requested version — only when it explains that
@@ -230,7 +230,7 @@ func (s *Server) interpretation(w http.ResponseWriter, r *http.Request) {
 	}
 	b, err := os.ReadFile(filepath.Join(s.root, ".archdoc", interpretationFile))
 	if errors.Is(err, os.ErrNotExist) {
-		notFound(w, "not explained — 'archdoc interpret' explains it")
+		notFound(w, "not explained — Enrich with AI explains it")
 		return
 	}
 	if err != nil {

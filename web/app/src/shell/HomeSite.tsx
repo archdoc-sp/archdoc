@@ -5,6 +5,8 @@ import type { Homes } from '../source'
 import { SourceProvider } from '../source'
 import { Library } from '../screens/Library'
 import { Loading } from '../ui/marks'
+import { reached, unanswered, unreachable, useConnection } from '../connection'
+import { Band, downNotice } from './Notice'
 import { ParentContext } from './parent'
 import { goTo, replaceWith, usePath } from './path'
 import { SystemSite } from './SystemSite'
@@ -27,6 +29,37 @@ export function HomeSite({ home, Repository }: { home: Homes; Repository: Compon
   useEffect(() => {
     if (need) home.get().then(setData, (e: Error) => setError(e))
   }, [home, need])
+
+  // While the list is on screen it is read again every few seconds: a project documented in a
+  // terminal appears, and archdoc stopping is noticed (the band below) — and, when it is back, gone.
+  const { down } = useConnection()
+  useEffect(() => {
+    if (id) return
+    const look = () => {
+      if (document.hidden) return
+      home.get().then(
+        (d) => {
+          reached()
+          setData(d)
+          setError(undefined)
+        },
+        (e: Error) => (unanswered(e) ? unreachable() : setError(e)),
+      )
+    }
+    const t = setInterval(look, 5000)
+    document.addEventListener('visibilitychange', look)
+    return () => {
+      clearInterval(t)
+      document.removeEventListener('visibilitychange', look)
+    }
+  }, [home, id])
+  const forget = useMemo(
+    () => async (p: HomePlace) => {
+      await home.forget(p.id)
+      setData((d) => d && { ...d, places: d.places.filter((x) => x.id !== p.id) })
+    },
+    [home],
+  )
 
   const place = data?.places.find((p) => p.id === id)
   const source = useMemo(() => (place && place.kind !== 'missing' ? home.open(place) : undefined), [home, place])
@@ -59,5 +92,15 @@ export function HomeSite({ home, Repository }: { home: Homes; Repository: Compon
       </SourceProvider>
     )
   }
-  return <Library data={data} error={error} missing={!!id} onOpen={(p) => open(p)} onHome={() => goTo('/')} />
+  return (
+    <Library
+      data={data}
+      error={down ? undefined : error}
+      missing={!!id}
+      band={down ? <Band n={downNotice(down, 'local')} /> : undefined}
+      onOpen={(p) => open(p)}
+      onForget={forget}
+      onHome={() => goTo('/')}
+    />
+  )
 }

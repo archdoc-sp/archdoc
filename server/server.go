@@ -72,6 +72,9 @@ func update(ctx context.Context, root string, r serve.Run) (serve.Outcome, error
 	if r.Explain {
 		o.Explain = &archdoc.ExplainOptions{Consent: agree}
 	}
+	if r.Interpret {
+		o.Interpret = &archdoc.InterpretOptions{Consent: agree}
+	}
 	g, err := archdoc.Generate(ctx, root, o)
 	if errors.Is(err, archdoc.ErrStopped) {
 		return serve.Outcome{}, serve.ErrStopped

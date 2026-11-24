@@ -191,20 +191,26 @@ func busyHere() []Busy {
 	list, _ := recent.List()
 	out := []Busy{}
 	for _, p := range list {
-		// The place itself — a repository, even one being documented for the first time — and, for a
-		// folder of them, each repository in it.
-		roots := []string{p.Path}
-		if !system.IsRepo(p.Path) {
-			if sys, err := system.Read(p.Path); err == nil {
-				for _, r := range sys.Repos {
-					roots = append(roots, r.Root)
-				}
+		out = append(out, busyIn(p)...)
+	}
+	return out
+}
+
+// busyIn is each repository of a place this process is updating now: the place itself — a
+// repository, even one being documented for the first time — and, for a folder of them, each one.
+func busyIn(p recent.Place) []Busy {
+	roots := []string{p.Path}
+	if !system.IsRepo(p.Path) {
+		if sys, err := system.Read(p.Path); err == nil {
+			for _, r := range sys.Repos {
+				roots = append(roots, r.Root)
 			}
 		}
-		for _, root := range roots {
-			if b, ok := store.Running(root); ok && b.PID == os.Getpid() {
-				out = append(out, Busy{Name: filepath.Base(root), By: b.By, Doing: b.Doing, Since: b.Since})
-			}
+	}
+	var out []Busy
+	for _, root := range roots {
+		if b, ok := store.Running(root); ok && b.PID == os.Getpid() {
+			out = append(out, Busy{Name: filepath.Base(root), By: b.By, Doing: b.Doing, Since: b.Since})
 		}
 	}
 	return out

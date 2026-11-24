@@ -2076,6 +2076,32 @@ button.runs-row:hover {
   cursor: default;
   opacity: 0.75;
 }
+.home-card-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.home-card-wrap > .home-card {
+  flex: 1 1 auto;
+}
+.home-forget {
+  align-self: flex-end;
+  font-size: var(--t-small);
+}
+.home-forget-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-box);
+  background: var(--panel);
+  font-size: var(--t-small);
+}
+.home-forget-ask > span:first-child {
+  flex: 1 1 100%;
+}
 .home-thumb {
   align-self: start;
   display: grid;

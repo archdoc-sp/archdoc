@@ -10,7 +10,7 @@ import { TruthMark } from '../ui/marks'
 import type { MarkKind } from '../ui/markInfo'
 import { MarkGlyph } from '../ui/markInfo'
 import { useParent } from './parent'
-import { UpdateButton, EnrichWithAI } from './Update'
+import { UpdateButton, EnrichWithAI, enrichEvent } from './Update'
 import { copyText } from './copy'
 import { loadedAt, useUpdating } from './updating'
 
@@ -96,7 +96,22 @@ export function TopBar(props: {
     const t = setTimeout(() => setToast(null), 2600)
     return () => clearTimeout(t)
   }, [toast])
-  useEffect(() => setWithAI(false), [open])
+  // A page that says it is not explained opens Enrich with AI here; any other opening shows the menu.
+  const wantAI = useRef(false)
+  useEffect(() => {
+    setWithAI(wantAI.current)
+    wantAI.current = false
+  }, [open])
+  useEffect(() => {
+    if (!can.update) return
+    const on = () => {
+      wantAI.current = true
+      setOpen('status')
+      setWithAI(true)
+    }
+    window.addEventListener(enrichEvent, on)
+    return () => window.removeEventListener(enrichEvent, on)
+  }, [can.update])
 
   // Where you are: the repository, the section, and the page or level inside it.
   const section = sectionOf(route.screen)

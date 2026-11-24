@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/cruzambrociogl/archdoc/internal/recent"
+	"github.com/cruzambrociogl/archdoc/internal/system"
 )
 
 // Home lists what this machine remembers, serves each place under /at/{id}/, and counts what
@@ -86,5 +87,27 @@ func TestHomeServesEveryRememberedPlace(t *testing.T) {
 		if p.ID == repoID && p.Repos[0].Since != 0 {
 			t.Errorf("after opening, since %d", p.Repos[0].Since)
 		}
+	}
+
+	// Remove from the list: behind the gate; the list only — the repository's history stays.
+	forget := `{"id":"` + repoID + `"}`
+	if rec := do("POST", "/api/home/forget", forget, nil); rec.Code != http.StatusForbidden {
+		t.Errorf("removing without the gate: %d", rec.Code)
+	}
+	gate := map[string]string{"Origin": "http://localhost:7474", TokenHeader: session.Token}
+	if rec := do("POST", "/api/home/forget", forget, gate); rec.Code != http.StatusOK {
+		t.Fatalf("removing: %d %s", rec.Code, rec.Body)
+	}
+	if places := home(); len(places) != 1 || places[0].ID != sysID {
+		t.Errorf("after removing: %+v", places)
+	}
+	if rec := do("GET", "/at/"+repoID+"/api/summary", "", nil); rec.Code != http.StatusNotFound {
+		t.Errorf("a removed place is still served: %d", rec.Code)
+	}
+	if !system.IsRepo(repoRoot) {
+		t.Error("removing it from the list touched the repository")
+	}
+	if rec := do("POST", "/api/home/forget", forget, gate); rec.Code != http.StatusNotFound {
+		t.Errorf("removing it again: %d", rec.Code)
 	}
 }

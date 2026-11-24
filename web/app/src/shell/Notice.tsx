@@ -4,6 +4,7 @@ import type { Summary, Version } from '../api'
 import { notAnswering } from '../api'
 import { retryFailed, useConnection } from '../connection'
 import { aiFailure } from '../screens/Ask'
+import type { Capabilities } from '../source'
 import { useCapabilities, useSource } from '../source'
 import { loadedAt, useUpdating } from './updating'
 
@@ -33,6 +34,27 @@ const glyphs = { warn: '!', info: 'i', changed: 'Δ' }
 const time = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 
+/**
+ * Nothing answers (§4.8). On this machine that means archdoc stopped — q or Ctrl-C in its terminal,
+ * or the terminal closed (the platform's local-version.md §4): run it again, and the page, still
+ * readable, reconnects on its own.
+ */
+export function downNotice(down: { since: number; offline: boolean }, place: Capabilities['place']): Notice {
+  const since = time(down.since)
+  const still = 'This page keeps working with what it already loaded. Pages not opened yet wait for it.'
+  if (down.offline)
+    return { id: 'offline', glyph: 'warn', what: `You’re offline since ${since}.`, still, todo: 'It reconnects on its own when the network is back.', acts: [{ label: 'Try now', on: retryFailed, primary: true }], fold: true }
+  return {
+    id: 'down',
+    glyph: 'warn',
+    what: place === 'local' ? `archdoc stopped at ${since}.` : `${notAnswering[place][0].toUpperCase()}${notAnswering[place].slice(1)} since ${since}.`,
+    still: place === 'hosted' ? `The problem is on archdoc’s side, not yours. ${still}` : still,
+    todo: place === 'local' ? 'Run archdoc in a terminal: this page reconnects on its own.' : 'Nothing to do here; it tries again on its own.',
+    acts: [{ label: 'Try now', on: retryFailed, primary: true }],
+    fold: true,
+  }
+}
+
 /** The one notice that matters most now: the connection, then a newer version, then the host's. */
 export function NoticeBand({ summary }: { summary: Summary }) {
   const can = useCapabilities()
@@ -48,26 +70,7 @@ export function NoticeBand({ summary }: { summary: Summary }) {
   const dismiss = (id: string) => () => setDismissed((d) => [...d, id])
 
   const notices: Notice[] = []
-  if (down) {
-    const since = time(down.since)
-    const still = 'This page keeps working with what it already loaded. Pages not opened yet wait for it.'
-    notices.push(
-      down.offline
-        ? { id: 'offline', glyph: 'warn', what: `You’re offline since ${since}.`, still, todo: 'It reconnects on its own when the network is back.', acts: [{ label: 'Try now', on: retryFailed, primary: true }], fold: true }
-        : {
-            id: 'down',
-            glyph: 'warn',
-            what: `${can.place === 'published' ? 'This site isn’t answering' : notAnswering[can.place]} since ${since}.`,
-            still: can.place === 'hosted' ? `The problem is on archdoc’s side, not yours. ${still}` : still,
-            todo:
-              can.place === 'local'
-                ? 'Start it again in a terminal: archdoc, in the project’s folder. This page reconnects on its own.'
-                : 'Nothing to do here; it tries again on its own.',
-            acts: [{ label: 'Try now', on: retryFailed, primary: true }],
-            fold: true,
-          },
-    )
-  }
+  if (down) notices.push(downNotice(down, can.place))
   if (busy) {
     // Two updates at once (surface-spec §11.5): this page waits for the one running, and says so.
     notices.push({
@@ -128,7 +131,7 @@ export function NoticeBand({ summary }: { summary: Summary }) {
   return top ? <Band key={top.id} n={top} /> : null
 }
 
-function Band({ n }: { n: Notice }) {
+export function Band({ n }: { n: Notice }) {
   const [open, setOpen] = useState(!n.fold)
   return (
     <div className="page-notice" role="status" aria-live="polite">

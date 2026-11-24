@@ -49,6 +49,7 @@ func TestMistakesAreUsageErrorsThatSayWhatToDo(t *testing.T) {
 		// A command the app does now says where its work went.
 		{[]string{"show", ".", "db"}, "open the part, route or file in the app"},
 		{[]string{"label", "."}, "Enrich with AI"},
+		{[]string{"interpret", "."}, "Explain the whole system"},
 		{[]string{"library"}, "run archdoc on its own"},
 		{[]string{"help", "history"}, "under Changes"},
 		// A path that is not there is not taken for a command.
@@ -76,7 +77,7 @@ func TestWritingCommandsNeedAPath(t *testing.T) {
 	os.Chdir(dir)
 	defer os.Chdir(wd)
 	os.WriteFile("app.py", []byte("print('hi')\n"), 0o644)
-	for _, c := range []string{"generate", "interpret"} {
+	for _, c := range []string{"generate"} {
 		_, code, err := cli(t, c)
 		if code != 2 || !strings.Contains(err.Error(), "needs one") {
 			t.Errorf("%s with no path: exit %d, %v", c, code, err)
@@ -117,31 +118,6 @@ func TestTheFirstRunCreatesTheCorrectionsFile(t *testing.T) {
 	}
 	if strings.Contains(out, "Wrote .archdoc/") {
 		t.Errorf("said again what .archdoc/ is:\n%s", out)
-	}
-}
-
-// A paid run is never sent with no one to ask and no --yes, and a dry run shows the request and
-// writes nothing — whatever key is set. Nothing here reaches the network.
-func TestPaidRunsAskFirstAndDryRunsWriteNothing(t *testing.T) {
-	t.Setenv("ANTHROPIC_API_KEY", "not-a-real-key")
-	root := copyFixture(t, "gateway")
-
-	_, code, err := cli(t, "interpret", root)
-	if code != 2 || !strings.Contains(err.Error(), "--yes") {
-		t.Errorf("interpret with no one to ask: exit %d, %v", code, err)
-	}
-	out, code, _ := cli(t, "interpret", root, "--dry-run")
-	if code != 0 || !strings.Contains(out, "[system]") || !strings.Contains(out, "Nothing sent, nothing written") {
-		t.Errorf("interpret --dry-run: exit %d\n%s", code, out)
-	}
-	if _, err := os.Stat(filepath.Join(root, archdoc.DocsDir)); !os.IsNotExist(err) {
-		t.Error("a refused or dry run wrote the documentation")
-	}
-
-	t.Setenv("ANTHROPIC_API_KEY", "")
-	_, code, err = cli(t, "interpret", root, "--yes")
-	if code != 1 || !strings.Contains(err.Error(), "ANTHROPIC_API_KEY") {
-		t.Errorf("interpret with no key: exit %d, %v", code, err)
 	}
 }
 

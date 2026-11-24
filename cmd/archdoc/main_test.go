@@ -34,9 +34,9 @@ func TestRun(t *testing.T) {
 			wantErr: true,
 		},
 		{
-			name:      "a removed command is an error that says where it went",
-			args:      []string{"scan", t.TempDir()},
-			wantErr:   true,
+			name:    "a removed command is an error that says where it went",
+			args:    []string{"scan", t.TempDir()},
+			wantErr: true,
 		},
 		{
 			name:      "a folder with nothing to document says so, and opens the projects instead",

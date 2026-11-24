@@ -291,7 +291,7 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 	if x := o.Interpret; x != nil && !o.IndexOnly {
 		fp, _ := store.Fingerprint(m)
 		if prev, err := ReadInterpretation(facts.Root); err == nil && prev.Fingerprint == fp && !x.Again {
-			fmt.Fprintf(out, "already explained for this architecture (%s) — nothing sent; --again asks anew\n", InterpretationFile)
+			fmt.Fprintf(out, "already explained for this architecture (%s) — nothing sent\n", InterpretationFile)
 		} else {
 			if err := askInterpret(m, *x); err != nil {
 				return nil, err

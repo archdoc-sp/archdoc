@@ -4,7 +4,7 @@
 // And, given a second repository with none, the state without AI.
 //
 // By hand, not in CI — it needs a documented, explained repository and Chrome:
-//   archdoc interpret <a repository> --yes
+//   archdoc <a repository>, then in the app: Enrich with AI › Explain the whole system
 //   archdoc serve <that repository> --port 7491
 //   [archdoc serve <a repository never explained> --port 7492]
 //   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new \

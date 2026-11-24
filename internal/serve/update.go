@@ -21,7 +21,8 @@ import (
 // read from the lock the run holds (store.Take); and updating from the app, which writes only what
 // generate writes.
 //
-// Two updates (decisions, 23 Oct): Update — free, offline, one click — and Update with AI, which
+// Two updates (decisions, 23 Oct): Update — free, offline, one click — and Enrich with AI (labels,
+// what each part does, and since 23 Nov the whole system explained), which
 // first shows what each paid run would send and roughly what it costs, from a dry run of the same
 // pipeline, and sends only after the person agrees. What they agreed to is a ceiling: a run that
 // would send more requests, or cost much more, than they were shown stops before sending.
@@ -34,8 +35,9 @@ type Updater func(ctx context.Context, root string, r Run) (Outcome, error)
 
 // Run is one update the app asks for.
 type Run struct {
-	// Label and Explain ask a model, each only if Agree agrees to what it would send.
-	Label, Explain bool
+	// Label and Explain ask a model, each only if Agree agrees to what it would send; Interpret
+	// explains the whole system, the same way.
+	Label, Explain, Interpret bool
 	// DryRun puts each paid run to Agree and stops with ErrStopped: nothing sent, nothing written.
 	DryRun bool
 	Agree  func(Ask) error
@@ -48,7 +50,7 @@ type Run struct {
 
 // Ask is what one paid run would send, as Agree is shown it.
 type Ask struct {
-	What     string  `json:"what"` // "label" or "explain"
+	What     string  `json:"what"` // "label", "explain" or "interpret"
 	Model    string  `json:"model"`
 	Sends    string  `json:"sends"`
 	Requests int     `json:"requests"`
@@ -126,12 +128,16 @@ func (s *Server) updating(w http.ResponseWriter, r *http.Request) {
 
 // update is the body of both actions: which paid runs, and — to start one — what was agreed to.
 type update struct {
-	Label   bool           `json:"label"`
-	Explain bool           `json:"explain"`
-	Agreed  map[string]Ask `json:"agreed"`
+	Label     bool           `json:"label"`
+	Explain   bool           `json:"explain"`
+	Interpret bool           `json:"interpret"`
+	Agreed    map[string]Ask `json:"agreed"`
 	// Docs also writes the documents into the repository — the Documents screen's button.
 	Docs bool `json:"docs"`
 }
+
+// ai is whether the update asks a model anything.
+func (u update) ai() bool { return u.Label || u.Explain || u.Interpret }
 
 // previewUpdate says what an update with AI would send and roughly cost: a dry run of the
 // pipeline, so what is shown is built by the same functions the requests would be.
@@ -141,13 +147,13 @@ func (s *Server) previewUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body update
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || !(body.Label || body.Explain) {
-		refuse(w, http.StatusBadRequest, "the body asks for neither labels nor explanations")
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || !body.ai() {
+		refuse(w, http.StatusBadRequest, "the body asks for no labels, explanations or interpretation")
 		return
 	}
 	asks := []Ask{}
 	agree := func(a Ask) error { asks = append(asks, a); return nil }
-	_, err := s.update(r.Context(), s.root, Run{Label: body.Label, Explain: body.Explain, DryRun: true, Agree: agree, Log: io.Discard})
+	_, err := s.update(r.Context(), s.root, Run{Label: body.Label, Explain: body.Explain, Interpret: body.Interpret, DryRun: true, Agree: agree, Log: io.Discard})
 	if err != nil && !errors.Is(err, ErrStopped) {
 		fail(w, err)
 		return
@@ -167,7 +173,7 @@ func (s *Server) startUpdate(w http.ResponseWriter, r *http.Request) {
 		refuse(w, http.StatusBadRequest, "the body is not an update")
 		return
 	}
-	ai := body.Label || body.Explain
+	ai := body.ai()
 	if ai && strings.TrimSpace(os.Getenv(keyVar)) == "" {
 		refuse(w, http.StatusBadRequest, keyVar+" isn’t set where archdoc was started — set it in a terminal, then run archdoc restart there")
 		return
@@ -196,8 +202,8 @@ func (s *Server) startUpdate(w http.ResponseWriter, r *http.Request) {
 func (s *Server) runUpdate(body update, started time.Time) {
 	var log bytes.Buffer
 	agree := func(a Ask) error { return withinAgreed(a, body.Agreed[a.What]) }
-	out, err := s.update(context.Background(), s.root, Run{Label: body.Label, Explain: body.Explain, Docs: body.Docs, Agree: agree, Log: &syncWriter{w: &log}})
-	end := &finished{AI: body.Label || body.Explain, Started: started, Finished: time.Now(), Version: out.Version, Changed: out.Changed, Log: tail(log.String(), 40)}
+	out, err := s.update(context.Background(), s.root, Run{Label: body.Label, Explain: body.Explain, Interpret: body.Interpret, Docs: body.Docs, Agree: agree, Log: &syncWriter{w: &log}})
+	end := &finished{AI: body.ai(), Started: started, Finished: time.Now(), Version: out.Version, Changed: out.Changed, Log: tail(log.String(), 40)}
 	if err != nil {
 		end.Error = err.Error()
 	}

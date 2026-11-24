@@ -76,6 +76,32 @@ func newHome(up Updater, stop func()) http.Handler {
 		}
 		send(w, map[string]any{"opened": body.ID})
 	}))
+	// Remove from the list (docs: the platform's local-version.md §6): the list only — the folder's
+	// .archdoc/ stays, and archdoc <path> brings it back. Not while the app is updating it.
+	mux.HandleFunc("/api/home/forget", gated(token, func(w http.ResponseWriter, r *http.Request) {
+		var body struct{ ID string }
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			refuse(w, http.StatusBadRequest, "the body names no place")
+			return
+		}
+		p, ok := placeOf(body.ID)
+		if !ok {
+			notFound(w, "no such place")
+			return
+		}
+		if busy := busyIn(p); len(busy) > 0 {
+			refuse(w, http.StatusConflict, busy[0].Name+" is being updated — remove it once that ends")
+			return
+		}
+		if err := recent.Forget(p.Path); err != nil {
+			fail(w, err)
+			return
+		}
+		mu.Lock()
+		delete(places, body.ID)
+		mu.Unlock()
+		send(w, map[string]any{"forgotten": body.ID})
+	}))
 	mux.HandleFunc("/at/{id}/", func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 		mu.Lock()

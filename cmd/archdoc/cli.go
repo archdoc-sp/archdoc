@@ -91,14 +91,6 @@ func init() {
 		{"serve", "<path>", "serve the app for one documented repository, apart from this machine's archdoc",
 			"For developing archdoc: serves the app for one repository, or a folder of them as one system, on the port\n" +
 				"given. Ctrl-C stops it. A person runs archdoc <path> instead.", groupHidden, serveCommand},
-		// Until Enrich with AI in the app can explain the whole system, which replaces it.
-		{"interpret", "<path>", "ask Claude to explain the whole system: features, scenarios, a review",
-			"Two requests to Haiku: one groups what archdoc found by rule into features, concepts and areas; one writes\n" +
-				"what the system is, a few key scenarios, a review and a note on each diagram — every claim citing facts.\n" +
-				"Names and structure only, never code. Says what it will send and should cost (about 1¢ for a large\n" +
-				"repository) and asks first; --dry-run prints both requests. Keeps the result in .archdoc/interpretation.json,\n" +
-				"and asks nothing again until the architecture changes. Needs ANTHROPIC_API_KEY.",
-			groupHidden, interpret},
 		{"version", "", "which version this is", "", groupUse, func(e env, _ []string) error { return version(e) }},
 		{"help", "[<command> | ci]", "this list, one command's flags, or the commands CI runs", "", groupUse, helpCommand},
 	}
@@ -107,15 +99,16 @@ func init() {
 // removed is each command the app now does, and where its work went: typed from habit or an old
 // guide, it says so instead of "unknown command".
 var removed = map[string]string{
-	"library": "run archdoc on its own: it opens every project on this machine",
-	"home":    "run archdoc on its own: it opens every project on this machine",
-	"init":    "archdoc <path> creates .archdoc/rules.yaml, where corrections go, the first time",
-	"scan":    "archdoc <path> reads it — free and offline — and opens what it found",
-	"show":    "run archdoc <path> and open the part, route or file in the app; a coding agent asks through archdoc mcp",
-	"history": "run archdoc <path>: every version is in the app, under Changes",
-	"runs":    "run archdoc <path>: every run that used the network is in the app, under What left this machine",
-	"label":   "run archdoc <path>, then Enrich with AI in the app",
-	"explain": "run archdoc <path>, then Enrich with AI in the app",
+	"library":   "run archdoc on its own: it opens every project on this machine",
+	"home":      "run archdoc on its own: it opens every project on this machine",
+	"init":      "archdoc <path> creates .archdoc/rules.yaml, where corrections go, the first time",
+	"scan":      "archdoc <path> reads it — free and offline — and opens what it found",
+	"show":      "run archdoc <path> and open the part, route or file in the app; a coding agent asks through archdoc mcp",
+	"history":   "run archdoc <path>: every version is in the app, under Changes",
+	"runs":      "run archdoc <path>: every run that used the network is in the app, under What left this machine",
+	"label":     "run archdoc <path>, then Enrich with AI in the app",
+	"explain":   "run archdoc <path>, then Enrich with AI in the app",
+	"interpret": "run archdoc <path>, then Enrich with AI in the app: Explain the whole system",
 }
 
 func lookupCommand(name string) (command, bool) {
@@ -130,8 +123,8 @@ func lookupCommand(name string) (command, bool) {
 // errHelped ends a command that printed its help: nothing failed.
 var errHelped = errors.New("help shown")
 
-// errStopped ends a command that stopped on purpose — a dry run, or a "no" to sending — with
-// nothing written: nothing failed. The engine's own, so a stop it passes back is recognised.
+// errStopped ends a command that stopped on purpose — a "no" to stopping a busy archdoc — with
+// nothing done: nothing failed. The engine's own, so a stop it passes back is recognised.
 var errStopped = archdoc.ErrStopped
 
 // usageError is a command used wrongly: exit code 2, and a pointer to its help.
@@ -293,9 +286,6 @@ func commandHelp(out io.Writer, fs *flag.FlagSet) {
 	fmt.Fprintf(out, "usage: archdoc %s %s [flags]\n\n%s.\n", c.name, c.args, strings.ToUpper(c.summary[:1])+c.summary[1:])
 	if c.about != "" {
 		fmt.Fprintf(out, "\n%s\n", c.about)
-	}
-	if c.name == "interpret" {
-		fmt.Fprintf(out, "\nEvery request is logged with what it cost: the app's What left this machine shows it as sent.\n")
 	}
 	var lines [][2]string
 	fs.VisitAll(func(f *flag.Flag) {

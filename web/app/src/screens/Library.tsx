@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useState } from 'react'
 import type { HomePlace, HomeRepo, HomeResponse } from '../api'
 import { movedOn } from '../api'
@@ -21,7 +22,16 @@ const stale = (p: HomePlace) => (p.repos ?? []).some((r) => movedOn(r.commit, r.
  * whether the code has moved on since its docs, what couldn't be resolved, and when it last changed.
  * A card opens its place, where it is updated.
  */
-export function Library(props: { data?: HomeResponse; error?: Error; missing?: boolean; onOpen: (p: HomePlace) => void; onHome: () => void }) {
+export function Library(props: {
+  data?: HomeResponse
+  error?: Error
+  missing?: boolean
+  /** The notice above the list: archdoc stopped. */
+  band?: ReactNode
+  onOpen: (p: HomePlace) => void
+  onForget: (p: HomePlace) => Promise<void>
+  onHome: () => void
+}) {
   const [adding, setAdding] = useState(false)
   const places = props.data?.places ?? []
   return (
@@ -33,6 +43,7 @@ export function Library(props: { data?: HomeResponse; error?: Error; missing?: b
           </span>
         </nav>
       </WebsiteBar>
+      {props.band}
       <main className="shell-main page">
         <div className="reading wide home">
           {props.error ? (
@@ -54,7 +65,7 @@ export function Library(props: { data?: HomeResponse; error?: Error; missing?: b
               {(adding || !places.length) && <OpenAFolder />}
               <div className="home-cards">
                 {places.map((p) => (
-                  <Card key={p.id} p={p} onOpen={() => props.onOpen(p)} />
+                  <Card key={p.id} p={p} onOpen={() => props.onOpen(p)} onForget={() => props.onForget(p)} />
                 ))}
               </div>
             </>
@@ -108,8 +119,8 @@ function OpenAFolder() {
   )
 }
 
-/** One place: what it is, where it is, and a line per repository. */
-function Card({ p, onOpen }: { p: HomePlace; onOpen: () => void }) {
+/** One place: what it is, where it is, a line per repository — and Remove from the list. */
+function Card({ p, onOpen, onForget }: { p: HomePlace; onOpen: () => void; onForget: () => Promise<void> }) {
   const repos = p.repos ?? []
   const last = [...repos].sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
   const body = (
@@ -136,12 +147,58 @@ function Card({ p, onOpen }: { p: HomePlace; onOpen: () => void }) {
       </div>
     </>
   )
-  return p.kind === 'missing' ? (
-    <div className="home-card gone">{body}</div>
-  ) : (
-    <button className="home-card" onClick={onOpen} aria-label={`${p.name} — open it`}>
-      {body}
-    </button>
+  return (
+    <div className="home-card-wrap">
+      {p.kind === 'missing' ? (
+        <div className="home-card gone">{body}</div>
+      ) : (
+        <button className="home-card" onClick={onOpen} aria-label={`${p.name} — open it`}>
+          {body}
+        </button>
+      )}
+      <Forget name={p.name} gone={p.kind === 'missing'} onForget={onForget} />
+    </div>
+  )
+}
+
+/**
+ * Remove from the list (the platform's local-version.md §6): the list only — the folder's .archdoc/
+ * stays, and archdoc <path> there brings it back. Asked once, on the card, before it goes.
+ */
+function Forget({ name, gone, onForget }: { name: string; gone: boolean; onForget: () => Promise<void> }) {
+  const [state, setState] = useState<{ asking?: boolean; busy?: boolean; error?: string }>({})
+  if (!state.asking)
+    return (
+      <button className="link-btn home-forget" onClick={() => setState({ asking: true })}>
+        Remove from the list
+      </button>
+    )
+  return (
+    <div className="home-forget-ask" role="group" aria-label={`Remove ${name} from the list`}>
+      <span>
+        {gone
+          ? `Remove ${name} from the list?`
+          : `Remove ${name} from the list? Its .archdoc/ stays in the folder; archdoc . there brings it back.`}
+      </span>
+      <button
+        className="btn btn-ink"
+        disabled={state.busy}
+        onClick={() => {
+          setState({ asking: true, busy: true })
+          onForget().catch((e: unknown) => setState({ asking: true, error: e instanceof Error ? e.message : String(e) }))
+        }}
+      >
+        Remove
+      </button>
+      <button className="link-btn" onClick={() => setState({})}>
+        Cancel
+      </button>
+      {state.error && (
+        <span className="pop-note" role="alert">
+          {state.error}
+        </span>
+      )}
+    </div>
   )
 }
 
