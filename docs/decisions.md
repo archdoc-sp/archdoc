@@ -1778,3 +1778,14 @@ and `semantic.ExplainModel` are Haiku; Sonnet stays a caller's choice. The one g
 undescribed where Sonnet wrote a line unasked — is answered in the label prompt, which now asks for every
 actor too; not measured again (a paid run).
 → `internal/semantic/semantic.go`; `TestTokensAreReportedFromTheResponse` (the default's price); README's status example
+
+**2026-11-24 — EnhanceModel: descriptions and parts on a model alone**
+For the platform writing all three (its `docs/local-version.md` §15.4): its worker explains from the
+model the sandboxed engine wrote, holding the key and never the code, so labels and parts need a
+model-only door, as the whole system has `Interpret`. `EnhanceModel(ctx, m, EnhanceOptions)` runs
+Generate's label and explain steps on `m` — the same plans, Consents, checks and per-request pricing —
+and returns the model, a `Memory` (the label and part memories, opaque JSON the caller keeps per
+project) and the `Enhancement`. The model arrives with `rules.yaml` applied, where Generate applies rules
+after labels: so `unruled` drops any operation over a value whose provenance is the rules — a person's
+correction still wins.
+→ `enhance.go`; `TestEnhanceModelWritesOnAModelAlone`

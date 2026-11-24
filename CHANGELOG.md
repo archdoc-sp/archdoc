@@ -6,6 +6,10 @@ what is different for a user.
 
 ## Unreleased
 
+- **`EnhanceModel`**: descriptions and what each part does written on a model alone, where the
+  repository is not — what a service holding the key, and never the code, runs. The same requests and
+  checks as Generate's; what was answered comes back as a `Memory` to keep per project, so a later
+  version asks only about what changed; a value from `rules.yaml` is never written over.
 - **Descriptions and what each part does are written by Haiku**, like the whole system since 18 Nov —
   measured against Sonnet on three repositories, they read alike at about a twentieth of the price
   (Immich's 155 parts: about 4¢). Sonnet stays a choice (`LabelOptions.Model`, `ExplainOptions.Model`).

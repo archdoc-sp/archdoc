@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"github.com/cruzambrociogl/archdoc"
+	"github.com/cruzambrociogl/archdoc/internal/core"
 	"github.com/cruzambrociogl/archdoc/internal/semantic"
 )
 
@@ -358,5 +359,99 @@ func TestExplainAgainAsksEveryPartAnew(t *testing.T) {
 	}
 	if !list[0].At.After(list[1].At) && !list[0].At.Equal(list[1].At) {
 		t.Errorf("not newest first: %v, then %v", list[0].At, list[1].At)
+	}
+}
+
+// EnhanceModel: descriptions and what each part does on a model alone, as the platform's worker runs
+// it. What it answered comes back as a memory: given again with the same model, it is applied with no
+// request. A value from rules.yaml is never written over.
+func TestEnhanceModelWritesOnAModelAlone(t *testing.T) {
+	root := shop(t)
+	if _, err := archdoc.Generate(context.Background(), root, archdoc.GenerateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	m, ok, err := archdoc.CommittedModel(root)
+	if err != nil || !ok {
+		t.Fatal("no model", err)
+	}
+	var app, ruled string
+	for i, n := range m.Nodes {
+		if n.Kind == core.Application && app == "" {
+			app = n.ID
+		} else if n.Kind != archdoc.Component && ruled == "" && n.ID != app {
+			ruled = n.ID
+			m.Nodes[i].Description, m.Nodes[i].DescProv = "Set by a person.", archdoc.Provenance{Origin: "rules", File: ".archdoc/rules.yaml", Line: 3}
+		}
+	}
+
+	var mu sync.Mutex
+	asked := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/chat/completions" {
+			http.NotFound(w, r)
+			return
+		}
+		var body struct{ Messages []struct{ Content string } }
+		json.NewDecoder(r.Body).Decode(&body)
+		mu.Lock()
+		asked++
+		mu.Unlock()
+		answer := `{"sentences":[{"text":"It answers the shop's requests.","cites":["F1"]}]}`
+		if strings.HasPrefix(body.Messages[0].Content, "You label") {
+			answer = `{"operations":[{"kind":"set_description","target":"` + app + `","to":"","value":"Serves the shop."},` +
+				`{"kind":"set_description","target":"` + ruled + `","to":"","value":"A model's guess."}]}`
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]any{
+			"choices": []map[string]any{{"message": map[string]any{"role": "assistant", "content": answer}, "finish_reason": "stop"}},
+			"usage":   map[string]any{"prompt_tokens": 300, "completion_tokens": 20}})
+	}))
+	defer srv.Close()
+	t.Setenv(semantic.LocalURLVar, srv.URL+"/v1")
+	t.Setenv(semantic.LocalModelVar, "fake-local")
+	yes := func(archdoc.Request) error { return nil }
+	desc := func(m archdoc.Model, id string) (string, string) {
+		for _, n := range m.Nodes {
+			if n.ID == id {
+				return n.Description, string(n.DescProv.Origin)
+			}
+		}
+		return "", ""
+	}
+
+	out, mem, e, err := archdoc.EnhanceModel(context.Background(), m, archdoc.EnhanceOptions{
+		Label: &archdoc.LabelOptions{Consent: yes}, Explain: &archdoc.ExplainOptions{Consent: yes}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d, o := desc(out, app); d != "Serves the shop." || o != "model" {
+		t.Errorf("the description: %q from %q", d, o)
+	}
+	if d, o := desc(out, ruled); d != "Set by a person." || o != "rules" {
+		t.Errorf("a person's correction was written over: %q from %q", d, o)
+	}
+	if len(out.Explanations) == 0 || len(mem.Labels) == 0 || len(mem.Parts) == 0 {
+		t.Fatalf("explanations %d, memory %d + %d bytes", len(out.Explanations), len(mem.Labels), len(mem.Parts))
+	}
+	if e.Where != "local" || e.Descriptions != 1 || e.Parts != len(out.Explanations) || e.Cost != 0 || !e.CostKnown || e.At.IsZero() {
+		t.Errorf("the enhancement: %+v", e)
+	}
+	first := asked
+
+	// The next version, the same architecture: everything remembered, nothing asked.
+	mu.Lock()
+	asked = 0
+	mu.Unlock()
+	again, _, e2, err := archdoc.EnhanceModel(context.Background(), m, archdoc.EnhanceOptions{
+		Explain: &archdoc.ExplainOptions{Consent: yes}, Memory: mem})
+	if err != nil || asked != 0 || first == 0 {
+		t.Fatalf("asked %d (first %d), %v", asked, first, err)
+	}
+	if d, _ := desc(again, app); d != "Serves the shop." || len(again.Explanations) != len(out.Explanations) || e2.Parts != 0 {
+		t.Errorf("remembered: %q, %d explanations, %+v", d, len(again.Explanations), e2)
+	}
+
+	if _, _, _, err := archdoc.EnhanceModel(context.Background(), m, archdoc.EnhanceOptions{}); !errors.Is(err, archdoc.ErrNothingToEnhance) {
+		t.Errorf("asked for nothing: %v", err)
 	}
 }
