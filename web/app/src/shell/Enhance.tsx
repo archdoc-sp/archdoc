@@ -133,44 +133,20 @@ const Diamond = () => <span className="enh-diamond" aria-hidden="true" />
  * The button in the top bar. On this machine it opens everything AI does; elsewhere, given the
  * version's explanation, it says what was written and by which model.
  */
-export function EnhanceButton(props: { go: (r: Partial<Route>) => void; it?: Interpretation; open: boolean; onToggle: () => void; onClose: () => void }) {
+export function EnhanceButton(props: {
+  go: (r: Partial<Route>) => void
+  it?: Interpretation
+  version?: number | null
+  open: boolean
+  onToggle: () => void
+  onClose: () => void
+}) {
   const can = useCapabilities()
   const enhanced = useEnhanced()
   const updating = useUpdating()
 
-  if (!can.update) {
-    // Elsewhere: archdoc explains what it publishes. A version not yet explained has no button.
-    const by = props.it?.calls?.map((c) => c.model).find(Boolean)
-    if (!props.it || !by) return null
-    return (
-      <div className="pop-anchor enh-anchor">
-        <button className={`btn btn-outline enh-btn ${props.open ? 'on' : ''}`} onClick={props.onToggle} aria-expanded={props.open} aria-label={`Enhanced with AI by ${shortModel(by)}. Details`}>
-          <Diamond />
-          <span className="enh-label">
-            Enhanced · <span className="enh-model">{shortModel(by)}</span>
-          </span>
-        </button>
-        {props.open && (
-          <div className="pop enh-pop" role="dialog" aria-label="Enhanced with AI">
-            <PopHead title="Enhanced with AI" sign="dia" onClose={props.onClose} />
-            <p className="enh-strong">Enhanced with AI by {shortModel(by)} when this version was published.</p>
-            <div className="pop-q">What it wrote</div>
-            <ul className="enh-wrote">
-              <li>
-                <Diamond /> The whole system: what it’s for, {props.it.features.length} features, key scenarios, a review of {props.it.review?.length ?? 0} points
-              </li>
-            </ul>
-            <p className="enh-sub">archdoc explains every version it publishes. There is nothing to set up, choose or pay.</p>
-            <div className="pop-actions enh-actions">
-              <button className="btn btn-outline" onClick={props.onClose}>
-                Close
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-    )
-  }
+  const platform = usePlatformAI(props.version ?? null)
+  if (!can.update) return <PlatformButton ai={platform} it={props.it} version={props.version ?? null} open={props.open} onToggle={props.onToggle} onClose={props.onClose} />
 
   const face = faceOf(enhanced, updating)
   const p = progressOf(updating?.doing)
@@ -770,6 +746,207 @@ export function FirstNotice() {
           </>
         )}
       </div>
+    </div>
+  )
+}
+
+// ——— On the platform (local-version §15.5, §15.8) ———
+
+/** What the AI did with a version on the platform, as its endpoint says; for Admins and Owners, the month too. */
+export interface PlatformAI {
+  state: 'enhanced' | 'running' | 'month' | 'paused' | 'failed'
+  models?: string | null
+  at?: string | null
+  why?: string | null
+  month?: { spent: number; limit: number; used_up: boolean; resets: string; paused_until?: string | null }
+  can_explain?: boolean
+  back?: string
+}
+
+/** Opens Enhance with AI from anywhere on the page — the strip's Details. */
+export const enhanceEvent = 'archdoc:enhance-with-ai'
+export const openEnhance = () => window.dispatchEvent(new Event(enhanceEvent))
+
+const platformCache = new Map<string, { at: number; ai?: PlatformAI; listeners: Set<(a?: PlatformAI) => void> }>()
+
+/** A version's AI on the platform; undefined on this machine, on a published site, or until it is read. */
+export function usePlatformAI(version: number | null): PlatformAI | undefined {
+  const source = useSource()
+  const can = useCapabilities()
+  const key = String(version ?? 'latest')
+  const [ai, setAI] = useState<PlatformAI | undefined>(() => platformCache.get(key)?.ai)
+  useEffect(() => {
+    if (can.update || can.place !== 'hosted') return
+    let c = platformCache.get(key)
+    if (!c) {
+      c = { at: 0, listeners: new Set() }
+      platformCache.set(key, c)
+    }
+    const entry = c
+    entry.listeners.add(setAI)
+    const look = () =>
+      source
+        .get(`/api/ai/version${version ? `?version=${version}` : ''}`)
+        .then((r) => r.json())
+        .then(
+          (a: PlatformAI) => {
+            entry.ai = a
+            entry.at = Date.now()
+            entry.listeners.forEach((l) => l(a))
+          },
+          () => undefined,
+        )
+    if (Date.now() - entry.at > 2000) void look()
+    // Being written: asked again until it is done.
+    const t = window.setInterval(() => entry.ai?.state === 'running' && void look(), 5000)
+    return () => {
+      entry.listeners.delete(setAI)
+      clearInterval(t)
+    }
+  }, [can.update, can.place, source, key, version])
+  return ai
+}
+
+/** Why a version has no AI, in one sentence. */
+export function notEnhancedWhy(ai: PlatformAI): string {
+  const back = ai.back ?? ai.month?.resets
+  if (ai.state === 'month') return `the organisation’s AI for the month is used up${back ? `; back on ${day(back)}` : ''}.`
+  if (ai.state === 'paused') return `archdoc’s AI is paused for the day${back ? `; back at ${new Date(back).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}` : ''}.`
+  return `explaining this version failed${ai.why ? ` — ${ai.why.replace(/^not explained:\s*/, '')}` : ''}.`
+}
+
+const dollarsOf = (n: number) => `$${n.toFixed(2)}`
+
+/** The button on the platform: what the AI did with the version on screen, and Explain now for those who may. */
+function PlatformButton(props: { ai?: PlatformAI; it?: Interpretation; version: number | null; open: boolean; onToggle: () => void; onClose: () => void }) {
+  const can = useCapabilities()
+  const source = useSource()
+  const [asked, setAsked] = useState<{ sending?: boolean; error?: string; done?: boolean }>({})
+  const ai = props.ai
+  // Where the platform does not say — a published site — the explanation alone tells.
+  const state: PlatformAI['state'] | undefined = ai?.state ?? (props.it ? 'enhanced' : undefined)
+  if (!state) return null
+  const by = ai?.models?.split(', ')[0] || props.it?.calls?.map((c) => c.model).find(Boolean)
+  const manages = ai?.month !== undefined
+  const failedFace = state === 'failed' && manages
+  const quietNo = state === 'month' || state === 'paused' || (state === 'failed' && !manages)
+  const label =
+    state === 'enhanced' ? (
+      <>
+        Enhanced · <span className="enh-model">{shortModel(by)}</span>
+      </>
+    ) : state === 'running' ? (
+      'Enhancing…'
+    ) : failedFace ? (
+      'Enhancing failed'
+    ) : (
+      'Not enhanced'
+    )
+  const explainNow = async () => {
+    setAsked({ sending: true })
+    try {
+      await source.act('/api/ai/explain', { version: props.version })
+      setAsked({ done: true })
+      platformCache.forEach((c) => (c.at = 0))
+    } catch (e) {
+      setAsked({ error: message(e) })
+    }
+  }
+  return (
+    <div className="pop-anchor enh-anchor">
+      <button className={`btn btn-outline enh-btn ${failedFace ? 'enh-fail' : ''} ${props.open ? 'on' : ''}`} onClick={props.onToggle} aria-expanded={props.open}>
+        {failedFace ? <span className="enh-warn" aria-hidden="true">⚠</span> : quietNo ? <span className="enh-square" aria-hidden="true" /> : <Diamond />}
+        <span className="enh-label">{label}</span>
+        {state === 'running' && (
+          <span className="enh-bar" aria-hidden="true">
+            <span className="enh-ind" style={{ width: '30%' }} />
+          </span>
+        )}
+      </button>
+      {props.open && (
+        <div className="pop enh-pop" role="dialog" aria-label="Enhance with AI">
+          <PopHead title={state === 'enhanced' ? 'Enhanced with AI' : state === 'running' ? 'Being enhanced' : failedFace ? 'Enhancing failed' : 'Not enhanced'} sign={state === 'enhanced' ? 'dia' : 'none'} onClose={props.onClose} />
+          {state === 'enhanced' && (
+            <>
+              <p className="enh-strong">
+                Enhanced with AI by {shortModel(by)}
+                {ai?.at ? ` · ${day(ai.at)}` : ''}, when this version was {can.private ? 'published by CI' : 'documented'}.
+              </p>
+              <div className="pop-q">What it wrote</div>
+              <ul className="enh-wrote">
+                <li>
+                  <Diamond /> Descriptions of the parts, and what each part does
+                </li>
+                {props.it && (
+                  <li>
+                    <Diamond /> The whole system: what it’s for, {props.it.features.length} features, key scenarios, a review of {props.it.review?.length ?? 0} points
+                  </li>
+                )}
+              </ul>
+            </>
+          )}
+          {state === 'running' && <p className="enh-sub">What AI writes appears when it’s done. Everything proven is here already.</p>}
+          {(quietNo || failedFace) && (
+            <div className={failedFace ? 'enh-warning' : 'enh-box'} role={failedFace ? 'alert' : undefined}>
+              {failedFace && <span aria-hidden="true">⚠</span>}
+              <div>
+                <strong>{notEnhancedWhy(ai!)[0].toUpperCase() + notEnhancedWhy(ai!).slice(1)}</strong>
+                <span className="enh-sub">
+                  {state === 'failed' ? 'Nothing was written, and it cost nothing. ' : ''}
+                  {state === 'failed' && !manages && can.private ? 'An Admin or Owner can explain it now. ' : ''}
+                  Everything proven is here.
+                </span>
+              </div>
+            </div>
+          )}
+          {ai?.can_explain && !asked.done && (
+            <div className="enh-box enh-sends">
+              <span aria-hidden="true">⇥</span>
+              <span>
+                Sends this version’s names, paths and the code’s own summaries — no code — to Anthropic, from archdoc.
+                <span className="enh-sub">
+                  About 1¢ · under a minute · counted against the month <span className="enh-estimate">estimate</span>
+                </span>
+              </span>
+            </div>
+          )}
+          {ai?.month && (
+            <div className="enh-where">
+              <span className="enh-muted">This month</span>
+              <strong>
+                {dollarsOf(ai.month.spent)} of {dollarsOf(ai.month.limit)}
+              </strong>
+              <span className="enh-muted">
+                {ai.month.used_up ? `used up · back on ${day(ai.month.resets)}` : `${dollarsOf(Math.max(0, ai.month.limit - ai.month.spent))} left`}
+              </span>
+            </div>
+          )}
+          {!manages && (
+            <p className="enh-sub">
+              {can.private
+                ? 'archdoc explains every version CI publishes, and pays for it within the month. There is nothing to set up or choose.'
+                : 'archdoc explains every version it documents. There is nothing to set up, choose or pay.'}
+            </p>
+          )}
+          {asked.done && <p className="enh-sub">Asked: the version reads as being enhanced until it is done.</p>}
+          {asked.error && (
+            <p className="pop-note" role="alert">
+              {asked.error}
+            </p>
+          )}
+          <div className="pop-actions enh-actions">
+            <span className="enh-spacer" />
+            <button className="btn btn-outline" onClick={props.onClose}>
+              Close
+            </button>
+            {ai?.can_explain && !asked.done && (
+              <button className="btn btn-ink" disabled={asked.sending} onClick={explainNow}>
+                <Sparkle /> Explain now
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

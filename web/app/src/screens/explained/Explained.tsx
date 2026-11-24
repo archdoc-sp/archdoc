@@ -68,7 +68,7 @@ export function Cites({ ids, model, it, go }: { ids: string[]; model: Model; it:
  */
 export function NotExplained({ why, go, onFeatures }: { why?: string; go: Go; onFeatures?: boolean }) {
   const can = useCapabilities()
-  const plain = !why || /not explained —/.test(why) ? 'This version is not explained.' : why[0].toUpperCase() + why.slice(1) + (why.endsWith('.') ? '' : '.')
+  const plain = !why || /not explained —/.test(why) ? 'This version isn’t enhanced.' : why[0].toUpperCase() + why.slice(1) + (why.endsWith('.') ? '' : '.')
   return (
     <div className="not-explained" role="note">
       <TruthMark state="proven" />

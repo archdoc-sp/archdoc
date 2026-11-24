@@ -1793,3 +1793,17 @@ Two rules found building the platform's side: descriptions are asked for only wh
 and a label run then fills only what had none — a remembered description keeps its words. Otherwise every
 version would pay again, and new wording would change its fingerprint and make a version nothing caused.
 → `enhance.go`; `TestEnhanceModelWritesOnAModelAlone`, `TestEnhanceModelStoppedStillRecalls`
+
+**2026-11-24 — The button's platform states, and the strips**
+The platform's `docs/local-version.md` §15.7 step 5, from `design/Enhance with AI.dc.html` as §15.8 settled
+it. Off this machine the button reads the version's AI state through the Source (`/api/ai/version`,
+`usePlatformAI`, asked again every five seconds while it is being written): enhanced, running, *Not
+enhanced* (hollow square) for the month or the pause, and *Enhancing failed* (triangle) only where the
+answer carries the month — that is, for Admins and Owners; everyone else reads a failure as *Not
+enhanced*. Its popover: what was written and by which model; the reason; for Admins and Owners the month in
+one line and, when the answer allows, the estimate and *✦ Explain now* (`act('/api/ai/explain')`). No
+*Enhance again* there (§15.8). Where the platform says nothing — a published site — the explanation alone
+decides, as before. The notice band adds a status strip on the platform for a version without AI,
+*Details* opening the button (`enhanceEvent`); the website's repository page adds "main has moved on…"
+with *Document the latest*, from `Runs.head`. Notices may carry an `aside`; the local behind strip uses it.
+→ `web/app/src/shell/Enhance.tsx` (`PlatformButton`, `usePlatformAI`), `Notice.tsx`, `TopBar.tsx`, `Website.tsx`; `source.ts` (`Runs.head`)

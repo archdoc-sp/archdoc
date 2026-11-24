@@ -148,6 +148,11 @@ export interface Runs {
   openRepository(repo: HostedRepository): Source
   /** A repository's branches, by its link — to choose which to read. Rejects with a Refusal. */
   branches(link: string): Promise<Branches>
+  /**
+   * The commit a line of a public repository is at now, where the place can ask its host: so a page can
+   * say the branch moved on since the version it shows (local-version §15.8). Undefined when unknown.
+   */
+  head?(owner: string, name: string, at?: At): Promise<string | undefined>
 }
 
 /** A repository's branches as GitHub lists them: its default first, then the rest by name; more when there were too many to list. */

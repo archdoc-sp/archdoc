@@ -11,7 +11,7 @@ import type { MarkKind } from '../ui/markInfo'
 import { MarkGlyph } from '../ui/markInfo'
 import { useParent } from './parent'
 import { UpdateButton } from './Update'
-import { EnhanceButton } from './Enhance'
+import { EnhanceButton, enhanceEvent } from './Enhance'
 import { copyText } from './copy'
 import { loadedAt, useUpdating } from './updating'
 
@@ -77,6 +77,12 @@ export function TopBar(props: {
     }
   }, [open])
   useEffect(() => setOpen(null), [route.screen])
+  // The strip's Details opens Enhance with AI here (§15.8).
+  useEffect(() => {
+    const on = () => setOpen('enhance')
+    window.addEventListener(enhanceEvent, on)
+    return () => window.removeEventListener(enhanceEvent, on)
+  }, [])
 
   // Which version is on screen, and when it was made.
   const latest = props.versions.find((v) => v.id === s.latest_version)
@@ -304,7 +310,7 @@ export function TopBar(props: {
 
       {/* Enhance with AI: everything AI does, last of what belongs to the page (§14.9). */}
       <span className="enh-rule" aria-hidden="true" />
-      <EnhanceButton go={go} it={props.it} open={open === 'enhance'} onToggle={() => toggle('enhance')} onClose={() => setOpen(null)} />
+      <EnhanceButton go={go} it={props.it} version={route.v ?? null} open={open === 'enhance'} onToggle={() => toggle('enhance')} onClose={() => setOpen(null)} />
 
       <button className="icon-btn" onClick={props.onTheme} title={themeLabel[props.theme]} aria-label={themeLabel[props.theme]}>
         {themeGlyph[props.theme]}

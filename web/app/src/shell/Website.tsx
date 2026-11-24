@@ -115,7 +115,35 @@ function RepositoryPage(props: { owner: string; name: string; at?: At; runs: Run
   const versions = repo?.versions.length ?? 0
   const running = repo?.latest_run && !finished(repo.latest_run) ? repo.latest_run : undefined
   const source = useMemo(() => (repo && versions ? runs.openRepository(repo) : undefined), [repo, versions, runs])
-  const notices = useMemo(() => (repo ? latestRead(repo, props.onRun) : []), [repo, props.onRun])
+  // Behind (local-version §15.8): the line moved on since the version shown — asked once of the host.
+  const [head, setHead] = useState<string>()
+  useEffect(() => {
+    let live = true
+    runs.head?.(owner, name, at).then((h) => live && setHead(h), () => undefined)
+    return () => {
+      live = false
+    }
+  }, [owner, name, at, runs])
+  const notices = useMemo(() => {
+    const list = repo ? latestRead(repo, props.onRun) : []
+    const shown = repo?.versions[0]?.commit
+    if (repo && head && shown && !running && !head.startsWith(shown) && !shown.startsWith(head)) {
+      const line = at?.tree ?? repo.default_branch ?? 'the branch'
+      list.push({
+        id: `moved-${head}`,
+        glyph: 'changed',
+        what: (
+          <>
+            {line} has moved on: these docs are from <span className="mono">{shown.slice(0, 7)}</span>, and {line} is at{' '}
+            <span className="mono">{head.slice(0, 7)}</span> now.
+          </>
+        ),
+        still: 'Documenting the latest is free, and takes about a minute.',
+        acts: [{ label: 'Document the latest', primary: true, on: () => void runs.request(`https://github.com${address(owner, name, at)}`).then((id) => props.onRun(id)) }],
+      })
+    }
+    return list
+  }, [repo, props.onRun, head, running, at, owner, name, runs])
   // Which line is shown, and the others read, each at its address.
   const parent = useMemo(() => {
     const line = repo

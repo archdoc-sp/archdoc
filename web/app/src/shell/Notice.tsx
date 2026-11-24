@@ -7,6 +7,7 @@ import { aiFailure } from '../screens/Ask'
 import type { Capabilities } from '../source'
 import { useCapabilities, useSource } from '../source'
 import { behind, lookNow, loadedAt, useUpdating } from './updating'
+import { notEnhancedWhy, openEnhance, usePlatformAI } from './Enhance'
 
 /**
  * A notice above the page (platform-surface §4.8; App.dc.html): what happened, in one sentence;
@@ -22,6 +23,8 @@ export interface Notice {
   acts?: { label: string; on: () => void; primary?: boolean }[]
   /** Folded to its first sentence, with "What still works" to open the rest. */
   fold?: boolean
+  /** A few words beside the actions: "free · a few seconds" (Banners, 24 Nov). */
+  aside?: string
 }
 
 const NoticeContext = createContext<Notice[]>([])
@@ -59,6 +62,7 @@ export function downNotice(down: { since: number; offline: boolean }, place: Cap
 export function NoticeBand({ summary }: { summary: Summary }) {
   const can = useCapabilities()
   const source = useSource()
+  const platformAI = usePlatformAI(null)
   const { down } = useConnection()
   const given = useContext(NoticeContext)
   const updating = useUpdating()
@@ -144,7 +148,7 @@ export function NoticeBand({ summary }: { summary: Summary }) {
           <span className="mono">{updating!.documented!.slice(0, 7)}</span>.
         </>
       ),
-      still: 'Update reads it again — free, offline, a few seconds. Nothing is sent.',
+      aside: 'free · a few seconds',
       acts: [
         {
           label: 'Update',
@@ -157,6 +161,20 @@ export function NoticeBand({ summary }: { summary: Summary }) {
         },
         { label: 'Later', on: dismiss(id) },
       ],
+    })
+  }
+  // On the platform, a version without AI says so once, on every page (§15.8), and Details opens the button.
+  if (!can.update && platformAI && ['month', 'paused', 'failed'].includes(platformAI.state)) {
+    notices.push({
+      id: `not-enhanced-${platformAI.state}`,
+      glyph: 'info',
+      what: <>Not enhanced: {notEnhancedWhy(platformAI)}</>,
+      still: platformAI.can_explain
+        ? 'Everything proven is here. You can explain it now.'
+        : platformAI.state === 'failed' && platformAI.month === undefined && can.private
+          ? 'Everything proven is here. An Admin or Owner can explain it now.'
+          : 'Everything proven is here.',
+      acts: [{ label: 'Details', on: openEnhance }],
     })
   }
   notices.push(...given.filter((n) => !dismissed.includes(n.id)).map((n) => ({ ...n, acts: n.acts ?? [{ label: 'Got it', on: dismiss(n.id) }] })))
@@ -190,6 +208,7 @@ export function Band({ n }: { n: Notice }) {
                 {a.label}
               </button>
             ))}
+            {n.aside && <span className="muted">{n.aside}</span>}
           </div>
         )}
       </div>

@@ -6,6 +6,12 @@ what is different for a user.
 
 ## Unreleased
 
+- **Enhance with AI on the platform.** The same button says what the AI did with the version on screen:
+  *Enhanced · Haiku*, *Enhancing…*, *Not enhanced* — the month used up, or AI paused — or, to those who
+  can act, *Enhancing failed*; Admins and Owners see the month and can *Explain now*. A version without
+  AI says so in a strip on every page, *Details* opening the button. A public repository whose branch
+  moved on since the version shown says so, with *Document the latest*. The local "code moved on" strip
+  is one line, with "free · a few seconds"; "not explained" reads *isn't enhanced*.
 - **`EnhanceModel`**: descriptions and what each part does written on a model alone, where the
   repository is not — what a service holding the key, and never the code, runs. The same requests and
   checks as Generate's; what was answered comes back as a `Memory` to keep per project, so a later
