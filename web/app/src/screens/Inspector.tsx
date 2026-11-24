@@ -6,6 +6,7 @@ import { KindTile } from '../ui/KindTile'
 import { kindStyle } from '../ui/kinds'
 import { Eyebrow, TruthChip, TruthMark } from '../ui/marks'
 import { useRail } from '../shell/Rail'
+import { useCapabilities } from '../source'
 import type { Route } from '../route'
 
 /**
@@ -191,6 +192,8 @@ function Passport({
   const out = edges.filter((e) => e.from === node.id)
   const into = edges.filter((e) => e.to === node.id)
   const [copied, setCopied] = useState(false)
+  // Copy link is for the website and a published site: on this machine the address opens nowhere else.
+  const can = useCapabilities()
 
   // A value with an empty provenance came with the declaration itself, so it cites that line.
   const facts: [string, string | undefined, Provenance | undefined][] = [
@@ -426,9 +429,11 @@ function Passport({
             Open its page
           </button>
         )}
-        <button className="link-btn" onClick={copy}>
-          {copied ? 'Link copied' : 'Copy link'}
-        </button>
+        {can.place !== 'local' && (
+          <button className="link-btn" onClick={copy}>
+            {copied ? 'Link copied' : 'Copy link'}
+          </button>
+        )}
       </div>
     </>
   )

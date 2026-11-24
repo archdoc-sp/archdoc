@@ -298,12 +298,15 @@ export function TopBar(props: {
         </button>
       </div>
 
-      <button className="btn btn-outline copy-link" onClick={copyLink} title="Copy a link to exactly this view">
-        <svg aria-hidden="true" width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4">
-          <path d="M6 8a2.8 2.8 0 004 0l2.2-2.2a2.8 2.8 0 00-4-4L7.4 2.6M8 6a2.8 2.8 0 00-4 0L1.8 8.2a2.8 2.8 0 004 4l.8-.8" />
-        </svg>
-        <span className="copy-link-text">Copy link</span>
-      </button>
+      {/* Not on this machine: its address opens only here, and only while archdoc runs. */}
+      {can.place !== 'local' && (
+        <button className="btn btn-outline copy-link" onClick={copyLink} title="Copy a link to exactly this view">
+          <svg aria-hidden="true" width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4">
+            <path d="M6 8a2.8 2.8 0 004 0l2.2-2.2a2.8 2.8 0 00-4-4L7.4 2.6M8 6a2.8 2.8 0 00-4 0L1.8 8.2a2.8 2.8 0 004 4l.8-.8" />
+          </svg>
+          <span className="copy-link-text">Copy link</span>
+        </button>
+      )}
       {toast && (
         <div className="toast" role="status">
           {toast}
