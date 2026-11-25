@@ -397,3 +397,10 @@ export function levelName(level: string | undefined, name: (id: string) => strin
       return 'Architecture'
   }
 }
+
+/**
+ * Plan — "Did it build what you asked?" — is hidden for now (the user, 24 Nov 2026): it assumes a person
+ * works from a plan or spec, and archdoc has no way to know they do. The page and its check stay, unseen:
+ * no menu entry, no link, and its address opens Home. Set true to bring it back.
+ */
+export const planShown = false

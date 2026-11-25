@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { CoverageResponse, Summary } from '../api'
 import { useCapabilities } from '../source'
 import type { Route, Screen } from '../route'
-import { sectionOf, titles } from '../route'
+import { planShown, sectionOf, titles } from '../route'
 
 interface Entry {
   screen: Screen
@@ -85,7 +85,7 @@ export function Nav(props: { summary: Summary; route: Route; go: (r: Partial<Rou
     },
     {
       label: 'Keeping up',
-      entries: [{ screen: 'changes', q: 'What changed since you last looked?', badge: props.newer || undefined }, ...(can.ask ? [{ screen: 'plan' as const, q: 'Did it build what you asked?' }] : [])],
+      entries: [{ screen: 'changes', q: 'What changed since you last looked?', badge: props.newer || undefined }, ...(can.ask && planShown ? [{ screen: 'plan' as const, q: 'Did it build what you asked?' }] : [])],
     },
     { label: 'In detail', entries: [{ screen: 'reference', q: 'Every part, route and table' }] },
   ]

@@ -1820,3 +1820,10 @@ scenario of eight steps, then three, none dropped. A repair in code was not made
 carry no step numbers, and archdoc does not guess which step a sentence starts at. Claude reads the same
 descriptions; not measured again (a paid run).
 → `internal/semantic/local.go` (`withSchema`), `interpret.go` (`writeSystem`, `WriteSchema`)
+
+**2026-11-24 — Plan hidden**
+The user: "plan implies that the user have worked with plans and we don't have any way to know that, so for
+now hide it". `planShown` (`web/app/src/route.ts`) is false: the menu's Plan entry, Home's "See the check"
+and the `/plan` address (which opens Home) all follow it. The page, its check and the server's endpoints
+stay, unseen, for when archdoc can tell that a person works from plans.
+→ `web/app/src/route.ts` (`planShown`), `shell/Nav.tsx`, `screens/home/ReturnVisit.tsx`, `App.tsx`

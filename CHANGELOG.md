@@ -6,6 +6,9 @@ what is different for a user.
 
 ## Unreleased
 
+- **Plan is hidden for now.** "Did it build what you asked?" assumes a person works from a plan or spec,
+  and archdoc has no way to know they do: no menu entry, no link from Home, and its address opens Home.
+  The page and its check stay, for when there is a way.
 - **Scenarios come back with a local model.** A local server holds the answer to its schema but never
   shows it to the model, which then could not tell one text field from another: `gpt-oss:20b` wrote each
   scenario's story into the field for its flow's id and copied the flow's lines as its steps, so archdoc

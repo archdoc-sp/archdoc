@@ -4,7 +4,8 @@ import type { CoverageResponse, Session, Summary, Version, ViewsResponse } from 
 import { RootContext, useApi, useInterpretation } from './api'
 import { useCapabilities, useSource } from './source'
 import { Failure, Loading } from './ui/marks'
-import { parseSearch, stringifySearch, titles, useRoute, useUnknownPath } from './route'
+import type { Route } from './route'
+import { parseSearch, planShown, stringifySearch, titles, useRoute, useUnknownPath } from './route'
 import { useTheme } from './theme'
 import { TopBar } from './shell/TopBar'
 import { Nav } from './shell/Nav'
@@ -202,7 +203,7 @@ function Shell() {
                 {route.screen === 'reference' && <Reference summary={s} coverage={coverage.data} go={go} />}
                 {(route.screen === 'about' || route.screen === 'written') && <Trust route={route} go={go} version={version} summary={s} session={session.data} onNames={setPartNames} />}
                 {route.screen === 'report' && <About summary={s} session={session.data} go={go} />}
-                {route.screen === 'plan' && <PlanCheck go={go} />}
+                {route.screen === 'plan' && (planShown ? <PlanCheck go={go} /> : <PlanHidden go={go} />)}
                 {route.screen === 'settings' && <Corrections />}
                 {route.screen === 'runs' && <NetworkRuns route={route} go={go} />}
               </>
@@ -217,4 +218,10 @@ function Shell() {
       </RailProvider>
     </RootContext.Provider>
   )
+}
+
+/** Plan's address while Plan is hidden (route.ts, planShown): Home instead. */
+function PlanHidden({ go }: { go: (r: Partial<Route>, o?: { replace?: boolean }) => void }) {
+  useEffect(() => go({ screen: 'home' }, { replace: true }), [go])
+  return null
 }

@@ -2,6 +2,7 @@ import type { DiffResponse, ModelResponse, PlanResponse, Version } from '../../a
 import { useApi } from '../../api'
 import { useCapabilities } from '../../source'
 import type { Route } from '../../route'
+import { planShown } from '../../route'
 import { tell } from '../../story'
 import { Cite } from '../../ui/Cite'
 import { planLine, sinceSentence } from './since'
@@ -57,7 +58,7 @@ export function ReturnVisit(props: { seen: number; versions: Version[]; go: (r: 
       <button className="link-btn" onClick={() => props.go({ screen: 'changes' })}>
         {rows.length > FIRST ? `All ${rows.length} changes, version by version, in Changes →` : 'Each version, in Changes →'}
       </button>
-      {check && (
+      {check && planShown && (
         <div className="return-plan">
           <span>{planLine(check)}</span>
           <button className="link-btn" onClick={() => props.go({ screen: 'plan' })}>
