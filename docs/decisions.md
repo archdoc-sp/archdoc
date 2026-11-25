@@ -1827,3 +1827,10 @@ now hide it". `planShown` (`web/app/src/route.ts`) is false: the menu's Plan ent
 and the `/plan` address (which opens Home) all follow it. The page, its check and the server's endpoints
 stay, unseen, for when archdoc can tell that a person works from plans.
 → `web/app/src/route.ts` (`planShown`), `shell/Nav.tsx`, `screens/home/ReturnVisit.tsx`, `App.tsx`
+
+**2026-11-24 — archdoc may read the project's own README and docs, to explain it**
+Agreed with the user for the quality round (the platform's `docs/local-version.md` §16.3): to explain what a
+system is for, the model reads the project's README and docs, test names, what its users see, and the first
+lines of each handler — each cited at its file and line. archdoc still never writes a person's own file.
+`CLAUDE.md`'s rule 2 ("never read them either") changes when this is built, and says what is read and why,
+as it says of the plan files a person names today.
