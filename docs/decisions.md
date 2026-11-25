@@ -1877,3 +1877,19 @@ holding one of the four can only fold or shrink some text. On screen the Mermaid
 diagram, the notes set small, and who interpreted a passage a quiet line. The PDF's own handling of
 `<sup>` is gone: its chapters now arrive the same way, and keep the same small notes.
 → `web/app/src/ui/markdownHtml.ts` (`rawHtml`), `ui/safeMarkdown.ts`, `pdf.ts` (`onPaper`), `styles/page.css`; `test/markdown.test.ts`
+
+**2026-11-25 — Three documents better without a model**
+Most runs are never enhanced, so the generated chapters improve from the facts alone (the quality round,
+in the platform's plan). **The runtime view** tells a flow whole — a job it queues is followed into what
+that job queues, listed in the order they run — and a job another flow queues is no start of its own. The
+flows told are chosen by a stated rule over the old "reach the most participants": each next one adds
+the most the ones before did not show — a table written or a job set off twice, a table read once — a
+flow that writes itself before one that only sets off jobs, a person's before a request's. Tables nearly
+every flow writes, or reads, are said once and left out of the lines (`sessions`; `users`), kept apart
+so a core table every route reads for a permission still shows where it is written. Every flow is a line
+at the end; each job's sequence is drawn once. **The glossary** is grouped — what it keeps, the jobs, the
+parts, what is outside — a table told by its columns and the flows that write and read it, a name given
+its container only when its own section repeats it. **The deployment view** opens with its shape in
+sentences: built and pulled, what the outside reaches, what an internal network cuts off, what waits for
+what. Checked on archdoc-platform and Immich; Immich's uploading now reads as the process it is.
+→ `internal/render/runtime.go`, `glossary.go`, `deploystory.go`; `runtime_test.go`

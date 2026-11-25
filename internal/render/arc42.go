@@ -226,6 +226,7 @@ func deploymentSection(m core.Model, facts core.FactSet, meta Meta) string {
 	b.WriteString("this release. What the configuration does state is below, and all of it is declared:\n")
 	b.WriteString("the image each container runs, what is published to the host, which networks each\n")
 	b.WriteString("sits on, and what the repository mounts into it.\n\n")
+	b.WriteString(deploymentStory(m, facts))
 
 	// The deployment diagram: the Compose file as its one deployment node, and what it runs.
 	if HasDeployment(m) {
@@ -351,86 +352,11 @@ func byName(facts core.FactSet) map[string]core.Service {
 	return out
 }
 
-func glossarySection(m core.Model) string {
-	var b strings.Builder
-
-	b.WriteString("Every element the model contains, with what it is and where it is declared.\n")
-	b.WriteString("Terms only a person can define belong in section 8.\n\n")
-	b.WriteString("| Term | Meaning | Declared at |\n|---|---|---|\n")
-
-	nodes := append([]core.Node(nil), m.Nodes...)
-	sort.Slice(nodes, func(i, j int) bool { return nodes[i].Name < nodes[j].Name })
-
-	for _, n := range nodes {
-		meaning := typeName(n.Kind)
-		if n.Technology != "" {
-			meaning += ", " + n.Technology
-		}
-		if n.Description != "" {
-			meaning += " — " + n.Description
-		}
-		fmt.Fprintf(&b, "| %s | %s | `%s` |\n", n.Name, meaning, n.Prov)
-	}
-
-	return b.String()
-}
-
 func yesNo(b bool) string {
 	if b {
 		return "yes"
 	}
 	return "no"
-}
-
-// shownFlows is how many flows the runtime view draws; the rest are in the app and the model.
-const shownFlows = 8
-
-// runtimeFromCode is the runtime view once the code was read: the flows that reach the most
-// participants, each as a sequence diagram — chosen by that rule alone, stated, so the choice is
-// not a judgement — and where to find the rest.
-func runtimeFromCode(m core.Model) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "Read from the code: %d flows. A route, a job or a command is followed from its handler into the\n", len(m.Flows))
-	b.WriteString("classes it is given, down to the tables their queries name and the calls that leave the\n")
-	b.WriteString("container — each step at its line, resolved by the declared type of the field it calls through.\n")
-	b.WriteString("A page's flow is the routes it calls through a generated client, matched by operationId.\n\n")
-	fmt.Fprintf(&b, "Below are the %d flows that reach the most participants; every flow is on the\n", min(shownFlows, len(m.Flows)))
-	b.WriteString("Features screen of the app and in `.archdoc/model.json`. An event is followed, by\n")
-	b.WriteString("name, into the methods that listen for it; a job put on a queue is a step to that job, and a\n")
-	b.WriteString("route a page calls a step to that route, each with a flow of its own. What a flow cannot see —\n")
-	b.WriteString("failure handling, a call whose target only a run decides — is not drawn.\n")
-
-	flows := append([]core.Flow(nil), m.Flows...)
-	sort.SliceStable(flows, func(i, j int) bool {
-		if a, c := len(flows[i].Participants), len(flows[j].Participants); a != c {
-			return a > c
-		}
-		return flows[i].Entry < flows[j].Entry
-	})
-	entries := map[string]core.Entry{}
-	for _, e := range m.Entries {
-		entries[e.ID] = e
-	}
-	for i, f := range flows {
-		if i == shownFlows {
-			break
-		}
-		e := entries[f.Entry]
-		fmt.Fprintf(&b, "\n### %s %s\n\n", e.Method, e.Path)
-		if e.Summary != "" {
-			fmt.Fprintf(&b, "%s. ", cited(e.Summary, e.SummaryProv))
-		}
-		if e.Kind == "page" {
-			fmt.Fprintf(&b, "The page `%s`.\n\n", e.Prov)
-		} else {
-			fmt.Fprintf(&b, "Handled by `%s`, `%s`.\n\n", e.Handler, e.Prov)
-		}
-		b.WriteString(fence(FlowMermaid(f)))
-		if f.Cut {
-			b.WriteString("\nCut at four calls deep or forty steps.\n")
-		}
-	}
-	return b.String()
 }
 
 // FlowMermaid renders a flow as a Mermaid sequence diagram.
