@@ -274,7 +274,7 @@ Reading immich … 7 containers, 304 routes, 68 tables · version 2, new (2.1s)
 The first time in a project it also writes `.archdoc/rules.yaml`, where corrections go, and says once
 that `.archdoc/` can be committed — to keep the documentation with the code and use the docs check —
 or ignored. Everything else is in the app: a part, a route or a file with its proof; every version;
-Enhance with AI; and *What left this machine*, every request sent, byte for byte.
+Enhance with AI; and *What was sent to AI*, every request sent to a model, byte for byte.
 
 **Is it still true?** `status` — the docs check CI runs — reads the code again and compares it with
 what was documented, by structure: a description a model reworded is not the code changing.
@@ -357,7 +357,7 @@ never in the repository.
 With `ANTHROPIC_API_KEY` set where archdoc starts, the app also **asks**: a question typed
 into the search box is answered from what archdoc read, each sentence cited, and **Did it build what
 I asked?** reads the plan files you name against the code. Each says what it sends and what it
-costs before sending; every request is in *What left this machine*.
+costs before sending; every request is in *What was sent to AI*.
 
 **A local model instead of Claude.** Choose a model running on your machine and every AI request
 goes there — Enhance with AI, Ask, and the plan check — at no cost, with nothing leaving the machine.
@@ -400,7 +400,7 @@ that wants one. Unset `ARCHDOC_MODEL_URL` to go back to Claude.
 | **Reference** | Every entry point, component and dependency, each with its proof |
 | **Documentation** | The arc42 sections. Generated ones render here; yours are not shown — the app shows their state and, for one nobody has started, the questions this system raises. *Download › PDF* gives the whole documentation, yours included, to save or print |
 | **What archdoc knows** | What it read and could not see: every file discovery looked at, every gap by rule, what nothing connects to, and what `rules.yaml` changed |
-| **What left this machine** | Every request that ever left the machine, exactly as sent, and what it cost |
+| **What was sent to AI** | Every request archdoc made to a model — online or on this machine — exactly as sent, and what it cost |
 
 `⌘K` searches everything — type a file path to see what it proves. `?` lists the shortcuts.
 

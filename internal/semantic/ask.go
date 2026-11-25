@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -24,6 +25,9 @@ import (
 // What leaves the machine is what --explain sends — names, paths, routes with their summaries,
 // tables and their columns — and the question, which is the person's own words (StructureAndQuestion).
 // An answer is remembered against the question and its facts, so asking again costs nothing.
+//
+// A follow-up carries the conversation before it — its last few questions and their answers — and
+// the facts those questions were about, so it can be asked the way a person asks one.
 
 // askVersion is part of every answer's fingerprint: changing the instructions asks again.
 const askVersion = "ask-1"
@@ -285,19 +289,95 @@ func candidates(m core.Model) []candidate {
 	return out
 }
 
-// AnswerKey is what an answer is remembered by: the question, as asked, and the facts it was given.
-func AnswerKey(question string, facts []Fact) string {
+// Earlier is a question asked before in the same conversation, and what was answered: a follow-up
+// is read in their light, so "and where are they kept?" means what the question before it was about.
+type Earlier struct {
+	Q string `json:"q"`
+	A string `json:"a"`
+}
+
+// maxEarlier is how much of a conversation a follow-up carries: the last few questions and their
+// answers. Each is sent, and paid for, again with every follow-up.
+const maxEarlier = 3
+
+// maxOwnFacts is how many facts a follow-up's own words may take when it has questions before it:
+// the rest of maxAskFacts goes to what those questions were about.
+const maxOwnFacts = 30
+
+// Recent is what a follow-up carries of the conversation before it: the last maxEarlier questions
+// with an answer, each cut to a few sentences' length.
+func Recent(earlier []Earlier) []Earlier {
+	cut := func(s string, n int) string {
+		s = strings.Join(strings.Fields(s), " ")
+		if r := []rune(s); len(r) > n {
+			return string(r[:n]) + "…"
+		}
+		return s
+	}
+	var out []Earlier
+	for _, e := range earlier {
+		if q := cut(e.Q, 300); q != "" {
+			out = append(out, Earlier{Q: q, A: cut(e.A, 900)})
+		}
+	}
+	return out[max(0, len(out)-maxEarlier):]
+}
+
+// ConversationFacts picks a follow-up's facts: those its own words name first, then those of the
+// questions before it, the latest first — so a follow-up that names nothing still has what the
+// conversation was about. Without questions before it, the facts are QuestionFacts'.
+func ConversationFacts(m core.Model, question string, earlier []Earlier) []Fact {
+	if len(earlier) == 0 {
+		return QuestionFacts(m, question)
+	}
+	seen := map[string]bool{}
+	var picked []Fact
+	add := func(fs []Fact, limit int) {
+		for _, f := range fs {
+			k := f.Text + "\x00" + f.Prov.File + ":" + strconv.Itoa(f.Prov.Line)
+			if len(picked) == limit || seen[k] {
+				continue
+			}
+			seen[k] = true
+			picked = append(picked, f)
+		}
+	}
+	add(QuestionFacts(m, question), maxOwnFacts)
+	for i := len(earlier) - 1; i >= 0; i-- {
+		add(QuestionFacts(m, earlier[i].Q), maxAskFacts)
+	}
+	for i := range picked {
+		picked[i].ID = fmt.Sprintf("F%d", i+1)
+	}
+	return picked
+}
+
+// AnswerKey is what an answer is remembered by: the question, as asked, the questions before it in
+// the conversation, if any, and the facts it was given.
+func AnswerKey(question string, earlier []Earlier, facts []Fact) string {
+	norm := func(s string) string { return strings.ToLower(strings.Join(strings.Fields(s), " ")) }
 	h := sha256.New()
-	h.Write([]byte(askVersion + "\x00" + strings.ToLower(strings.Join(strings.Fields(question), " "))))
+	h.Write([]byte(askVersion + "\x00" + norm(question)))
+	for _, e := range earlier {
+		h.Write([]byte("\x00before " + norm(e.Q)))
+	}
 	for _, f := range facts {
 		h.Write([]byte("\x00" + f.ID + " " + f.Text))
 	}
 	return hex.EncodeToString(h.Sum(nil))[:24]
 }
 
-// AskPrompt is the one message a question sends: the facts, numbered, then the question.
-func AskPrompt(question string, facts []Fact) string {
+// AskPrompt is the one message a question sends: the conversation before it, if any, then the
+// facts, numbered, then the question.
+func AskPrompt(question string, earlier []Earlier, facts []Fact) string {
 	var b strings.Builder
+	if len(earlier) > 0 {
+		b.WriteString("Earlier in this conversation — the question at the end follows on from it:\n")
+		for _, e := range earlier {
+			fmt.Fprintf(&b, "Question: %s\nAnswer: %s\n", e.Q, e.A)
+		}
+		b.WriteString("\n")
+	}
 	b.WriteString("Facts archdoc read from the code:\n")
 	for _, f := range facts {
 		fmt.Fprintf(&b, "%s: %s\n", f.ID, f.Text)
@@ -333,17 +413,17 @@ type answered struct {
 	NotFound string `json:"not_found"`
 }
 
-// AskQuestion puts a question and its facts to the model, and keeps the sentences whose citations
-// resolve (F-36). A reply that cites a fact it was not given is sent back to be corrected, within
-// the retry budget; what is still refused is left out, never shown unchecked.
-func AskQuestion(ctx context.Context, complete Completer, model, question string, facts []Fact) (Answer, Report, error) {
+// AskQuestion puts a question, the conversation before it and its facts to the model, and keeps the
+// sentences whose citations resolve (F-36). A reply that cites a fact it was not given is sent back
+// to be corrected, within the retry budget; what is still refused is left out, never shown unchecked.
+func AskQuestion(ctx context.Context, complete Completer, model, question string, earlier []Earlier, facts []Fact) (Answer, Report, error) {
 	rep := Report{Model: model}
 	out := Answer{Question: question, Facts: len(facts), Model: model}
 	byID := map[string]Fact{}
 	for _, f := range facts {
 		byID[f.ID] = f
 	}
-	turns := []Turn{{Role: "user", Text: AskPrompt(question, facts)}}
+	turns := []Turn{{Role: "user", Text: AskPrompt(question, earlier, facts)}}
 	for attempt := 1; attempt <= Attempts; attempt++ {
 		rep.Attempts++
 		rep.BytesSent += len(AskSystem)

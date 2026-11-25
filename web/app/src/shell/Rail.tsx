@@ -19,9 +19,9 @@ const titles: Record<RailContent['kind'], string> = { mark: 'What this mark mean
 /**
  * The right rail (platform-surface §4.3): opened when something is selected, closed otherwise. Beside
  * the page on a wide screen; on a phone, a sheet from the bottom over a scrim (App Findings, round 4).
- * Esc closes it.
+ * Esc closes it. Ask is a conversation in it, with the box for a follow-up at its foot.
  */
-export function Rail(props: { content: RailContent; onOpen: (c: RailContent) => void; onClose: () => void; version: number | null; go: (r: Partial<Route>) => void; onSearch: () => void }) {
+export function Rail(props: { content: RailContent; onOpen: (c: RailContent) => void; onClose: () => void; version: number | null; go: (r: Partial<Route>) => void }) {
   const can = useCapabilities()
   const { onClose } = props
   useEffect(() => {
@@ -41,11 +41,11 @@ export function Rail(props: { content: RailContent; onOpen: (c: RailContent) => 
             ✕
           </button>
         </div>
-        <div className="side-rail-body">
+        <div className={`side-rail-body ${c.kind === 'ask' ? 'is-ask' : ''}`}>
           {c.kind === 'mark' ? (
             <MarkPanel mark={c.mark} onOpen={props.onOpen} can={can} />
           ) : c.kind === 'ask' ? (
-            <Ask key={c.question} question={c.question} go={props.go} onFollowUp={props.onSearch} />
+            <Ask key={c.question} question={c.question} go={props.go} />
           ) : (
             <Impact element={c.element} version={props.version} go={props.go} />
           )}

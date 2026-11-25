@@ -591,10 +591,20 @@ export interface FolderListing {
 }
 
 /** What a question would send and cost, or the answer remembered for it (platform-surface §6.5). */
+/** A question asked before in the conversation, and what was answered: a follow-up carries a few. */
+export interface AskEarlier {
+  q: string
+  a: string
+}
+
 export interface AskPreview {
   question: string
   facts: number
+  /** How many questions before it a follow-up carries. */
+  earlier?: number
   model: string
+  /** The model runs on this machine: nothing leaves it, and it costs nothing. */
+  local?: boolean
   /** Where the request goes: "Anthropic, on your key", or the local model and its address. */
   to?: string
   sends: string
@@ -682,6 +692,13 @@ export interface Enhanced {
 
 /** Where a request goes when the server does not say: Claude, on the person's key. */
 export const anthropic = 'Anthropic, on your key'
+
+/** A model by the name a person knows it: Haiku, Sonnet; a local model by its own. */
+export function shortModel(m?: string): string {
+  if (!m) return ''
+  const claude = /^claude-(haiku|sonnet|opus)/.exec(m)
+  return claude ? claude[1][0].toUpperCase() + claude[1].slice(1) : m
+}
 
 /** Whether the code has moved on since a version: its commit is not the one checked out now. */
 export const movedOn = (commit?: string, head?: string) => !!commit && !!head && commit !== head

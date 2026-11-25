@@ -79,9 +79,6 @@ export function PlanCheck(props: { go: (r: Partial<Route>) => void }) {
             <button className="btn btn-ink" onClick={run} disabled={state.checking}>
               {state.checking ? 'Reading the plan against the code…' : 'Check the plan'}
             </button>
-            <button className="link-btn" onClick={() => props.go({ screen: 'runs' })}>
-              What has left this machine →
-            </button>
           </div>
           {state.error && (
             <p className="ask-error" role="alert">

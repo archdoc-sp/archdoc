@@ -3,6 +3,7 @@ package serve
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -96,6 +97,48 @@ func TestAQuestionIsPricedThenAskedOnce(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("the question is not in the run log: %v", runs)
+	}
+}
+
+// A follow-up carries the conversation before it: one that names nothing alone still has facts, it
+// says how much of the conversation it sends, the conversation goes in the request, and it is
+// remembered apart from the same words asked alone.
+func TestAFollowUpIsAskedInTheConversation(t *testing.T) {
+	_, calls, do := aiServer(t, `{"sentences":[{"text":"It is not said.","cites":["F1"]}],"not_found":"How fast it is."}`)
+	follow := "And how fast is it?"
+	before := `[{"q":"Which part routes requests to the admin console?","a":"The gateway routes to the admin console."}]`
+
+	var alone, preview struct {
+		Facts, Earlier int
+		Local          bool
+	}
+	json.Unmarshal(do("GET", "/api/ask?q="+urlq(follow), "").Body.Bytes(), &alone)
+	json.Unmarshal(do("GET", "/api/ask?q="+urlq(follow)+"&before="+urlq(before), "").Body.Bytes(), &preview)
+	if alone.Facts != 0 || preview.Facts == 0 || preview.Earlier != 1 || preview.Local {
+		t.Fatalf("alone %+v, as a follow-up %+v", alone, preview)
+	}
+	if rec := do("GET", "/api/ask?q="+urlq(follow)+"&before=nonsense", ""); rec.Code != http.StatusBadRequest {
+		t.Errorf("a malformed conversation: %d", rec.Code)
+	}
+
+	var sent struct {
+		Sent bool
+		Run  int64
+	}
+	rec := do("POST", "/api/ask/send", `{"q":"`+follow+`","before":`+before+`}`)
+	json.Unmarshal(rec.Body.Bytes(), &sent)
+	if rec.Code != 200 || !sent.Sent || *calls != 1 {
+		t.Fatalf("asking the follow-up: %d %s", rec.Code, rec.Body)
+	}
+	var run struct{ Exchanges []struct{ Body string } }
+	json.Unmarshal(do("GET", fmt.Sprintf("/api/runs/%d", sent.Run), "").Body.Bytes(), &run)
+	if len(run.Exchanges) == 0 || !strings.Contains(run.Exchanges[0].Body, "The gateway routes to the admin console.") {
+		t.Errorf("the conversation is not in what was sent: %+v", run)
+	}
+	var again struct{ Remembered json.RawMessage }
+	json.Unmarshal(do("GET", "/api/ask?q="+urlq(follow)+"&before="+urlq(before), "").Body.Bytes(), &again)
+	if again.Remembered == nil {
+		t.Error("the follow-up is not remembered in its conversation")
 	}
 }
 

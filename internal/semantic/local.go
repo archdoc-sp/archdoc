@@ -25,7 +25,7 @@ import (
 // Every request then goes there, whatever model a caller asked for: labels, explanations, the
 // system's interpretation, Ask and the plan check. Nothing else changes. The same schema constrains
 // the answer, the same validator and citation checks stand between it and the documentation, and
-// the same Recorder writes down every byte sent, so What left this machine says where it went.
+// the same Recorder writes down every byte sent, so What was sent to AI says where it went.
 const (
 	LocalURLVar   = "ARCHDOC_MODEL_URL"
 	LocalModelVar = "ARCHDOC_MODEL"

@@ -5,25 +5,28 @@ import type { Route } from '../route'
 import { Eyebrow, Failure, Loading } from '../ui/marks'
 
 /**
- * What left the machine (surface-spec §5.14). Every run that used the network, and each request
- * exactly as it was sent — unformatted on purpose, because a prettier version would no longer be
- * the thing that was sent. The empty state is a feature, and says so.
+ * What was sent to AI (surface-spec §5.14; named "What left this machine" until 25 Nov). Every time
+ * archdoc asked a model — Enhance with AI, a question — and each request exactly as it was sent:
+ * unformatted on purpose, because a prettier version would no longer be the thing that was sent.
+ * Online, that is what went to Anthropic; on this machine, to the local model, and nothing left it.
+ * The empty state is a feature, and says so.
  */
 export function NetworkRuns(props: { route: Route; go: (r: Partial<Route>, o?: { replace?: boolean }) => void }) {
   const can = useCapabilities()
   const runs = useApi<Run[]>('/api/runs')
   if (runs.error) return <Failure error={runs.error} />
-  if (!runs.data) return <Loading what="what left this machine" />
+  if (!runs.data) return <Loading what="what was sent to AI" />
   const list = runs.data
 
   if (!list.length) {
     return (
       <div className="reading">
-        <Eyebrow>Network runs · what left the machine</Eyebrow>
-        <p className="statement">archdoc has never sent anything from this repository.</p>
+        <Eyebrow>What was sent to AI</Eyebrow>
+        <p className="statement">archdoc hasn’t asked AI anything about this project yet.</p>
         <p className="lede-quiet">
-          Every run so far was offline. archdoc calls out only when asked to, with Enhance with AI,
-          and when it does, each request appears here exactly as it went out — including the ones that failed.
+          Everything here so far came from reading the code, on this machine. AI is used only when you ask for it — Enhance with AI,
+          or a question — and then each request appears here word for word, with the model it went to and what it cost, including
+          the ones that failed.
         </p>
       </div>
     )
@@ -35,17 +38,21 @@ export function NetworkRuns(props: { route: Route; go: (r: Partial<Route>, o?: {
 
   return (
     <div className="reading wide">
-      <Eyebrow>Network runs · what left the machine</Eyebrow>
+      <Eyebrow>What was sent to AI</Eyebrow>
       <h1 className="page-title small">
-        {list.length} {list.length === 1 ? 'run' : 'runs'} · {bytes(sent)} sent
+        AI was asked {list.length} {list.length === 1 ? 'time' : 'times'} · {bytes(sent)} sent
       </h1>
-      <p className="lede-quiet">${cost.toFixed(4)} where the model's price is known. Every byte below is what the server received.</p>
+      <p className="lede-quiet">
+        Each time archdoc asked a model — Enhance with AI, or a question — with the model, where it ran and what it cost: $
+        {cost.toFixed(4)} in all, where the model’s price is known. Open one to read each request word for word, as the model
+        received it. Online, that is what went to Anthropic; with a model on this machine, nothing left it.
+      </p>
 
       <div className="runs-table">
         <div className="runs-row runs-head">
           <span>When</span>
           <span>Model</span>
-          <span>Egress</span>
+          <span>What it sends</span>
           <span>Requests</span>
           <span>Bytes</span>
           <span>Tokens in / out</span>
@@ -85,6 +92,8 @@ const modes: Record<string, string> = {
   'structure-only': 'names, kinds and relationships only — no file contents, literals or comments',
   'structure-and-summaries':
     "names, paths, counts, routes and table columns, plus each route's own one-line summary as the code states it — no code, no other text from a file, no line numbers",
+  'structure-and-your-question':
+    'the names, routes and tables archdoc read that the question is about, and the question as typed — with a follow-up, the questions before it and their answers too; no code',
 }
 
 function RunDetail({ id, go }: { id: number; go: (r: Partial<Route>) => void }) {

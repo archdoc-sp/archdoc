@@ -1,4 +1,4 @@
-/* Reading pages: Overview, Changes, Documents, Corrections, Network runs. */
+/* Reading pages: Overview, Changes, Documents, Corrections, What was sent to AI. */
 
 .reading {
   max-width: 820px;
@@ -2571,15 +2571,55 @@ button.projects-card-title:focus-visible {
   font-size: var(--t-body);
 }
 
-/* Ask (platform-surface §6.5), in the right rail: the cost before sending, then an answer written by
-   AI from what archdoc read, each sentence's citations numbered. */
+/* Ask (platform-surface §6.5), in the right rail, as a conversation: each question the person's,
+   set to the right; under it the cost before sending, the answer being written, then the answer,
+   written by AI from what archdoc read, each sentence's citations numbered. The box for a follow-up
+   stays at the rail's foot. */
+.side-rail-body.is-ask {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
 .ask {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ask-thread {
   display: grid;
-  gap: 12px;
+  gap: 22px;
+}
+/* A long path in a citation shortens from the left rather than widening the rail. */
+.ask,
+.ask-thread > *,
+.ask-turn > *,
+.ask-reply > *,
+.ask-answer > *,
+.ask-cites > li {
+  min-width: 0;
+}
+.ask-turn {
+  display: grid;
+  gap: 10px;
+  scroll-margin: 56px 0 84px;
 }
 .ask-question {
+  justify-self: end;
+  max-width: 88%;
   margin: 0;
-  font: 18px/1.4 var(--font-serif);
+  padding: 8px 12px;
+  border: 1px solid var(--rule-soft);
+  background: var(--panel);
+  font-size: var(--t-body);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.ask-reply {
+  display: grid;
+  gap: 12px;
 }
 .ask-confirm {
   display: grid;
@@ -2608,6 +2648,37 @@ button.projects-card-title:focus-visible {
   font-size: var(--t-body);
   line-height: 1.5;
   color: var(--accent);
+}
+.ask-writing {
+  display: grid;
+  gap: 4px;
+}
+.ask-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font: 12px/1.5 var(--font-mono);
+  color: var(--muted);
+}
+.ask-steps .now {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--ink);
+  font-weight: 600;
+}
+.ask-steps .gen-dot {
+  flex: 0 0 auto;
+  background: var(--interp);
+}
+.ask-answer {
+  display: grid;
+  gap: 10px;
+}
+.ask-answer > p {
+  margin: 0;
 }
 .ask-ai {
   display: flex;
@@ -2644,8 +2715,48 @@ button.projects-card-title:focus-visible {
 .ask-note {
   margin: 0;
 }
-.ask-follow {
-  justify-self: start;
+.ask-composer {
+  position: sticky;
+  bottom: 0;
+  margin: auto -20px 0;
+  padding: 12px 20px 16px;
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  border-top: 1px solid var(--rule);
+  background: var(--surface);
+}
+.ask-box {
+  flex: 1;
+  min-height: 36px;
+  max-height: 120px;
+  padding: 8px 10px;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-body);
+  line-height: 1.4;
+  resize: none;
+  field-sizing: content;
+}
+.ask-box:focus {
+  outline: none;
+  border-color: var(--ink);
+}
+.ask-box:disabled {
+  background: var(--panel);
+  color: var(--muted);
+}
+.ask-send {
+  min-width: 36px;
+  height: 36px;
+  padding: 0;
+  justify-content: center;
+}
+.ask-send:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 /* Did it build what I asked? (§6.3): the verdict, then each requirement with its reading. */

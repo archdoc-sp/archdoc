@@ -210,7 +210,7 @@ function Shell() {
             )}
           </main>
           </div>
-          {rail && <Rail content={rail} onOpen={setRail} onClose={() => setRail(null)} version={version} go={go} onSearch={() => setSearching(true)} />}
+          {rail && <Rail content={rail} onOpen={setRail} onClose={() => setRail(null)} version={version} go={go} />}
         </div>
       </div>
       <Palette open={searching} onClose={() => setSearching(false)} go={go} views={views.data?.views ?? []} version={version} onAsk={can.ask ? (question) => setRail({ kind: 'ask', question }) : undefined} />

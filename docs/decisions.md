@@ -1849,3 +1849,19 @@ files `render.Sections()` names as theirs, a plain file (`Lstat` — never a lin
 refuses it, so no record or site carries their writing (tested); there each chapter says where it is.
 Rule 2 now names this read. The stubs and the index say "never changed" instead of "never read".
 → `internal/serve/serve.go` (`yours`), `web/app/src/pdf.ts`, `screens/DocumentPdf.tsx`, `screens/Documents.tsx` (`Download`), `styles/page.css`; `internal/render/stubs.go`, `index.go`
+
+**2026-11-25 — Ask is a conversation; "What left this machine" is "What was sent to AI"**
+The user, on Ask in the rail: a progress indicator while the answer is written, like the documentation's;
+follow-ups as a chat in the rail, each still confirmed; and the runs page's name and its links. Built:
+each question is the person's, set right, with its confirmation (Ask, or Cancel, which puts the words back
+in the box), then what is happening — the facts chosen, "Writing the answer with … · 4 s", a pulsing dot
+and a moving bar — then the answer. The box for a follow-up stays at the rail's foot, closed while a
+question waits to be asked or is being written. A follow-up carries the conversation: its last three
+questions with their answers go in the request, its own facts come first (up to 30) and the earlier
+questions' fill the rest, the confirmation says so, and it is remembered against the questions before it
+(a first question's key is unchanged, so what was remembered still answers). The page is **What was sent
+to AI** (`/about/sent-to-ai`): its old name was wrong for a local model, where nothing leaves. Its link
+is in the Enhance with AI box only, in every state; Ask and the plan check no longer carry it. With a
+local model the confirmation says it's free and nothing leaves. An effect must not return
+`scrollIntoView()`: newer Chrome returns a promise, which React then calls as the cleanup.
+→ `internal/semantic/ask.go` (`Earlier`, `Recent`, `ConversationFacts`, `AnswerKey`, `AskPrompt`), `internal/serve/ai.go`, `web/app/src/screens/Ask.tsx`, `shell/Rail.tsx`, `screens/NetworkRuns.tsx`, `shell/Enhance.tsx`, `route.ts`, `styles/page.css`

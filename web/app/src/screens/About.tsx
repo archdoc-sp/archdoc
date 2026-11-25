@@ -38,7 +38,7 @@ export function About(props: { summary: Summary; session?: Session; go: (r: Part
         <p className="about-links">
           {can.runDetails && (
             <button className="link-btn" onClick={() => go({ screen: 'runs' })}>
-              What left this machine{s.runs ? ` · ${s.runs} ${s.runs === 1 ? 'run' : 'runs'}` : ' · nothing'}
+              What was sent to AI{s.runs ? ` · ${s.runs} ${s.runs === 1 ? 'time' : 'times'}` : ' · nothing yet'}
             </button>
           )}
           {/* Where there is no Settings — a published site, a visitor — the corrections in force are listed here (§4.4). */}

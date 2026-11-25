@@ -37,7 +37,7 @@ const screenNames: [Screen, string][] = [
   ['written', 'What the AI wrote'],
   ['report', 'About these docs · The full report'],
   ['settings', 'Settings · Your corrections'],
-  ['runs', 'What left this machine · Network runs'],
+  ['runs', 'What was sent to AI · every request to a model, word for word'],
 ]
 
 // Where a fact is read: its file and line — its file alone on a private project.

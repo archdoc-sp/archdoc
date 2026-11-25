@@ -88,7 +88,7 @@ func status(e env, args []string) error {
 		if r.UnknownCosts > 0 {
 			x += fmt.Sprintf(" and %d of unknown cost", r.UnknownCosts)
 		}
-		line("network", "%s — the app's What left this machine lists them", x)
+		line("network", "%s — the app's What was sent to AI lists them", x)
 	}
 	return nil
 }

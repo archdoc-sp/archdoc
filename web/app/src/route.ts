@@ -56,7 +56,7 @@ export interface Route {
   from?: number
   /** Documentation: the open file. */
   doc?: string
-  /** What left this machine: the open run. */
+  /** What was sent to AI: the open run. */
   run?: number
   /** One part: which question — what it touches, or what depends on it. */
   question?: 'touches' | 'depends' | 'down'
@@ -184,7 +184,7 @@ const paths: Record<Exclude<Screen, 'architecture' | 'part' | 'data' | 'usage' |
   about: '/about/what-was-read',
   written: '/about/what-the-ai-wrote',
   report: '/about/report',
-  runs: '/about/what-left',
+  runs: '/about/sent-to-ai',
   settings: '/settings',
 }
 const byPath = new Map(Object.entries(paths).map(([s, p]) => [p, s as Screen]))
@@ -341,7 +341,7 @@ export const titles: Record<Screen, string> = {
   about: 'What archdoc knows',
   written: 'What archdoc knows',
   report: 'About these docs',
-  runs: 'What left this machine',
+  runs: 'What was sent to AI',
   settings: 'Settings',
 }
 

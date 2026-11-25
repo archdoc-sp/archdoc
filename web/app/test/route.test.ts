@@ -51,7 +51,7 @@ const views: [Route, string][] = [
   [{ screen: 'about', all: '1' }, '/about/what-was-read?all=1'],
   [{ screen: 'written' }, '/about/what-the-ai-wrote'],
   [{ screen: 'report' }, '/about/report'],
-  [{ screen: 'runs', run: 4 }, '/about/what-left?run=4'],
+  [{ screen: 'runs', run: 4 }, '/about/sent-to-ai?run=4'],
   [{ screen: 'settings' }, '/settings'],
 ]
 

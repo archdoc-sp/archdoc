@@ -269,7 +269,7 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 		fmt.Fprintf(out, "sent %d request(s), %d bytes, structure only · %d tokens in, %d out · %s\n",
 			len(rec.Exchanges()), rec.Bytes(), rep.InputTokens, rep.OutputTokens, cost)
 		if runID > 0 {
-			fmt.Fprintf(out, "run %d logged — What left this machine, in the app, shows exactly what was sent\n", runID)
+			fmt.Fprintf(out, "run %d logged — What was sent to AI, in the app, shows it word for word\n", runID)
 		}
 	}
 
@@ -375,7 +375,7 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 				fmt.Fprintf(out, "sent %d request(s), %d bytes — names, paths and the code's own route summaries, no code · $%.4f\n", len(rec.Exchanges()), rec.Bytes(), c)
 			}
 			if runID > 0 {
-				fmt.Fprintf(out, "run %d logged — What left this machine, in the app, shows exactly what was sent\n", runID)
+				fmt.Fprintf(out, "run %d logged — What was sent to AI, in the app, shows it word for word\n", runID)
 			}
 		}
 	}

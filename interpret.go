@@ -160,7 +160,7 @@ func interpretIn(ctx context.Context, root, shown string, m Model, o InterpretOp
 	runID := logInterpretation(root, models(grouper(), writer), rec, it, started, err, out)
 	if err != nil {
 		if runID > 0 {
-			fmt.Fprintf(out, "run %d logged — What left this machine, in the app, shows exactly what was sent\n", runID)
+			fmt.Fprintf(out, "run %d logged — What was sent to AI, in the app, shows it word for word\n", runID)
 		}
 		return nil, fmt.Errorf("the explanation failed; the documentation is written: %w", err)
 	}
@@ -180,7 +180,7 @@ func interpretIn(ctx context.Context, root, shown string, m Model, o InterpretOp
 	}
 	fmt.Fprintf(out, "sent %d request(s), %d bytes — names and structure, no code · %s · wrote %s\n", len(rec.Exchanges()), rec.Bytes(), cost, InterpretationFile)
 	if runID > 0 {
-		fmt.Fprintf(out, "run %d logged — What left this machine, in the app, shows exactly what was sent\n", runID)
+		fmt.Fprintf(out, "run %d logged — What was sent to AI, in the app, shows it word for word\n", runID)
 	}
 	return it, nil
 }

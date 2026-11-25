@@ -83,7 +83,7 @@ export function Trust(props: { route: Route; go: Go; version: number | null; sum
         <button className="part-more" onClick={() => go({ screen: 'report' })}>
           <span>
             <span className="part-more-title">About these docs</span>
-            <span className="part-more-sub">Every count, what the checks found, what reading the code cannot tell, and what left this machine</span>
+            <span className="part-more-sub">Every count, what the checks found, what reading the code cannot tell, and what was sent to AI</span>
           </span>
           <span aria-hidden="true">→</span>
         </button>

@@ -105,7 +105,7 @@ var removed = map[string]string{
 	"scan":      "archdoc <path> reads it — free and offline — and opens what it found",
 	"show":      "run archdoc <path> and open the part, route or file in the app; a coding agent asks through archdoc mcp",
 	"history":   "run archdoc <path>: every version is in the app, under Changes",
-	"runs":      "run archdoc <path>: every run that used the network is in the app, under What left this machine",
+	"runs":      "run archdoc <path>: every request archdoc sent to AI is in the app, under What was sent to AI",
 	"label":     "run archdoc <path>, then Enhance with AI in the app",
 	"explain":   "run archdoc <path>, then Enhance with AI in the app",
 	"interpret": "run archdoc <path>, then Enhance with AI in the app: the whole system",

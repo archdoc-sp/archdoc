@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { AIWhere, Enhanced, Interpretation, UpdateAsk, UpdatePreview } from '../api'
-import { anthropic } from '../api'
+import { anthropic, shortModel } from '../api'
 import type { Route } from '../route'
 import { dollars } from '../screens/Ask'
 import type { Source } from '../source'
@@ -22,13 +22,6 @@ import { lookNow, useUpdating } from './updating'
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '')
-
-/** A model by the name a person knows it: Haiku, Sonnet; a local model by its own. */
-export function shortModel(m?: string): string {
-  if (!m) return ''
-  const claude = /^claude-(haiku|sonnet|opus)/.exec(m)
-  return claude ? claude[1][0].toUpperCase() + claude[1].slice(1) : m
-}
 
 /** Where a model ran, in the words the button uses. */
 export const whereOf = (m?: string) => (m?.startsWith('claude-') ? 'online' : 'on this machine')
@@ -262,7 +255,7 @@ function EnhancePop(props: { face: Face; enhanced?: Enhanced; updating?: Updatin
         <WhereLine where={where} onChange={changeWhere} />
         <div className="pop-actions enh-actions">
           <button className="link-btn" onClick={() => props.go({ screen: 'runs' })}>
-            What left this machine →
+            What was sent to AI →
           </button>
           <span className="enh-spacer" />
           <button className="btn btn-outline" onClick={close}>
@@ -441,11 +434,9 @@ function Form(props: {
       {asks.length > 0 && !chosen.length && <p className="enh-sub">Choose at least one thing to write.</p>}
       <WhereLine where={props.where} onChange={props.onChange} />
       <div className="pop-actions enh-actions">
-        {props.again && (
-          <button className="link-btn" onClick={() => props.go({ screen: 'runs' })}>
-            What left this machine →
-          </button>
-        )}
+        <button className="link-btn" onClick={() => props.go({ screen: 'runs' })}>
+          What was sent to AI →
+        </button>
         <span className="enh-spacer" />
         <button className="btn btn-outline" onClick={props.onCancel}>
           Cancel
@@ -508,7 +499,7 @@ function Done(props: { enhanced?: Enhanced; where: AIWhere; onChange: () => void
       <WhereLine where={props.where} onChange={props.onChange} />
       <div className="pop-actions enh-actions">
         <button className="link-btn" onClick={() => props.go({ screen: 'runs' })}>
-          What left this machine →
+          What was sent to AI →
         </button>
         <span className="enh-spacer" />
         {missing.length > 0 ? (

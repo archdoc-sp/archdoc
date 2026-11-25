@@ -56,7 +56,7 @@ func TestAnAnswerIsCitedOrRefused(t *testing.T) {
 		Reply{Text: `{"sentences":[{"text":"Albums are listed by GET /api/albums.","cites":["F99"]}],"not_found":""}`},
 		Reply{Text: `{"sentences":[{"text":"Albums are listed by GET /api/albums.","cites":["F1"]}],"not_found":"How they are sorted."}`},
 	)
-	a, rep, err := AskQuestion(context.Background(), complete, ExplainModel, "Where are the albums listed?", facts)
+	a, rep, err := AskQuestion(context.Background(), complete, ExplainModel, "Where are the albums listed?", nil, facts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,8 +66,61 @@ func TestAnAnswerIsCitedOrRefused(t *testing.T) {
 	if len(a.Claims) != 1 || a.Claims[0].Cites[0].Line != 7 || a.NotFound != "How they are sorted." || a.Facts != len(facts) {
 		t.Errorf("answer: %+v", a)
 	}
-	if AnswerKey("Where are the albums  listed?", facts) != AnswerKey("where are the albums listed?", facts) {
+	if AnswerKey("Where are the albums  listed?", nil, facts) != AnswerKey("where are the albums listed?", nil, facts) {
 		t.Error("the same question, spaced or cased otherwise, is remembered apart")
+	}
+}
+
+// A follow-up is read in the light of the conversation before it: one that names nothing still has
+// the facts the earlier question was about, the earlier question and answer go with it, and it is
+// remembered apart from the same words asked alone.
+func TestAFollowUpCarriesTheConversation(t *testing.T) {
+	m := explainModel()
+	earlier := []Earlier{{Q: "Where are the albums listed?", A: "GET /api/albums lists them."}}
+	follow := "And how are they sorted?"
+	if got := QuestionFacts(m, follow); got != nil {
+		t.Fatalf("the follow-up alone names something: %+v", got)
+	}
+	facts := ConversationFacts(m, follow, earlier)
+	if len(facts) == 0 || !strings.Contains(facts[0].Text, "GET /api/albums") || facts[0].ID != "F1" {
+		t.Fatalf("a follow-up that names nothing has none of the conversation's facts: %+v", facts)
+	}
+	// Its own facts come first, and none twice.
+	own := ConversationFacts(m, "Which services do the controllers use?", earlier)
+	if !strings.Contains(own[0].Text, "controllers") {
+		t.Errorf("the follow-up's own facts are not first: %+v", own)
+	}
+	seen := map[string]bool{}
+	for _, f := range own {
+		if seen[f.Text] {
+			t.Errorf("%q twice", f.Text)
+		}
+		seen[f.Text] = true
+	}
+
+	complete, sent := scripted(t, Reply{Text: `{"sentences":[{"text":"The code does not say.","cites":["F1"]}],"not_found":"How they are sorted."}`})
+	if _, _, err := AskQuestion(context.Background(), complete, ExplainModel, follow, earlier, facts); err != nil {
+		t.Fatal(err)
+	}
+	prompt := (*sent)[0][0].Text
+	for _, want := range []string{"Earlier in this conversation", "Question: Where are the albums listed?", "Answer: GET /api/albums lists them.", "Question: And how are they sorted?"} {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("%q is not in the prompt:\n%s", want, prompt)
+		}
+	}
+	if AnswerKey(follow, earlier, facts) == AnswerKey(follow, nil, facts) {
+		t.Error("a follow-up is remembered as the same words asked alone")
+	}
+
+	// Only the last few questions go, each cut short; one without words is left out.
+	long := make([]Earlier, 6)
+	for i := range long {
+		long[i] = Earlier{Q: "Question " + string(rune('A'+i)), A: strings.Repeat("word ", 400)}
+	}
+	long = append(long, Earlier{Q: "  "})
+	r := Recent(long)
+	if len(r) != maxEarlier || r[0].Q != "Question D" || len([]rune(r[0].A)) > 901 {
+		t.Errorf("recent: %d, first %q, answer of %d", len(r), r[0].Q, len([]rune(r[0].A)))
 	}
 }
 
@@ -86,7 +139,7 @@ func TestAskSendsTheQuestionAndStructureAndNothingElse(t *testing.T) {
 	m.Nodes = append(m.Nodes, core.Node{ID: "tbl:server/album", Name: "album", Kind: core.Table, Parent: "svc:server",
 		Prov: core.Provenance{File: "x.ts", Line: 7777}, Columns: []core.Column{{Name: "ownerId", Type: "uuid-type-not-sent"}}})
 	q := "Where are the albums listed?"
-	if _, _, err := AskQuestion(context.Background(), complete, ExplainModel, q, QuestionFacts(m, q)); err != nil {
+	if _, _, err := AskQuestion(context.Background(), complete, ExplainModel, q, nil, QuestionFacts(m, q)); err != nil {
 		t.Fatal(err)
 	}
 	sent := ""

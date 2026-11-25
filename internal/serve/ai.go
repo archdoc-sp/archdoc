@@ -22,7 +22,7 @@ import (
 // what I asked? Both say what they would send and roughly what it costs before anything leaves —
 // a GET, free — and send only when the person says so — an action, behind the gate (rule 19). Both
 // remember an answer against what it was asked, so asking again costs nothing; and both record
-// every request in the run log, What left this machine, like --label and --explain.
+// every request in the run log, What was sent to AI, like --label and --explain.
 //
 // The key is the person's own, from the environment archdoc serve started in; archdoc never asks
 // for it, stores it or shows it.
@@ -69,24 +69,35 @@ func (s *Server) latestModel() (core.Model, *store.Store, error) {
 	return v.Model, h, nil
 }
 
-// askPreview says what a question would send and cost, or gives the answer already remembered.
+// askPreview says what a question would send and cost, or gives the answer already remembered. A
+// follow-up names the conversation before it in before: JSON, each question with its answer.
 func (s *Server) askPreview(w http.ResponseWriter, r *http.Request) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	if q == "" {
 		refuse(w, http.StatusBadRequest, "no question")
 		return
 	}
+	var earlier []semantic.Earlier
+	if b := r.URL.Query().Get("before"); b != "" {
+		if err := json.Unmarshal([]byte(b), &earlier); err != nil {
+			refuse(w, http.StatusBadRequest, "before is not a list of questions and answers")
+			return
+		}
+	}
+	earlier = semantic.Recent(earlier)
 	m, h, err := s.latestModel()
 	if err != nil {
 		fail(w, err)
 		return
 	}
 	defer h.Close()
-	facts := semantic.QuestionFacts(m, q)
-	prompt := semantic.AskPrompt(q, facts)
-	out := map[string]any{"question": q, "facts": len(facts), "model": semantic.Answering(semantic.ExplainModel), "to": semantic.Destination(), "sends": semantic.StructureAndQuestion,
-		"bytes": len(semantic.AskSystem) + len(prompt), "estimate": estimate(semantic.Answering(semantic.ExplainModel), len(semantic.AskSystem)+len(prompt), 400)}
-	if body, at, err := h.Recall("ask", semantic.AnswerKey(q, facts)); err == nil && body != nil {
+	facts := semantic.ConversationFacts(m, q, earlier)
+	prompt := semantic.AskPrompt(q, earlier, facts)
+	model := semantic.Answering(semantic.ExplainModel)
+	_, _, local := semantic.LocalModel()
+	out := map[string]any{"question": q, "facts": len(facts), "earlier": len(earlier), "model": model, "local": local, "to": semantic.Destination(), "sends": semantic.StructureAndQuestion,
+		"bytes": len(semantic.AskSystem) + len(prompt), "estimate": estimate(model, len(semantic.AskSystem)+len(prompt), 400)}
+	if body, at, err := h.Recall("ask", semantic.AnswerKey(q, earlier, facts)); err == nil && body != nil {
 		out["remembered"], out["remembered_at"] = json.RawMessage(body), at
 	}
 	send(w, out)
@@ -95,20 +106,24 @@ func (s *Server) askPreview(w http.ResponseWriter, r *http.Request) {
 // askSend asks: nothing when nothing matches, the remembered answer when there is one, the model
 // otherwise — recorded in the run log either way it went out.
 func (s *Server) askSend(w http.ResponseWriter, r *http.Request) {
-	var body struct{ Q string }
+	var body struct {
+		Q      string
+		Before []semantic.Earlier
+	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || strings.TrimSpace(body.Q) == "" {
 		refuse(w, http.StatusBadRequest, "the body names no question")
 		return
 	}
 	q := strings.TrimSpace(body.Q)
+	earlier := semantic.Recent(body.Before)
 	m, h, err := s.latestModel()
 	if err != nil {
 		fail(w, err)
 		return
 	}
 	defer h.Close()
-	facts := semantic.QuestionFacts(m, q)
-	key := semantic.AnswerKey(q, facts)
+	facts := semantic.ConversationFacts(m, q, earlier)
+	key := semantic.AnswerKey(q, earlier, facts)
 	if len(facts) == 0 {
 		send(w, map[string]any{"answer": semantic.Answer{Question: q, Claims: []core.Claim{}}, "sent": false})
 		return
@@ -120,7 +135,7 @@ func (s *Server) askSend(w http.ResponseWriter, r *http.Request) {
 	rec := &semantic.Recorder{}
 	started := time.Now()
 	ans, rep, askErr := semantic.AskQuestion(r.Context(), s.complete(semantic.Answering(semantic.ExplainModel), semantic.AskSchema(), semantic.AskMaxTokens, semantic.AskEffort, rec),
-		semantic.Answering(semantic.ExplainModel), q, facts)
+		semantic.Answering(semantic.ExplainModel), q, earlier, facts)
 	run, usd := s.logRun(h, semantic.StructureAndQuestion, rec, rep, started, askErr)
 	if askErr != nil {
 		refuse(w, http.StatusBadGateway, askErr.Error())
