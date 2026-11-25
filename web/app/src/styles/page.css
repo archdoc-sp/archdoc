@@ -614,6 +614,43 @@ button.trust {
   border-left: 2px solid var(--rule);
   color: var(--muted);
 }
+/* The four tags archdoc writes in its documents (ui/markdownHtml). Where a value was found, set
+   small beside it; who interpreted a passage, a quiet line; a diagram's Mermaid, folded under it. */
+.markdown-body sup {
+  font: 0.72em var(--font-mono);
+  color: var(--muted);
+  vertical-align: super;
+  line-height: 0;
+}
+.markdown-body sup code {
+  font: inherit;
+}
+.markdown-body sub {
+  font: 12px/1.5 var(--font-sans);
+  color: var(--muted);
+  vertical-align: baseline;
+}
+.markdown-body details {
+  margin: 8px 0 16px;
+}
+.markdown-body summary {
+  cursor: pointer;
+  list-style: none;
+  font: 12px var(--font-sans);
+  color: var(--muted);
+}
+.markdown-body summary::-webkit-details-marker {
+  display: none;
+}
+.markdown-body summary::before {
+  content: '▸ ';
+}
+.markdown-body details[open] summary::before {
+  content: '▾ ';
+}
+.markdown-body details pre {
+  margin-top: 8px;
+}
 
 .yours-card {
   background: var(--panel);
@@ -856,14 +893,6 @@ button.trust {
   display: block;
   font: 400 24px var(--font-serif);
   margin: 30px 0 10px;
-}
-.pdf-where {
-  font: 0.72em var(--font-mono);
-  color: var(--muted);
-  vertical-align: super;
-}
-.pdf-where code {
-  font: inherit;
 }
 .pdf-unshown {
   font-size: 12px;

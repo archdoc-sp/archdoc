@@ -1865,3 +1865,15 @@ is in the Enhance with AI box only, in every state; Ask and the plan check no lo
 local model the confirmation says it's free and nothing leaves. An effect must not return
 `scrollIntoView()`: newer Chrome returns a promise, which React then calls as the cleanup.
 → `internal/semantic/ask.go` (`Earlier`, `Recent`, `ConversationFacts`, `AnswerKey`, `AskPrompt`), `internal/serve/ai.go`, `web/app/src/screens/Ask.tsx`, `shell/Rail.tsx`, `screens/NetworkRuns.tsx`, `shell/Enhance.tsx`, `route.ts`, `styles/page.css`
+
+**2026-11-25 — The documents show archdoc's own four tags**
+The Documentation page showed the HTML archdoc writes in its own chapters as text: each diagram's
+`<details>` around its Mermaid, and the `<sup>` beside a value saying where it was found (notes, 24 Nov).
+Raw HTML in the Markdown is still text, since the documents carry strings from someone else's code, but
+for the four tags archdoc writes itself, which GitHub shows as tags too: `<details>`, `<summary>`,
+`<sup>` and `<sub>` (who interpreted a passage). Only bare: one with anything inside its brackets, an
+attribute or a handler, stays text, and DOMPurify still sanitises the whole, so a string from the code
+holding one of the four can only fold or shrink some text. On screen the Mermaid is folded under its
+diagram, the notes set small, and who interpreted a passage a quiet line. The PDF's own handling of
+`<sup>` is gone: its chapters now arrive the same way, and keep the same small notes.
+→ `web/app/src/ui/markdownHtml.ts` (`rawHtml`), `ui/safeMarkdown.ts`, `pdf.ts` (`onPaper`), `styles/page.css`; `test/markdown.test.ts`

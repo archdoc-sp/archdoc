@@ -81,13 +81,6 @@ test('on paper: chapters link within the PDF, other files become words, diagrams
   assert.ok(out.includes('<img src="https://x.org/a.png" alt="web">'))
 })
 
-test('on paper: where a value was found is set small, as archdoc wrote it', () => {
-  const html = '<td>Valkey 9 &lt;sup&gt;<code>catalog: valkey</code>&lt;/sup&gt;</td><td>&lt;script&gt;x&lt;/script&gt;</td>'
-  const out = onPaper(html, new Set(), (n) => n)
-  assert.ok(out.includes('Valkey 9 <sup class="pdf-where"><code>catalog: valkey</code></sup>'))
-  assert.ok(out.includes('&lt;script&gt;x&lt;/script&gt;'), 'nothing else written as HTML is let through')
-})
-
 test('the file name says the project and the commit', () => {
   assert.equal(pdfName('immich', 'cbf5d83a693d'), 'immich — architecture documentation (arc42) cbf5d83')
   assert.equal(pdfName('immich'), 'immich — architecture documentation (arc42)')

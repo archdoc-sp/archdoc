@@ -103,13 +103,10 @@ const escapeAttr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;
  * Links and pictures in a chapter's HTML, for paper — before it is sanitised, never after. A link to
  * another chapter goes to it in the PDF; one to anything else beside the documents (a code file, a
  * page the PDF doesn't carry) is kept as its words. A diagram beside the documents is drawn from
- * `svg(name)`; any other picture that isn't on the web is named, not left as a broken image. The
- * small notes archdoc writes beside a value — where it was found, `<sup>` in its Markdown — are set
- * small again: the app shows raw HTML as text, so they arrive escaped, holding only text and code.
+ * `svg(name)`; any other picture that isn't on the web is named, not left as a broken image.
  */
 export function onPaper(html: string, inPdf: Set<string>, svg: (name: string) => string): string {
   return html
-    .replace(/&lt;sup&gt;((?:(?!&lt;)[\s\S])*?)&lt;\/sup&gt;/g, '<sup class="pdf-where">$1</sup>')
     .replace(/<a href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g, (all, ref: string, words: string) => {
       if (!relative(ref)) return all
       const file = decodeURI(ref.split('#')[0])

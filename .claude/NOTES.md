@@ -112,15 +112,15 @@ raised, not quietly promoted over it.
 - [ ] Immich's sync stream (`sync.service.ts:138`) traces to three components and two tables, though
   it reads almost every table the phone mirrors: its queries sit past where the flow is cut —
   2026-10-30
-- [ ] The Documentation page shows the raw HTML archdoc writes in its own chapters as text: each diagram's
-      `<details>` around its Mermaid source, and the `<sup>` notes of where a value was found (safeMarkdown
-      escapes all raw HTML). The PDF handles both (`web/app/src/pdf.ts`: `forPaper`, `onPaper`); the
-      screen doesn't yet — for the round of fixes — 2026-11-24
 
 ## Recently resolved
 
 Staging, not an archive. An item lands here when it is resolved, and is deleted at the
 **next** checkpoint after that. Nothing stays under *Open* once it has a marker.
+
+- [→ docs/decisions.md] The Documentation page showed the raw HTML archdoc writes in its own chapters
+  as text (the `<details>` around a diagram's Mermaid, the `<sup>` notes) — fixed: archdoc's own four
+  bare tags are shown as tags, everything else stays text — 2026-11-25
 
 - [→ docs/decisions.md] Kysely common table expressions read as tables — fixed: a CTE is not a
   table, except inside its own definition — 2026-10-30
