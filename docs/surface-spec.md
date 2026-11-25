@@ -524,13 +524,15 @@ nothing imports says so. Not yet: grouping by purpose, links from an SDK to its 
 - The twelve arc42 sections (or fewer, when output is proportionate), in order, rendered: diagrams
   inline and interactive, citations as links.
 - Each section marked **generated** (archdoc owns it, regenerated every run) or **yours** (human-
-  owned, never read or written by archdoc), with its completeness state: *not started*, *written*,
+  owned, never written by archdoc, and read only for the PDF), with its completeness state: *not started*, *written*,
   *may be stale* (architecture changed after it was last edited).
 - For human sections not started: the **contextual stub questions** archdoc generated for this
   system ("two containers are reachable from outside — what is the availability target of each?"),
   and a link to open the file in the editor.
 - The completeness meter across the twelve (today's Completeness tab, merged here).
-- Download: the Markdown folder; print-friendly view.
+- Download: the whole documentation as a PDF — built 24 Nov as *Download › PDF*, a print-ready page the
+  browser saves, the team's chapters in it on this machine (`decisions.md`, 24 Nov) — and the chapter on
+  screen as Markdown.
 
 **Status:** ✅ (Documents and Completeness, redesigned and merged).
 

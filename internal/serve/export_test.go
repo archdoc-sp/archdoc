@@ -66,6 +66,23 @@ func TestExportIsCompleteAndCarriesNoLocalPath(t *testing.T) {
 	}
 }
 
+// The team's chapters go into a PDF made on this machine, never into a published site: its export
+// does not ask for them, so a site built anywhere carries none of their writing.
+func TestExportCarriesNoTeamChapter(t *testing.T) {
+	root := repo(t)
+	mine := "This sentence is mine."
+	os.WriteFile(filepath.Join(root, docsDir, "04-solution-strategy.md"), []byte(mine), 0o644)
+	files, err := Export(root, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, b := range files {
+		if strings.Contains(name, "yours") || bytes.Contains(b, []byte(mine)) {
+			t.Errorf("the published site carries the team's chapter in %s", name)
+		}
+	}
+}
+
 // A fresh clone in CI has no history.db — it is never committed — but does have the committed
 // model.json. The site is built from that, as one version, with nothing regenerated.
 func TestExportFromTheCommittedRecordAlone(t *testing.T) {

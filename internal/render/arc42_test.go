@@ -82,7 +82,7 @@ func TestStubsAskAboutThisSystem(t *testing.T) {
 
 	// Every stub must say plainly that it will not be touched again.
 	for name, s := range stubs {
-		if !strings.Contains(s, "never read or") {
+		if !strings.Contains(s, "will never change it") {
 			t.Errorf("%s does not tell the reader it is theirs", name)
 		}
 	}
@@ -132,7 +132,7 @@ func TestIndexLinksEverySectionAndNamesItsOwner(t *testing.T) {
 			t.Errorf("section %d is not linked", s.Number)
 		}
 	}
-	if !strings.Contains(out, "| 1 | [Introduction and Goals](01-introduction-and-goals.md) | you | never read or written |") {
+	if !strings.Contains(out, "| 1 | [Introduction and Goals](01-introduction-and-goals.md) | you | never changed |") {
 		t.Error("a human section is not marked as untouched by archdoc")
 	}
 	if !strings.Contains(out, "| 3 | [Context and Scope](03-context-and-scope.generated.md) | archdoc | overwritten every run |") {

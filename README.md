@@ -86,7 +86,8 @@ $ archdoc generate ./immich
 ```
 
 Twelve arc42 sections: five filled from facts and overwritten every run, seven created once with
-questions derived from *this* model and then never read or written again. The building block
+questions derived from *this* model and then never written again — read only to put them in a PDF
+of the documentation, when you download one. The building block
 view carries the container diagram and the evidence for it:
 
 | Element | Type | Technology | Declared at |
@@ -397,7 +398,7 @@ that wants one. Unset `ARCHDOC_MODEL_URL` to go back to Claude.
 | **Features** · **Scenarios** | What it does, each feature from its routes; and, once explained, a few key scenarios played on the parts they cross |
 | **Changes** | Every version, and what changed in each — structural change kept apart from changed words |
 | **Reference** | Every entry point, component and dependency, each with its proof |
-| **Documentation** | The arc42 sections. Generated ones render here; yours are never opened — the app shows their state and, for one nobody has started, the questions this system raises |
+| **Documentation** | The arc42 sections. Generated ones render here; yours are not shown — the app shows their state and, for one nobody has started, the questions this system raises. *Download › PDF* gives the whole documentation, yours included, to save or print |
 | **What archdoc knows** | What it read and could not see: every file discovery looked at, every gap by rule, what nothing connects to, and what `rules.yaml` changed |
 | **What left this machine** | Every request that ever left the machine, exactly as sent, and what it cost |
 

@@ -1,0 +1,145 @@
+// The whole documentation as one document, to save as a PDF (decisions, 24 Nov 2026): the twelve
+// arc42 chapters in order — the ones archdoc writes, and the team's own — then what archdoc could
+// not see, behind a cover that says which commit it is from and when. A PDF is a snapshot
+// (product-definition §8): it says so, and names the commit, so nobody reads it as current.
+//
+// What each chapter shows depends on the place. On this machine the team's chapters are read when
+// the PDF is made — the one read of them, through /api/yours. A published site and the platform
+// don't carry them, so there the PDF says where each one is instead. A chapter nobody has started
+// shows the questions it asks of this system, as the Documents screen does.
+//
+// Pure: the screen (screens/DocumentPdf.tsx) fetches and renders; this decides what and how.
+
+/** A chapter's state, as the Documents screen names it. */
+export type ChapterState = 'generated' | 'not started' | 'written' | 'may be stale' | 'missing' | 'unknown'
+
+/** What the PDF shows for a chapter. */
+export type Shows =
+  | 'document' // archdoc's chapter, as committed
+  | 'theirs' // the team's chapter, read for the PDF
+  | 'questions' // not started: the questions it asks of this system
+  | 'elsewhere' // the team's, not carried here: where it is
+  | 'gone' // the file is not there
+
+export interface Chapter {
+  number: number
+  title: string
+  file: string
+  by: 'archdoc' | 'team'
+  state: ChapterState
+  shows: Shows
+  /** The API path the text comes from; none for what is said without reading. */
+  path?: string
+}
+
+export interface Section {
+  number: number
+  title: string
+  file: string
+  state: string
+}
+
+/** "05-building-block-view.generated.md" → [5, "Building block view"] */
+export function fromFile(f: string): [number | undefined, string] {
+  const m = f.match(/^(\d+)-(.+?)\.generated\.md$/)
+  if (!m) return [undefined, f]
+  const words = m[2].replace(/-/g, ' ')
+  return [Number(m[1]), words.charAt(0).toUpperCase() + words.slice(1)]
+}
+
+/**
+ * The chapters in arc42's order, and what the PDF shows for each. `generated` is what archdoc wrote
+ * (/api/docs), `sections` the team's chapters as the file system reports them (/api/completeness).
+ * `reads` is whether this place can read the team's chapters: only on this machine.
+ */
+export function chapters(generated: string[], sections: Section[], reads: boolean): Chapter[] {
+  const ours: Chapter[] = generated
+    .filter((f) => /^\d+-.+\.generated\.md$/.test(f))
+    .map((f) => {
+      const [number, title] = fromFile(f)
+      return { number: number!, title, file: f, by: 'archdoc', state: 'generated', shows: 'document', path: `/api/docs/${encodeURIComponent(f)}` }
+    })
+  const theirs: Chapter[] = sections.map((s) => {
+    const state = (['not started', 'written', 'may be stale', 'missing', 'unknown'].includes(s.state) ? s.state : 'unknown') as ChapterState
+    const base = { number: s.number, title: s.title, file: s.file, by: 'team' as const, state }
+    if (state === 'missing') return { ...base, shows: 'gone' }
+    if (state === 'not started') return { ...base, shows: 'questions', path: `/api/questions?section=${s.number}` }
+    return reads ? { ...base, shows: 'theirs', path: `/api/yours/${encodeURIComponent(s.file)}` } : { ...base, shows: 'elsewhere' }
+  })
+  return [...ours, ...theirs].sort((a, b) => a.number - b.number)
+}
+
+/** The stamp archdoc writes at the top of each chapter: the build that wrote it and the commit it read. */
+export function stampOf(markdown: string): { commit?: string; tool?: string } {
+  const head = markdown.match(/<!--([\s\S]*?)-->/)?.[1] ?? ''
+  const commit = head.match(/^\s*commit:\s*(\S+)/m)?.[1]
+  const tool = head.match(/^\s*tool:\s*(.+?)\s*$/m)?.[1]
+  return { ...(commit ? { commit } : {}), ...(tool ? { tool } : {}) }
+}
+
+/** A chapter's own first heading, "# 5. Building Block View" → "Building Block View", or the fallback. */
+export function titleOf(markdown: string, fallback: string): string {
+  const h = markdown.match(/^#\s+(?:\d+\.\s*)?(.+?)\s*$/m)?.[1]
+  return h || fallback
+}
+
+/**
+ * The Markdown as the PDF prints it: without its own title at the top (the page carries it), without
+ * archdoc's stamp (the cover does), and without a diagram's Mermaid source — a folded block on
+ * screen, a page of code on paper.
+ */
+export function forPaper(markdown: string): string {
+  return markdown
+    .replace(/^\s*#\s[^\n]*\n?/, '')
+    .replace(/<!--[\s\S]*?-->\n?/g, '')
+    .replace(/<details>[\s\S]*?<\/details>\n?/g, '')
+    .replace(/\n{3,}/g, '\n\n')
+}
+
+const relative = (ref: string) => !/^([a-z][a-z0-9+.-]*:|#|\/)/i.test(ref)
+const escapeAttr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
+
+/**
+ * Links and pictures in a chapter's HTML, for paper — before it is sanitised, never after. A link to
+ * another chapter goes to it in the PDF; one to anything else beside the documents (a code file, a
+ * page the PDF doesn't carry) is kept as its words. A diagram beside the documents is drawn from
+ * `svg(name)`; any other picture that isn't on the web is named, not left as a broken image. The
+ * small notes archdoc writes beside a value — where it was found, `<sup>` in its Markdown — are set
+ * small again: the app shows raw HTML as text, so they arrive escaped, holding only text and code.
+ */
+export function onPaper(html: string, inPdf: Set<string>, svg: (name: string) => string): string {
+  return html
+    .replace(/&lt;sup&gt;((?:(?!&lt;)[\s\S])*?)&lt;\/sup&gt;/g, '<sup class="pdf-where">$1</sup>')
+    .replace(/<a href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g, (all, ref: string, words: string) => {
+      if (!relative(ref)) return all
+      const file = decodeURI(ref.split('#')[0])
+      const n = file.match(/^(\d+)-/)?.[1]
+      return n && inPdf.has(file) ? `<a href="#pdf-${Number(n)}">${words}</a>` : words
+    })
+    .replace(/<img src="([^"]*)"(?: alt="([^"]*)")?[^>]*>/g, (all, ref: string, alt = '') => {
+      if (!relative(ref)) return all
+      if (/^[A-Za-z0-9_.-]+\.svg$/.test(ref)) return `<img src="${escapeAttr(svg(ref))}" alt="${alt}">`
+      return `<span class="pdf-unshown">[picture${alt ? `: ${alt}` : ''} — ${escapeAttr(ref)}, not in this PDF]</span>`
+    })
+}
+
+/** The PDF's file name, as a browser takes it from the page's title: the project, and the commit. */
+export function pdfName(project: string, commit?: string): string {
+  return `${project} — architecture documentation (arc42)${commit ? ` ${commit.slice(0, 7)}` : ''}`
+}
+
+/** What the contents say of a chapter, in words a reader outside the team follows. */
+export function byline(c: Chapter): string {
+  switch (c.shows) {
+    case 'document':
+      return 'Written by archdoc from the code'
+    case 'theirs':
+      return c.state === 'may be stale' ? 'Written by the team · may be out of date' : 'Written by the team'
+    case 'questions':
+      return 'Not written yet · its questions'
+    case 'elsewhere':
+      return 'Written by the team · not in this PDF'
+    case 'gone':
+      return 'Missing'
+  }
+}

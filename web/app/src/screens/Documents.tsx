@@ -1,11 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { safeMarkdown } from '../ui/safeMarkdown'
-import type { CompletenessResponse, DocsResponse } from '../api'
+import type { CompletenessResponse, DocsResponse, Summary, Version } from '../api'
 import { useApi, useEditorLink, useLinkTarget, when } from '../api'
 import { useCapabilities, useSource } from '../source'
 import type { Route } from '../route'
 import { Eyebrow, Failure, Loading } from '../ui/marks'
 import { lookNow, useUpdating } from '../shell/updating'
+import { DocumentPdf } from './DocumentPdf'
+import { fromFile } from '../pdf'
 
 type State = 'generated' | 'not started' | 'written' | 'may be stale' | 'missing' | 'unknown'
 
@@ -19,14 +21,6 @@ interface Entry {
 
 const isGenerated = (f: string) => /\.generated\.md$/.test(f)
 
-/** "05-building-block-view.generated.md" → [5, "Building block view"] */
-function fromFile(f: string): [number | undefined, string] {
-  const m = f.match(/^(\d+)-(.+?)\.generated\.md$/)
-  if (!m) return [undefined, f]
-  const words = m[2].replace(/-/g, ' ')
-  return [Number(m[1]), words.charAt(0).toUpperCase() + words.slice(1)]
-}
-
 const stateNote: Record<State, string> = {
   generated: 'archdoc writes this and overwrites it on every run.',
   'not started': 'Still the stub archdoc created.',
@@ -38,11 +32,18 @@ const stateNote: Record<State, string> = {
 
 /**
  * The arc42 reader (surface-spec §5.10): the documentation as it is committed. Generated sections
- * render here; the sections a person owns are never opened (OUT-03) — the app shows what the file
+ * render here; the sections a person owns are not shown (OUT-03) — the app shows what the file
  * system reports about them, and, for one nobody has started, the questions this system raises,
- * regenerated from the model.
+ * regenerated from the model. Download gives the whole documentation as a PDF, the team's chapters
+ * in it (DocumentPdf), or the chapter on screen as committed.
  */
-export function Documents(props: { version: number | null; route: Route; go: (r: Partial<Route>, o?: { keep?: boolean; replace?: boolean }) => void }) {
+export function Documents(props: {
+  version: number | null
+  route: Route
+  go: (r: Partial<Route>, o?: { keep?: boolean; replace?: boolean }) => void
+  summary: Summary
+  versions: Version[]
+}) {
   // Read again when an update ends: the one this screen's button starts writes the documents.
   const ended = useUpdating()?.last?.finished ?? ''
   const docs = useApi<DocsResponse>(`/api/docs#${ended}`)
@@ -70,6 +71,7 @@ export function Documents(props: { version: number | null; route: Route; go: (r:
   const open = props.route.doc ?? extras.find((e) => e.file.startsWith('index'))?.file ?? sections[0]?.file
   const entry = [...extras, ...sections].find((e) => e.file === open)
   const count = (s: State) => sections.filter((e) => e.state === s).length
+  const current = entry?.state === 'generated' ? entry.file : undefined
 
   return (
     <div className="documents">
@@ -85,6 +87,7 @@ export function Documents(props: { version: number | null; route: Route; go: (r:
             {count('generated')} generated · {count('written')} written · {count('may be stale')} may be stale · {count('not started')} not started
             {count('unknown') > 0 && ` · ${count('unknown')} unknown`}
           </div>
+          <Download summary={props.summary} versions={props.versions} chapter={current} />
         </div>
         {extras.map((e) => (
           <DocItem key={e.file} e={e} on={e.file === open} onClick={() => props.go({ screen: 'docs', doc: e.file })} />
@@ -106,6 +109,59 @@ export function Documents(props: { version: number | null; route: Route; go: (r:
           <p className="muted">No documents yet.</p>
         )}
       </div>
+    </div>
+  )
+}
+
+/**
+ * Download (as the diagram's, platform-surface §17.4): the whole documentation as a PDF — every
+ * chapter, the team's among them, behind a cover with the commit and the date — or the chapter on
+ * screen, as the Markdown archdoc committed.
+ */
+function Download(props: { summary: Summary; versions: Version[]; chapter?: string }) {
+  const source = useSource()
+  const [open, setOpen] = useState(false)
+  const [pdf, setPdf] = useState(false)
+  const here = source.capabilities.place === 'local'
+  useEffect(() => {
+    if (!open) return
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [open])
+  return (
+    <div className="pop-anchor doc-download">
+      <button className={`tool ${open ? 'on' : ''}`} aria-expanded={open} onClick={() => setOpen((o) => !o)} title="The documentation as a file">
+        Download ▾
+      </button>
+      {open && (
+        <div className="pop download-pop" role="menu">
+          <button
+            className="more-item"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false)
+              setPdf(true)
+            }}
+          >
+            <span>
+              <span className="more-label">PDF</span>
+              <span className="more-sub">
+                {here ? 'the whole documentation: every chapter, the team’s too, and the diagrams' : 'the whole documentation: archdoc’s chapters, the diagrams, and where the team’s are'}
+              </span>
+            </span>
+          </button>
+          {props.chapter && (
+            <a className="more-item" role="menuitem" href={source.url(`/api/docs/${encodeURIComponent(props.chapter)}`)} download={props.chapter} onClick={() => setOpen(false)}>
+              <span>
+                <span className="more-label">Markdown</span>
+                <span className="more-sub">this chapter, as archdoc committed it</span>
+              </span>
+            </a>
+          )}
+        </div>
+      )}
+      {pdf && <DocumentPdf summary={props.summary} versions={props.versions} onClose={() => setPdf(false)} />}
     </div>
   )
 }
@@ -291,8 +347,9 @@ function Yours({ entry, changed, version }: { entry: Entry; dir: string; changed
               )}
             </div>
             <p className="yours-note">
-              No preview. This section is yours, and archdoc never reads it (hard rule 2). The app shows only what the file
-              system reports — when it last changed — and compares that with the architecture's history.
+              No preview. This section is yours: archdoc never changes it, and reads it only to put it in the PDF, when you
+              download one. The app shows only what the file system reports — when it last changed — and compares that with
+              the architecture's history.
               {can.place === 'published' &&
                 ' On a published site the state is judged by size alone: the files come from a fresh checkout, where every modification time is the checkout’s, so staleness is not shown here — the live app shows it.'}
             </p>

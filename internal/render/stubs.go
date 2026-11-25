@@ -34,8 +34,9 @@ func Stubs(m core.Model, plan []Section, meta Meta) map[string]string {
 
 		var b strings.Builder
 		fmt.Fprintf(&b, "# %d. %s\n\n", s.Number, s.Title)
-		b.WriteString("<!-- This file is yours. archdoc created it once and will never read or\n")
-		b.WriteString("     overwrite it. Delete these prompts as you answer them. -->\n\n")
+		b.WriteString("<!-- This file is yours. archdoc created it once and will never change it.\n")
+		b.WriteString("     It reads it only to put it in a PDF of the documentation, when someone\n")
+		b.WriteString("     downloads one. Delete these prompts as you answer them. -->\n\n")
 		b.WriteString(questions(s.Number, m, view))
 
 		out[s.File()] = b.String()

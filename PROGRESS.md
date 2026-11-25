@@ -5,7 +5,7 @@ criteria (§12). These are the project's own work breakdown — no parallel TODO
 
 **Status key:** `·` not started · `~` in progress · `✓` done · `⊘` superseded, see note
 
-Last updated: 2026-11-23 (`archdoc` opens the app, `archdoc .` documents a folder, and the app does what the removed commands did; Projects; before that, the local version in one command; the surface's revision 8, after round 7; before that, revision 7 and the facts since 29 Oct — see "Where this stands" below)
+Last updated: 2026-11-24 (the documentation as a PDF, the team's chapters in it; before that, `archdoc` opens the app, `archdoc .` documents a folder, and the app does what the removed commands did; Projects; before that, the local version in one command; the surface's revision 8, after round 7; before that, revision 7 and the facts since 29 Oct — see "Where this stands" below)
 
 ---
 
@@ -59,6 +59,9 @@ help is short — the CI commands are `archdoc help ci`. In the app, Enrich with
 when archdoc stopped. The list is **Projects** now, drawn after the platform's: Add a project with archdoc's
 own folder picker, and on each card Update, Show in folder and Share with your team. `archdoc mcp` is
 registered once for every project (`claude mcp add --scope user archdoc -- archdoc mcp`).
+**The documentation as a PDF** (24 Nov, `docs/decisions.md`; surface-spec §5.10's download): Documentation ›
+Download › PDF, made by the browser from one print-ready page, the team's chapters read for it on this
+machine only.
 A coding agent can ask archdoc too: `archdoc mcp` answers Claude Code, Cursor or any MCP client —
 what the system is, one thing with its proof, every route or table, what a change to a part or a
 class touches, what changed, whether the documentation is current — locally, read-only, cited. A

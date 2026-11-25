@@ -95,6 +95,7 @@ func newServer(root, history string, up Updater) *Server {
 	s.mux.HandleFunc("GET /api/rules", s.rules)
 	s.mux.HandleFunc("GET /api/docs", s.docs)
 	s.mux.HandleFunc("GET /api/docs/{name}", s.doc)
+	s.mux.HandleFunc("GET /api/yours/{name}", s.yours)
 	s.mux.HandleFunc("GET /api/completeness", s.completeness)
 	s.mux.HandleFunc("GET /api/questions", s.questions)
 	s.mux.HandleFunc("GET /api/views", s.views)
@@ -745,7 +746,7 @@ func generatedSections() []string {
 
 // doc returns one file archdoc generated. A human-owned section is refused, not read: OUT-03
 // holds in the app exactly as it holds on the command line. The page links to the file in the
-// editor instead.
+// editor instead; the one read of it is yours, for the PDF.
 func (s *Server) doc(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	if name != path.Base(name) || strings.ContainsAny(name, `/\`) {
@@ -756,7 +757,7 @@ func (s *Server) doc(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusForbidden)
 		json.NewEncoder(w).Encode(map[string]string{
-			"error": "this section is yours: archdoc never reads it. Open it in your editor.",
+			"error": "this section is yours: the app does not show it. Open it in your editor.",
 		})
 		return
 	}
@@ -776,6 +777,60 @@ func (s *Server) doc(w http.ResponseWriter, r *http.Request) {
 	default:
 		w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
 	}
+	w.Write(b)
+}
+
+// maxYours is the largest of the team's chapters the PDF takes: a chapter, not a book.
+const maxYours = 1 << 20
+
+// yours returns one of the chapters the team writes, for the PDF of the whole documentation
+// (decisions, 24 Nov 2026). It is read when someone downloads the PDF, put in it and nowhere else:
+// never written, never sent anywhere, never carried in a record or a published site, whose export
+// does not ask for it. Only the seven chapter files archdoc created, each a plain file in
+// docs/architecture — never a link, which could lead outside — up to maxYours.
+func (s *Server) yours(w http.ResponseWriter, r *http.Request) {
+	if s.fixed != nil {
+		notFound(w, "a site built from a record does not carry the team's chapters")
+		return
+	}
+	name := r.PathValue("name")
+	theirs := false
+	for _, sec := range render.Sections() {
+		if sec.Owner == render.Human && sec.File() == name {
+			theirs = true
+		}
+	}
+	if !theirs {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusForbidden)
+		json.NewEncoder(w).Encode(map[string]string{"error": "not one of the chapters your team writes"})
+		return
+	}
+	p := filepath.Join(s.root, docsDir, name)
+	info, err := os.Lstat(p)
+	if errors.Is(err, fs.ErrNotExist) {
+		notFound(w, "not there: "+name)
+		return
+	}
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if !info.Mode().IsRegular() {
+		fail(w, fmt.Errorf("%s is not a plain file: archdoc reads the file itself, never a link", name))
+		return
+	}
+	if info.Size() > maxYours {
+		fail(w, fmt.Errorf("%s is %d KB, more than the PDF takes of one chapter (%d KB)", name, info.Size()>>10, maxYours>>10))
+		return
+	}
+	b, err := os.ReadFile(p)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
 	w.Write(b)
 }
 

@@ -85,12 +85,14 @@ acceptance criterion.
 1. **Sort map keys before iterating** whenever the result reaches output. Go randomises map
    iteration; unsorted output silently breaks AC-7 (five runs, byte-identical). This is the
    single most likely defect in generated Go here.
-2. **Never write to human-owned files. Never read them either.** The write set is closed and
+2. **Never write to human-owned files. Never read them either, but for the two reads below.** The write set is closed and
    named in `generate.go` (package archdoc): `docs/architecture/*.generated.md`, the `.mmd`, `.svg`
    and (with `--site`) `mkdocs.yml` beside them, and `.archdoc/`. Each is overwritten wholesale. Human sections are *linked*, not
    parsed — `OUT-02` / `OUT-03`. A documentation generator that eats someone's writing gets
-   uninstalled once. The one thing of people's writing archdoc reads is the plan files a person
-   names for "Did it build what I asked?" (`.archdoc/plans.json`, D-9) — because they named them.
+   uninstalled once. Two things of people's writing archdoc reads: the plan files a person names
+   for "Did it build what I asked?" (`.archdoc/plans.json`, D-9) — because they named them; and
+   the team's seven arc42 chapters, only when someone downloads the PDF of the whole documentation
+   (`/api/yours`, decisions 24 Nov) — never through a link, never into a record or a published site.
 3. **Only `internal/semantic` may make outbound network calls.** This is what makes AC-8
    provable by an import test rather than a manual audit. No other package imports an HTTP
    client for egress.

@@ -889,7 +889,8 @@ docs/architecture/
 
 - Generated files are wholly owned by the tool and carry a header naming the source commit,
   the model version, and the rules applied.
-- Human-owned files are **never read and never written**, only linked.
+- Human-owned files are **never read and never written**, only linked. (Since 24 Nov one exception
+  reads them: the PDF of the whole documentation, made on request on a person's machine — §8, PDF.)
 - There is no merge step to get wrong and no marker comment to mis-parse.
 
 ### Who writes what — there is no second application
@@ -964,6 +965,12 @@ somebody reads a stale architecture with confidence.
 It is a legitimate *export* from layer 3 for a specific moment — a submission, a handoff, a
 presentation — stamped with commit and date. Nothing in the architecture needs to
 accommodate it.
+
+**Built 24 Nov 2026** (`decisions.md`): the Documentation page's *Download › PDF*. The browser makes
+it, from one print-ready page: a cover with the commit, the date documented and the PDF's own, and the
+words "a snapshot"; the twelve chapters in order; what archdoc could not see. On a person's machine it
+holds the team's own chapters too — the one place archdoc reads them, on that request, never writing
+them; a published site carries none of them, so its PDF says where each one is.
 
 ---
 

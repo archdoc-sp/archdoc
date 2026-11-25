@@ -22,7 +22,8 @@ type Owner int
 const (
 	// Generated sections are tool-owned: overwritten in full on every run.
 	Generated Owner = iota
-	// Human sections are written once as a stub and never read or written again. A
+	// Human sections are written once as a stub and never written again — read only for the PDF
+	// of the whole documentation, when someone downloads it (serve's /api/yours). A
 	// documentation generator that eats someone's writing gets uninstalled once.
 	Human
 )

@@ -1834,3 +1834,18 @@ system is for, the model reads the project's README and docs, test names, what i
 lines of each handler — each cited at its file and line. archdoc still never writes a person's own file.
 `CLAUDE.md`'s rule 2 ("never read them either") changes when this is built, and says what is read and why,
 as it says of the plan files a person names today.
+
+**2026-11-24 — The documentation as a PDF, the team's chapters in it**
+The user: "it would be nice to be able to download arc42 documentation as pdf". Three choices, each as
+suggested: the team's chapters go in; the browser makes the PDF; built straight away. *Download › PDF* on
+the Documentation page opens the whole documentation as one sheet over the app — a cover (the commit the
+chapters name in their stamp, the date that version was recorded, the PDF's date, "a snapshot"), the
+contents with who wrote each chapter, the twelve chapters in order, a page each, and the coverage report —
+and the print window opens once the diagrams have loaded. The page's title is the file's name. Not a Go
+PDF library: the diagrams stay vector, the text selectable, nothing is added to the binary, and the same
+page works in all three places. The team's chapters are read by `GET /api/yours/{file}`: only the seven
+files `render.Sections()` names as theirs, a plain file (`Lstat` — never a link), up to 1 MB, served
+`no-store`, never written. The published-site export never asks for it, and a site built from a record
+refuses it, so no record or site carries their writing (tested); there each chapter says where it is.
+Rule 2 now names this read. The stubs and the index say "never changed" instead of "never read".
+→ `internal/serve/serve.go` (`yours`), `web/app/src/pdf.ts`, `screens/DocumentPdf.tsx`, `screens/Documents.tsx` (`Download`), `styles/page.css`; `internal/render/stubs.go`, `index.go`

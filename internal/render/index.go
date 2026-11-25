@@ -98,13 +98,13 @@ func Index(m core.Model, plan []Section, meta Meta) string {
 	}
 	fmt.Fprintf(&b, "%d arc42 section(s): %d generated from facts and overwritten on every run,\n",
 		len(plan), generated)
-	fmt.Fprintf(&b, "%d yours — created once and never read or written again.\n\n", human)
+	fmt.Fprintf(&b, "%d yours — created once and never changed again; archdoc reads them only for a PDF of the documentation.\n\n", human)
 	b.WriteString("| | Section | Written by | archdoc |\n|---|---|---|---|\n")
 
 	for _, s := range plan {
 		owner, state := "archdoc", "overwritten every run"
 		if s.Owner == Human {
-			owner, state = "you", "never read or written"
+			owner, state = "you", "never changed"
 		}
 		fmt.Fprintf(&b, "| %d | [%s](%s) | %s | %s |\n", s.Number, s.Title, s.File(), owner, state)
 	}

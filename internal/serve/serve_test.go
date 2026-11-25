@@ -229,6 +229,53 @@ func TestHumanSectionsAreNeverRead(t *testing.T) {
 	}
 }
 
+// The PDF of the whole documentation carries the team's own chapters: the one read of them, on
+// request, of the seven files archdoc created and nothing else — never a link out of the folder,
+// never written.
+func TestTeamChaptersAreReadOnlyForThePDF(t *testing.T) {
+	ts, root := server(t)
+	dir := filepath.Join(root, docsDir)
+
+	mine := "# 1. Introduction and Goals\n\nThis sentence is mine.\n"
+	file := filepath.Join(dir, "01-introduction-and-goals.md")
+	os.WriteFile(file, []byte(mine), 0o644)
+	before, _ := os.Stat(file)
+	code, b := get(t, ts, "/api/yours/01-introduction-and-goals.md")
+	if code != 200 || string(b) != mine {
+		t.Errorf("the team's chapter was not read for the PDF: %d %q", code, b)
+	}
+	if after, _ := os.Stat(file); !after.ModTime().Equal(before.ModTime()) {
+		t.Error("reading the team's chapter changed it")
+	}
+
+	// Only the seven chapters a person writes: not a generated one, not any other file.
+	for _, p := range []string{"/api/yours/03-context-and-scope.generated.md", "/api/yours/README.md", "/api/yours/..%2Fdocker-compose.yml"} {
+		if code, _ := get(t, ts, p); code == 200 {
+			t.Errorf("%s was served", p)
+		}
+	}
+
+	// A link is not followed, wherever it leads.
+	link := filepath.Join(dir, "02-architecture-constraints.md")
+	os.Remove(link)
+	if err := os.Symlink(filepath.Join(root, "docker-compose.yml"), link); err != nil {
+		t.Fatal(err)
+	}
+	if code, b := get(t, ts, "/api/yours/02-architecture-constraints.md"); code == 200 || strings.Contains(string(b), "services:") {
+		t.Errorf("a link was followed: %d %.80s", code, b)
+	}
+
+	// Gone is not found; too long is refused, not cut.
+	os.Remove(filepath.Join(dir, "04-solution-strategy.md"))
+	if code, _ := get(t, ts, "/api/yours/04-solution-strategy.md"); code != 404 {
+		t.Errorf("a missing chapter: %d", code)
+	}
+	os.WriteFile(filepath.Join(dir, "08-cross-cutting-concepts.md"), bytes.Repeat([]byte("x"), maxYours+1), 0o644)
+	if code, _ := get(t, ts, "/api/yours/08-cross-cutting-concepts.md"); code != 400 {
+		t.Errorf("a chapter over the limit: %d", code)
+	}
+}
+
 // The questions for a human section come from the model, so they can be shown without opening the
 // file a person owns. A generated section has none.
 func TestQuestionsComeFromTheModel(t *testing.T) {

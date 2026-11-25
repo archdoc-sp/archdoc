@@ -6,6 +6,13 @@ what is different for a user.
 
 ## Unreleased
 
+- **The documentation as a PDF.** Documentation › *Download* › *PDF* puts the whole arc42 documentation
+  on one page, ready for the browser's *Save as PDF*: a cover with the commit and the dates, the contents,
+  each chapter on its own page with its diagrams, and what archdoc could not see. On your machine it holds
+  the chapters your team wrote — archdoc reads them for this and nothing else, and never changes them; a
+  chapter nobody started shows its questions. A published site doesn't carry the team's chapters, so its
+  PDF says where each one is. *Download* also gives the chapter on screen as Markdown. The stubs and the
+  index now say archdoc never *changes* your chapters, rather than never reads them.
 - **Plan is hidden for now.** "Did it build what you asked?" assumes a person works from a plan or spec,
   and archdoc has no way to know they do: no menu entry, no link from Home, and its address opens Home.
   The page and its check stay, for when there is a way.
