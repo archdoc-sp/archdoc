@@ -384,9 +384,16 @@ func classOf(n *ts.Node, l *ts.Language, src []byte, at func(*ts.Node) core.Prov
 			})
 		case "class_body":
 			var pending []core.Decorator
+			doc, docAt := "", core.Provenance{}
 			for j := 0; j < ch.ChildCount(); j++ {
 				m := ch.Child(j)
 				switch m.Type(l) {
+				case "comment":
+					// The comment just above a method, before or among its decorators, is its doc.
+					if len(pending) == 0 {
+						doc, docAt = commentSentence(m.Text(src)), at(m)
+					}
+					continue
 				case "decorator":
 					pending = append(pending, decoratorOf(m, l, src, at))
 				case "method_definition":
@@ -404,9 +411,13 @@ func classOf(n *ts.Node, l *ts.Language, src []byte, at func(*ts.Node) core.Prov
 						meth := core.Method{Name: name, Decorators: pending, Prov: at(m), EndLine: at(m).Line + int(m.EndPoint().Row-m.StartPoint().Row)}
 						meth.Invokes, meth.Queries, meth.Named = body(m, l, src, at)
 						meth.Branches, meth.Exits = forks(m, l, src, at)
+						if doc != "" {
+							meth.Doc, meth.DocProv = doc, docAt
+						}
 						c.Methods = append(c.Methods, meth)
 					}
 					pending = nil
+					doc = ""
 				case "public_field_definition":
 					f := core.Field{Prov: at(m), Decorators: pending}
 					for k := 0; k < m.ChildCount(); k++ {
@@ -426,9 +437,11 @@ func classOf(n *ts.Node, l *ts.Language, src []byte, at func(*ts.Node) core.Prov
 						c.Fields = append(c.Fields, f)
 					}
 					pending = nil
-				case "{", "}", ";", "comment":
+					doc = ""
+				case "{", "}", ";":
 				default:
 					pending = nil
+					doc = ""
 				}
 			}
 		}
@@ -826,6 +839,39 @@ func misreadGenericCall(n *ts.Node, l *ts.Language) *ts.Node {
 		fn = fn.NamedChild(0)
 	}
 	return fn
+}
+
+// jsdocLink is an inline {@link Name} — kept as the name.
+var jsdocLink = regexp.MustCompile(`\{@link\s+([^}\s]+)[^}]*\}`)
+
+// commentSentence is a doc comment's first sentence, its markers and tags taken off: /** Uploads an
+// asset. @param … */ is "Uploads an asset."
+func commentSentence(c string) string {
+	var words []string
+	for _, line := range strings.Split(c, "\n") {
+		t := strings.TrimSpace(line)
+		t = strings.TrimPrefix(t, "/**")
+		t = strings.TrimPrefix(t, "/*")
+		t = strings.TrimSuffix(t, "*/")
+		t = strings.TrimPrefix(t, "//")
+		t = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(t), "*"))
+		if strings.HasPrefix(t, "@") || strings.HasPrefix(t, "eslint") || strings.HasPrefix(t, "TODO") {
+			break
+		}
+		if t != "" {
+			words = append(words, t)
+		}
+	}
+	text := jsdocLink.ReplaceAllString(strings.Join(words, " "), "$1")
+	for i := 0; i+1 < len(text); i++ {
+		if text[i] == '.' && text[i+1] == ' ' {
+			return shorten(text[:i+1])
+		}
+	}
+	if len(strings.Fields(text)) < 3 {
+		return "" // a label, not a sentence
+	}
+	return shorten(text)
 }
 
 // declaredFunction is the function a declarator gives its name: const f = (…) => …, or one the parser

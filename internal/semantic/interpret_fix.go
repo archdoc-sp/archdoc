@@ -228,6 +228,9 @@ func citable(m core.Model) map[string]bool {
 	for _, e := range m.Entries {
 		ids[e.ID] = true
 	}
+	for _, x := range m.Evidence {
+		ids[x.ID] = true
+	}
 	return ids
 }
 

@@ -424,7 +424,9 @@ function Form(props: {
         <div className="enh-box enh-sends">
           <span aria-hidden="true">⇥</span>
           <span>
-            {local ? 'Nothing leaves this machine.' : `Sends names, paths and the code’s own summaries — no code — to ${to}.`}
+            {local
+              ? 'Nothing leaves this machine.'
+              : `Sends names, paths, the code’s own summaries and short excerpts — its conditions, tests’ names, README and docs, never a file whole — to ${to}.`}
             <span className="enh-sub">
               {local ? 'Free' : dollars(total)} · {timeOf(props.where, chosen)} <span className="enh-estimate">estimate</span>
             </span>
@@ -894,7 +896,7 @@ function PlatformButton(props: { ai?: PlatformAI; it?: Interpretation; version: 
             <div className="enh-box enh-sends">
               <span aria-hidden="true">⇥</span>
               <span>
-                Sends this version’s names, paths and the code’s own summaries — no code — to Anthropic, from archdoc.
+                Sends this version’s names, paths, the code’s own summaries and short excerpts — its conditions, tests’ names, README and docs, never a file whole — to Anthropic, from archdoc.
                 <span className="enh-sub">
                   About 1¢ · under a minute · counted against the month <span className="enh-estimate">estimate</span>
                 </span>

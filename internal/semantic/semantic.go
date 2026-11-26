@@ -45,6 +45,13 @@ const (
 	// decorator or docstring states. That sentence is text from a file, which is why this is not
 	// called structure-only; it is the only such text. No code, no other string, no line number.
 	StructureAndSummaries = "structure-and-summaries"
+	// StructureAndExcerpts is what the system's explanation sends (Interpret): what
+	// StructureAndSummaries does, and short excerpts, each under 300 characters and cited at its line —
+	// the conditions a flow's steps are made under and where it stops early, as the code writes them;
+	// the README's paragraphs, the documents' titles and openings; the tests' names; the words pages
+	// show; doc comments. Never a file whole, never a function's body, never a person's architecture
+	// chapters.
+	StructureAndExcerpts = "structure-summaries-and-excerpts"
 )
 
 // ExplainModel writes what each component does (--explain). Turning a list of facts into three

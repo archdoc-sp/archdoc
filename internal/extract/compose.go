@@ -73,6 +73,8 @@ func ScanReporting(root string, report func(core.Progress)) (*core.FactSet, erro
 	fs.Apps = Apps(abs)
 	fs.APIs = APIs(abs, fs.Apps)
 	fs.Sources = sources(abs, fs.Apps, report)
+	// What the repository's people wrote about it: evidence for an explanation, read, never written.
+	fs.Written, fs.Tests, fs.Strings = Evidence(abs)
 
 	if chosen == "" {
 		return fs, nil // nothing more to extract; the candidate list still explains why

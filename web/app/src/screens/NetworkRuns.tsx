@@ -92,6 +92,8 @@ const modes: Record<string, string> = {
   'structure-only': 'names, kinds and relationships only — no file contents, literals or comments',
   'structure-and-summaries':
     "names, paths, counts, routes and table columns, plus each route's own one-line summary as the code states it — no code, no other text from a file, no line numbers",
+  'structure-summaries-and-excerpts':
+    "what structure-and-summaries sends, and short excerpts, each cited at its line — a flow's conditions and where it stops, as the code writes them; the README's paragraphs and the documents' openings; tests' names; the words pages show; doc comments. Never a file whole, never a function's body",
   'structure-and-your-question':
     'the names, routes and tables archdoc read that the question is about, and the question as typed — with a follow-up, the questions before it and their answers too; no code',
 }

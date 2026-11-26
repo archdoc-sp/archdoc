@@ -127,9 +127,23 @@ export function boxesOfAll(ids: string[], model: Model): string[] {
   return out
 }
 
-/** Where a citation opens, and what it is called — or nothing, for an ID that names no fact here. */
-export function citeTarget(id: string, model: Model, it: Interpretation): { label: string; to: Partial<Route> } | undefined {
+/** What each kind of evidence is called in a citation. */
+const evidenceKind: Record<string, string> = { readme: 'README', doc: 'docs', test: 'test', ui: 'page', code: 'doc comment' }
+
+/**
+ * Where a citation opens, and what it is called — or nothing, for an ID that names no fact here. Evidence
+ * — what the repository's people wrote — opens the entry point it is about, or nothing: its title says
+ * what it is and where.
+ */
+export function citeTarget(id: string, model: Model, it: Interpretation): { label: string; to?: Partial<Route>; title?: string } | undefined {
   const name = (nid: string) => (model.nodes ?? []).find((n) => n.id === nid)?.name ?? nid.replace(/^[a-z]+:/, '')
+  const ev = (model.evidence ?? []).find((x) => x.id === id)
+  if (ev) {
+    const kind = evidenceKind[id.split(':')[0]] ?? 'evidence'
+    const where = `${ev.provenance.file}${ev.provenance.line ? `:${ev.provenance.line}` : ''}`
+    const short = ev.text.length > 48 ? `${ev.text.slice(0, 47)}…` : ev.text
+    return { label: `${kind}: ${short}`, title: `${ev.text}\n${where}`, to: ev.of ? { screen: 'entries', focus: ev.of } : undefined }
+  }
   const group = /^(feature|concept|area):(\d+)$/.exec(id)
   if (group) {
     const i = Number(group[2]) - 1

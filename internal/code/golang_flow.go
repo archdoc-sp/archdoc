@@ -309,7 +309,11 @@ func (idx *goIndex) funcsOf(g *goFile) []core.Func {
 			}
 		}
 		idx.params(g, fd.Type, env)
-		out = append(out, idx.walkFunc(g, fd.Body, fd.Type, env, name, fd.Pos(), fd.End())...)
+		fns := idx.walkFunc(g, fd.Body, fd.Type, env, name, fd.Pos(), fd.End())
+		if fd.Doc != nil {
+			fns[0].Doc = shorten(docSentence(fd.Doc.Text())) // the code describing itself
+		}
+		out = append(out, fns...)
 	}
 	return out
 }

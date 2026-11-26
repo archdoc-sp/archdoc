@@ -221,6 +221,13 @@ type FactSet struct {
 	// (F-03): its files and what each one imports. Applications in a language archdoc does not
 	// read yet have none, and coverage says so.
 	Sources []Source `json:"sources,omitempty"`
+
+	// Written is what the repository's people wrote about it — its README's paragraphs, each document's
+	// title and opening — and Tests its tests' names: read for evidence (Model.Evidence), never written.
+	// Strings are the words a locale file gives each key its pages show: en.json's "upload": "Upload".
+	Written []Excerpt          `json:"written,omitempty"`
+	Tests   []Excerpt          `json:"tests,omitempty"`
+	Strings map[string]Literal `json:"strings,omitempty"`
 }
 
 // API is an API described in a file of the repository: an OpenAPI document, its operations, and
@@ -288,6 +295,10 @@ type SourceFile struct {
 	Hosts []HostRef `json:"hosts,omitempty"`
 	// Calls are outbound HTTP calls whose target is computed at run time — kept, unresolved (D-6).
 	Calls []Call `json:"calls,omitempty"`
+	// Shown are the words it shows a person, where it is a page or a component: a title, a heading, a
+	// button's or a label's text, an attribute a person reads; and the keys it asks a translation for —
+	// $t('upload') — as "t:upload".
+	Shown []Literal `json:"shown,omitempty"`
 	// Requests are the requests it sends to a path — fetch('/api/albums'), a helper given { url: base +
 	// '/assets' } — for the route of its own server each reaches (internal/code/requests.go).
 	Requests []Request `json:"requests,omitempty"`
@@ -337,7 +348,9 @@ type Func struct {
 	Calls   []FuncCall `json:"calls,omitempty"`
 	Queries []Query    `json:"queries,omitempty"`
 	// Queues are the jobs it puts on a queue, by their kind: a River job's arguments made in place.
-	Queues   []Literal  `json:"queues,omitempty"`
+	Queues []Literal `json:"queues,omitempty"`
+	// Doc is the first sentence of its doc comment: the code describing itself.
+	Doc      string     `json:"doc,omitempty"`
 	EndLine  int        `json:"end_line,omitempty"`
 	Branches []Branch   `json:"branches,omitempty"`
 	Exits    []Stop     `json:"exits,omitempty"`
@@ -529,7 +542,8 @@ type Method struct {
 	Exits    []Stop   `json:"exits,omitempty"`
 	// Sends is the HTTP method a request helper sends when it is not told: options.method || 'POST'.
 	Sends string `json:"sends,omitempty"`
-	// Doc is the first line of a Python function's docstring: the code describing itself.
+	// Doc is the code describing itself: the first line of a Python function's docstring, the first
+	// sentence of a TypeScript method's doc comment.
 	Doc     string     `json:"doc,omitempty"`
 	DocProv Provenance `json:"doc_provenance,omitzero"`
 	Prov    Provenance `json:"provenance"`

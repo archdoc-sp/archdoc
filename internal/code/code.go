@@ -184,6 +184,9 @@ func Read(repo string, app core.App, nested []string) (src core.Source, ok bool)
 		default:
 			g, f.Partial = scriptFacts(content, p, f.Language, 0)
 		}
+		if shows(p) {
+			f.Shown = shownWords(content, p)
+		}
 		got[p] = g
 		files = append(files, f)
 	}

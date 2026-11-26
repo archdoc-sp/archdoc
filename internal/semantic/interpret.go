@@ -12,8 +12,8 @@ import (
 
 // Interpret explains a model the way an architect would: what the system is and how it is organised
 // (the thesis), its features, concepts and areas, a few key scenarios told across flows and the
-// background work they set off, and a review. From facts only — what the model already proves — in
-// two requests:
+// background work they set off, and a review. From facts — what the model already proves — and the
+// evidence its people wrote beside them, cited as facts are (interpret_evidence.go), in two requests:
 //
 //  1. The grouping request names and merges the seeds archdoc made by rule (interpret_seeds.go) into
 //     concepts, areas and features. It never splits a seed, so whatever it answers, every group is a
@@ -160,6 +160,10 @@ archdoc has already made a first grouping by rule. Each seed below has an id. Na
 	`how it starts: not "web app", "API server" or "background jobs". A seed may serve more than one system; every ` +
 	`seed serves at least one.
 
+Below the seeds is what the repository's people wrote about it — its README and documents — the words its ` +
+	`pages show and its tests' names, and for each seed what its code says it does and how it fails. Use them to ` +
+	`name each system for what its users do with it, in their words.
+
 Give each group a short name and one plain sentence.`
 
 const writeSystem = `You are writing ` + audience + ` Explain it the way a software architect would explain it to a colleague.
@@ -181,6 +185,12 @@ Below are archdoc's facts about the repository, each with an id in square bracke
 - notes: for each diagram listed, one or two sentences on what to notice in it: what a reader looking at it ` +
 	`would miss or should look at first. Name the diagram exactly as listed and cite the facts the note rests on. ` +
 	`Leave out a diagram with nothing worth saying.
+
+Beside the facts is what the repository's people wrote — its README and documents [readme:N] [doc:N], its ` +
+	`tests' names [test:N], the words its pages show [ui:N], its code's doc comments [code:N]. Use them to say what ` +
+	`things are for and how a person meets them, and cite them; prefer them to guessing from a name. A flow given ` +
+	`step by step shows where a step happens only under a condition, and where it stops early (✕ where it fails): ` +
+	`a scenario may follow one such path, and the review may name how a process fails.
 
 Cite facts by their exact id, without the brackets. Write plainly. Leave out what the facts do not support.`
 

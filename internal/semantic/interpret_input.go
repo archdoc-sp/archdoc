@@ -11,8 +11,10 @@ import (
 )
 
 // What the two requests of Interpret carry: the seeds for the model to group (stage 1), and a summary
-// built from its groups for the model to explain (stage 2). Facts only — names, paths, routes with
-// the summaries their code states, tables and columns, what each flow reaches — never a line of code.
+// built from its groups for the model to explain (stage 2). Facts — names, paths, routes with the
+// summaries their code states, tables and columns, what each flow reaches and how it forks — and the
+// evidence its people wrote (interpret_evidence.go): README, documents, tests' names, the words pages
+// show, doc comments. Short excerpts, each cited; never a file whole, never a function's body.
 
 const (
 	stepped  = 4  // flows given step by step: the widest of the largest features
@@ -122,6 +124,7 @@ func (s *seeding) groupInput() string {
 			out = append(out, fmt.Sprintf("- %s (%s%s)", n.Name, n.Kind, tech))
 		}
 	}
+	out = append(out, s.writtenLines(false)...)
 	out = append(out, "\n## Table seeds (columns; * a key; -> a reference)")
 	tnodes := map[string]core.Node{}
 	for _, n := range m.Nodes {
@@ -238,8 +241,16 @@ func (s *seeding) groupInput() string {
 		if r := s.reachLine(e.Members); r != "" {
 			line += " || " + r
 		}
+		if docs := s.docsOf(e.Members); len(docs) > 0 {
+			line += " || the code says: " + strings.Join(docs, "; ")
+		}
+		if fails := s.failsOf(e.Members); len(fails) > 0 {
+			line += " || fails with: " + strings.Join(fails, "; ")
+		}
 		out = append(out, line)
 	}
+	out = append(out, s.pageWords(false)...)
+	out = append(out, s.testLines(false)...)
 	if len(s.chain) > 0 {
 		out = append(out, "\n## Background work: what each job queues next")
 		for _, j := range sortedKeys(s.chain) {
@@ -331,6 +342,8 @@ func (s *seeding) summary(g grouping) (string, map[string][]givenStep) {
 			out = append(out, short(c)+": "+strings.Join(items, ", "))
 		}
 	}
+
+	out = append(out, s.writtenLines(true)...)
 
 	if len(g.Concepts) > 0 {
 		out = append(out, "\n## Concepts (archdoc's grouping of the tables, named by a model)")
@@ -434,9 +447,16 @@ func (s *seeding) summary(g grouping) (string, map[string][]givenStep) {
 		if reach == "" {
 			reach = "Flows reach no tables or jobs."
 		}
-		out = append(out, fmt.Sprintf("[system:%d] %s: %s %d entry points (%s). For example: %s. %s",
-			i+1, f.Name, f.Says, len(es), strings.Join(ks, ", "), strings.Join(exs, "; "), reach))
+		line := fmt.Sprintf("[system:%d] %s: %s %d entry points (%s). For example: %s. %s",
+			i+1, f.Name, f.Says, len(es), strings.Join(ks, ", "), strings.Join(exs, "; "), reach)
+		if fails := s.failsOf(es); len(fails) > 0 {
+			line += " Fails with: " + strings.Join(fails, "; ") + "."
+		}
+		out = append(out, line)
 	}
+	out = append(out, s.codeLines()...)
+	out = append(out, s.pageWords(true)...)
+	out = append(out, s.testLines(true)...)
 	if len(s.chain) > 0 {
 		out = append(out, "\n## Background work: what each job queues next (from the jobs' own flows)")
 		for _, j := range sortedKeys(s.chain) {
@@ -488,9 +508,14 @@ func (s *seeding) summary(g grouping) (string, map[string][]givenStep) {
 			head += fmt.Sprintf(" (first %d of %d)", maxSteps, len(f.Steps))
 		}
 		out = append(out, head)
+		shown := 0
 		for i, st := range steps {
-			out = append(out, fmt.Sprintf("%d. %s%s -> %s: %s", i+1, strings.Repeat("  ", st.Depth), name(st.From), name(st.To), st.Call))
+			out = append(out, exitLines(f, i, &shown)...)
+			out = append(out, fmt.Sprintf("%d. %s%s -> %s: %s%s", i+1, strings.Repeat("  ", st.Depth), name(st.From), name(st.To), st.Call, forkNote(st)))
 			given[eid] = append(given[eid], givenStep{elements: touched(parts[st.From], parts[st.To])})
+		}
+		if len(f.Steps) <= maxSteps {
+			out = append(out, exitLines(f, len(steps), &shown)...)
 		}
 		bg, bgSteps := s.background(eid)
 		if len(bg) > 0 {

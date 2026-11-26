@@ -1918,3 +1918,23 @@ Immich's upload ends as a duplicate when the checksum is already there; byte-ide
 → `internal/code/forks.go`, `golang_forks.go`, `golang_river.go`, `requests.go`; `internal/model/flows.go`,
 `flows_go.go`, `api.go` (`requests`); `internal/render/runtime.go`, `arc42.go` (`FlowMermaid`); `record.go`;
 tests in `forks_test.go` of each
+
+**2026-11-25 — The evidence an explanation reads**
+The explanation read names, routes and tables, and never what the project's people wrote, so it guessed
+from names. It now reads, beside the facts, the evidence of what things are for: **the README's
+paragraphs** under their headings and **each document's title and opening** (documentation folders, never
+`docs/architecture`, never archdoc's own files); **tests' names** — describe and it, a Go test's doc
+comment, a Python test in words — a few from each file so many speak; **the words each page shows** —
+titles, headings, buttons, labels, and translation keys given their English words from the locale file;
+**doc comments** of each flow's handler and of the method it calls first. And how each flow forks: a
+system's line carries how it fails, a flow given step by step its conditions and early stops. Each
+excerpt is in the model, bounded, cited at its line and citable by its ID (`readme:N`, `doc:N`, `test:N`,
+`ui:N`, `code:N`), so a sentence that rests on it shows where; records are format 3 and carry it, so a
+published record is explained from the same evidence. The handler's first lines, planned, are not sent:
+the forks carry a process's conditions and failures as facts, and a handler's body is mostly a call on.
+Rule 2 gains a third read; what the explanation sends is a new mode, `structure-summaries-and-excerpts`,
+and Enhance with AI says so before anything is sent. Immich's two requests grew from about 43,000 to
+81,000 tokens, under a cent with Haiku.
+→ `internal/extract/evidence.go`, `internal/code/shown.go`, `internal/model/evidence.go`,
+`internal/semantic/interpret_evidence.go`; `web/app/src/explain.ts`, `shell/Enhance.tsx`; tests in
+`evidence_test.go` of each and `interpret_evidence_test.go`

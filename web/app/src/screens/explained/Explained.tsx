@@ -52,11 +52,17 @@ export function Cites({ ids, model, it, go }: { ids: string[]; model: Model; it:
   if (!shown.length) return null
   return (
     <span className="cites" aria-label="What this rests on">
-      {shown.map(({ id, t }) => (
-        <button key={id} className="cite-chip" title={id} onClick={() => go(t!.to)}>
-          {t!.label}
-        </button>
-      ))}
+      {shown.map(({ id, t }) =>
+        t!.to ? (
+          <button key={id} className="cite-chip" title={t!.title ?? id} onClick={() => go(t!.to!)}>
+            {t!.label}
+          </button>
+        ) : (
+          <span key={id} className="cite-chip" title={t!.title ?? id}>
+            {t!.label}
+          </span>
+        ),
+      )}
     </span>
   )
 }
@@ -398,7 +404,7 @@ export function OneFeature(props: { it?: Interpretation; missing?: string; route
               const t = citeTarget(m, model, it)
               return t ? (
                 <li key={m}>
-                  <button className="part-link" onClick={() => go(t.to)}>
+                  <button className="part-link" onClick={() => t.to && go(t.to)}>
                     {t.label}
                   </button>
                 </li>

@@ -214,6 +214,7 @@ func Derive(f *core.FactSet) core.Model {
 	tableOf := shareTables(&m)
 	flows(&m, f.Sources, componentOf, tableOf)
 	pageCalls(&m, f, componentOf)
+	evidence(&m, f)
 	access(&m, f.Sources, componentOf, tableOf)
 	dependencies(&m, f, componentOf)
 	manifests(&m, f)

@@ -83,6 +83,8 @@ export interface Model {
   entries?: Entry[]
   unresolved?: Unresolved[]
   flows?: Flow[]
+  /** What the repository's people wrote about it, read to explain it: README, documents, tests' names, pages' words, doc comments. */
+  evidence?: Excerpt[]
   explanations?: Explanation[]
   dependencies?: Package[]
   /** External systems a context or container view leaves out: the ones the fewest containers reach. */
@@ -110,12 +112,24 @@ export interface Explanation {
   provenance: Provenance
 }
 
+/** One piece of evidence, cited by its id: readme:N, doc:N, test:N, ui:N, code:N. */
+export interface Excerpt {
+  id: string
+  /** The entry it is about: a page's words, a flow's doc comments. */
+  of?: string
+  text: string
+  provenance: Provenance
+}
+
 /** What an entry sets off, followed through the code (F-12). */
 export interface Flow {
   entry: string
   participants: { id: string; name: string; kind: 'class' | 'module' | 'table' | 'job' | 'route' | 'unresolved'; component?: string; element?: string }[]
-  steps: { from: string; to: string; call: string; depth: number; note?: string; provenance: Provenance }[]
+  /** when: the conditions a step is made under, as the code writes them. */
+  steps: { from: string; to: string; call: string; depth: number; note?: string; when?: string; provenance: Provenance }[]
   cut?: boolean
+  /** Where it stops early, read from the code: before the step numbered before; fails when it ends in an error. */
+  exits?: { before: number; at: string; depth: number; fails?: boolean; when?: string; what: string; provenance: Provenance }[]
 }
 
 export interface Summary {

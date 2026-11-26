@@ -255,6 +255,11 @@ type Model struct {
 	// Flows are what happens when an entry is called, followed through the code (F-12).
 	Flows []Flow `json:"flows,omitempty"`
 
+	// Evidence is what the repository's people wrote about it, read to explain it and never written: its
+	// README and docs, its tests' names, the words its pages show, its code's doc comments. Each excerpt
+	// short, cited at its line, and citable by its ID — what an explanation may rest on beside the facts.
+	Evidence []Excerpt `json:"evidence,omitempty"`
+
 	// Access is every table each component's code queries, and how — over all of the code, not only
 	// what a flow reaches. It is what the data-flow view says moves into and out of a store (F-16).
 	Access []Access `json:"access,omitempty"`
@@ -338,6 +343,18 @@ type Flow struct {
 	// from the code, in the methods the flow follows, each at its line. A fact, never the model's.
 	Exits []Exit `json:"exits,omitempty"`
 }
+
+// Excerpt is one piece of evidence: a paragraph of the README, a document's title and opening, a test's
+// name, a page's words, a doc comment. Its ID says which kind it is.
+type Excerpt struct {
+	ID   string     `json:"id"`           // "readme:3", "doc:12", "test:40", "ui:5", "code:9"
+	Of   string     `json:"of,omitempty"` // the entry it is about: a page's words, a flow's doc comments
+	Text string     `json:"text"`
+	Prov Provenance `json:"provenance"`
+}
+
+// EvidenceKinds are the kinds of excerpt, as their IDs begin.
+var EvidenceKinds = []string{"readme", "doc", "test", "ui", "code"}
 
 // Caller is one place an application's code calls a route.
 type Caller struct {
