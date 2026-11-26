@@ -152,7 +152,7 @@ var providers = []provider{
 	{"slack", "Slack", "slack", "", []string{"slack.com"}, []string{"Slack"}},
 	{"twilio", "Twilio", "twilio", "", []string{"twilio.com"}, []string{"Twilio"}},
 	{"firebase", "Firebase", "firebase", "", []string{"firebaseio.com", "firebase.google.com"}, []string{"Firebase"}},
-	{"supabase", "Supabase", "supabase", "", []string{"supabase.co"}, []string{"Supabase"}},
+	{"supabase", "Supabase", "supabase", "", []string{"supabase.co", "supabase.com"}, []string{"Supabase"}},
 	{"auth0", "Auth0", "auth0", "", []string{"auth0.com"}, []string{"Auth0"}},
 	{"algolia", "Algolia", "algolia", "", []string{"algolia.net", "algolia.com"}, []string{"Algolia"}},
 	{"cloudinary", "Cloudinary", "cloudinary", "", []string{"cloudinary.com"}, []string{"Cloudinary"}},
@@ -541,8 +541,20 @@ func zoneFor(n core.Node, declared bool, internal map[string]bool) string {
 		return "straddle"
 	case declared || len(n.Networks) > 0:
 		return "compose"
+	case n.Role == string(core.RoleWeb):
+		return "browser" // a front end runs where it is opened
+	case n.Role == string(core.RoleMobile):
+		return "phone"
 	}
 	return "machine"
+}
+
+// clientZones are the places a part runs that no Compose file or Dev Container states, as its role
+// says: in the browser, on a phone, on the machine it is run on. Stacked in one column, in this order.
+var clientZones = []struct{ id, label, glyph string }{
+	{"browser", "In the browser", "browser"},
+	{"phone", "On a phone", "phone"},
+	{"machine", "On this machine", "machine"},
 }
 
 // hostsOf are the hosts an outside box names: what the repository names, or failing that its domain.
@@ -696,6 +708,11 @@ func place(cells map[string][2]int, boxes map[string]*OverviewBox, x, y float64)
 }
 
 // OverviewLayout lays the overview out: the zones and their boxes placed, the arrows routed.
+//
+// Two blocks — the places nothing else states (the browser, a phone, this machine), stacked in one
+// column, and the Compose project — are each laid out on their own and then set side by side, the one
+// with more arrows to outside services nearer them, so those arrows cross less. Outside services stand
+// in a column at the edge, people above what they reach.
 func OverviewLayout(ctx context.Context, m core.Model) (OverviewDrawing, error) {
 	om := buildOverview(m)
 	var d OverviewDrawing
@@ -708,37 +725,80 @@ func OverviewLayout(ctx context.Context, m core.Model) (OverviewDrawing, error) 
 		}
 		return out
 	}
+	// A zone of n boxes about as tall as wide: rows grow with the square root, three at least.
+	rowsFor := func(n int) int { return max(3, int(math.Ceil(math.Sqrt(float64(n))))) }
 
-	top := 32.0 + ovPersonH + 56 // below the people
-	x := 32.0
-
-	// This machine: what runs where no Compose file or Dev Container says.
-	if machine := in("machine"); len(machine) > 0 {
-		cells := grid(machine, om.arrows, 4)
-		w, h := gridSize(cells, ovBoxW)
-		place(cells, om.boxes, x+ovPad, top+ovHead)
-		for _, id := range machine {
-			om.boxes[id].Zone = "machine"
+	type block struct {
+		zones []OverviewZone
+		boxes []string
+		w, h  float64
+		out   int // arrows from its boxes to outside services
+	}
+	shift := func(b *block, dx, dy float64) {
+		for i := range b.zones {
+			b.zones[i].Rect.X += dx
+			b.zones[i].Rect.Y += dy
 		}
-		d.Zones = append(d.Zones, OverviewZone{ID: "machine", Kind: "machine", Label: "On this machine",
-			Rect: core.Rect{X: x, Y: top, W: w + 2*ovPad, H: h + ovHead + ovPad}})
-		x += w + 2*ovPad + ovZoneGap
+		for _, id := range b.boxes {
+			om.boxes[id].Rect.X += dx
+			om.boxes[id].Rect.Y += dy
+		}
+	}
+	outward := func(ids []string) int {
+		mine := map[string]bool{}
+		for _, id := range ids {
+			mine[id] = true
+		}
+		n := 0
+		for _, a := range om.arrows {
+			if mine[a.From] && om.zoneOf[a.To] == "outside" {
+				n++
+			}
+		}
+		return n
 	}
 
-	// The Compose project: what it runs, with a network that has no way out inside it, and a proxy on
-	// that network's border.
+	// The client column: each place that has a part, stacked.
+	var client block
+	y := 0.0
+	for _, cz := range clientZones {
+		ids := in(cz.id)
+		if len(ids) == 0 {
+			continue
+		}
+		cells := grid(ids, om.arrows, max(4, rowsFor(len(ids))))
+		w, h := gridSize(cells, ovBoxW)
+		place(cells, om.boxes, ovPad, y+ovHead)
+		for _, id := range ids {
+			om.boxes[id].Zone = cz.id
+		}
+		client.zones = append(client.zones, OverviewZone{ID: cz.id, Kind: cz.id, Label: cz.label,
+			Rect: core.Rect{X: 0, Y: y, W: w + 2*ovPad, H: h + ovHead + ovPad}})
+		client.boxes = append(client.boxes, ids...)
+		client.w = math.Max(client.w, w+2*ovPad)
+		y += h + ovHead + ovPad + 32
+	}
+	for i := range client.zones { // one width for the column
+		client.zones[i].Rect.W = client.w
+	}
+	client.h = math.Max(0, y-32)
+	client.out = outward(client.boxes)
+
+	// The Compose project: what it runs, a network with no way out inside it, and a proxy on that
+	// network's border.
+	var compose block
 	open, closed, straddle := in("compose"), in("closed"), in("straddle")
 	if len(open)+len(closed)+len(straddle) > 0 {
 		if len(closed) == 0 {
 			open, straddle = append(open, straddle...), nil
 		}
-		openCells := grid(open, om.arrows, ovMaxRows)
-		closedCells := grid(closed, om.arrows, ovMaxRows)
+		openCells := grid(open, om.arrows, rowsFor(len(open)))
+		closedCells := grid(closed, om.arrows, rowsFor(len(closed)))
 		ow, oh := gridSize(openCells, ovBoxW)
 		cw, ch := gridSize(closedCells, ovBoxW)
 		inner := math.Max(ow, cw+2*ovPad)
-		y := top + ovHead
-		place(openCells, om.boxes, x+ovPad, y)
+		y := ovHead
+		place(openCells, om.boxes, ovPad, y)
 		for _, id := range open {
 			om.boxes[id].Zone = "compose"
 		}
@@ -747,7 +807,7 @@ func OverviewLayout(ctx context.Context, m core.Model) (OverviewDrawing, error) 
 		}
 		zoneH := 0.0
 		if len(closed) > 0 {
-			cz := core.Rect{X: x + ovPad, Y: y, W: inner, H: ovHead + ch + ovPad}
+			cz := core.Rect{X: ovPad, Y: y, W: inner, H: ovHead + ch + ovPad}
 			if len(straddle) > 0 {
 				cz.H += ovBoxH/2 + 4
 			}
@@ -772,20 +832,39 @@ func OverviewLayout(ctx context.Context, m core.Model) (OverviewDrawing, error) 
 				om.boxes[id].Rect = core.Rect{X: cx, Y: cz.Y + cz.H - ovBoxH/2, W: ovBoxW, H: ovBoxH}
 				om.boxes[id].Zone = "compose"
 			}
-			d.Zones = append(d.Zones, OverviewZone{ID: "closed", Kind: "closed", Parent: "compose",
+			compose.zones = append(compose.zones, OverviewZone{ID: "closed", Kind: "closed", Parent: "compose",
 				Label: "No internet access", Note: strings.Join(om.closed, ", ") + " · internal: true", Rect: cz})
-			zoneH = cz.Y + cz.H - top
+			zoneH = cz.Y + cz.H
 			if len(straddle) > 0 {
 				zoneH += ovBoxH / 2
 			}
 		} else {
-			zoneH = y - top
+			zoneH = y
 		}
 		zoneH = math.Max(zoneH+ovPad, ovHead+oh+ovPad)
-		d.Zones = append([]OverviewZone{{ID: "compose", Kind: "compose", Label: "Docker Compose", Note: m.Source,
-			Rect: core.Rect{X: x, Y: top, W: inner + 2*ovPad, H: zoneH}}}, d.Zones...)
-		x += inner + 2*ovPad
+		compose.zones = append([]OverviewZone{{ID: "compose", Kind: "compose", Label: "Docker Compose", Note: m.Source,
+			Rect: core.Rect{X: 0, Y: 0, W: inner + 2*ovPad, H: zoneH}}}, compose.zones...)
+		compose.boxes = append(append(append(compose.boxes, open...), closed...), straddle...)
+		compose.w, compose.h = inner+2*ovPad, zoneH
+		compose.out = outward(compose.boxes)
 	}
+
+	// Side by side, the one with more arrows to outside services nearer them.
+	top := 32.0 + ovPersonH + 56 // below the people
+	blocks := []*block{&client, &compose}
+	if client.out > compose.out {
+		blocks = []*block{&compose, &client}
+	}
+	x := 32.0
+	for _, b := range blocks {
+		if b.w == 0 {
+			continue
+		}
+		shift(b, x, top)
+		d.Zones = append(d.Zones, b.zones...)
+		x += b.w + ovZoneGap
+	}
+	x -= ovZoneGap
 
 	// Outside: one column at the edge, each box level with what reaches it where there is room.
 	outside := in("outside")
@@ -860,7 +939,7 @@ func OverviewLayout(ctx context.Context, m core.Model) (OverviewDrawing, error) 
 	}
 	d.Height += 32
 
-	arrows, err := route(ctx, d.Boxes, om.arrows)
+	arrows, err := route(ctx, d.Boxes, d.Zones, om.arrows)
 	if err != nil {
 		return OverviewDrawing{}, err
 	}
@@ -868,9 +947,18 @@ func OverviewLayout(ctx context.Context, m core.Model) (OverviewDrawing, error) 
 	return d, nil
 }
 
+// zoneTitle is where a zone's title is drawn: kept clear of arrows and chips.
+func zoneTitle(z OverviewZone) core.Rect {
+	w := 40 + float64(len(z.Label))*7.6
+	if z.Kind == "closed" && z.Note != "" {
+		w += 14 + float64(len(z.Note))*6.7
+	}
+	return core.Rect{X: z.Rect.X + 8, Y: z.Rect.Y + 4, W: w, H: 30}
+}
+
 // route asks Graphviz for right-angled routes between boxes it may not move, and puts each chip on the
 // longest stretch of its route.
-func route(ctx context.Context, boxes []OverviewBox, arrows []OverviewArrow) ([]OverviewArrow, error) {
+func route(ctx context.Context, boxes []OverviewBox, zones []OverviewZone, arrows []OverviewArrow) ([]OverviewArrow, error) {
 	if len(arrows) == 0 {
 		return nil, nil
 	}
@@ -890,6 +978,11 @@ func route(ctx context.Context, boxes []OverviewBox, arrows []OverviewArrow) ([]
 		r := box.Rect
 		// Graphviz's y grows upward: each box is given with y turned over, and read back the same way.
 		fmt.Fprintf(&b, "  n%d [pos=\"%.1f,%.1f!\", width=%.3f, height=%.3f];\n", i, r.X+r.W/2, -(r.Y + r.H/2), r.W/72, r.H/72)
+	}
+	// Each zone's title, as a box no route may cross.
+	for i, z := range zones {
+		r := zoneTitle(z)
+		fmt.Fprintf(&b, "  t%d [pos=\"%.1f,%.1f!\", width=%.3f, height=%.3f, style=invis];\n", i, r.X+r.W/2, -(r.Y + r.H/2), r.W/72, r.H/72)
 	}
 	for _, a := range arrows {
 		fmt.Fprintf(&b, "  %s -> %s;\n", id[a.From], id[a.To])
@@ -933,9 +1026,12 @@ func route(ctx context.Context, boxes []OverviewBox, arrows []OverviewArrow) ([]
 
 	routed := make([]OverviewArrow, len(arrows))
 	copy(routed, arrows)
-	var placed []core.Rect // chips already placed, and the boxes: a chip goes where neither is
+	var placed []core.Rect // chips already placed, the boxes and the zones' titles: a chip goes where none is
 	for _, box := range boxes {
 		placed = append(placed, box.Rect)
+	}
+	for _, z := range zones {
+		placed = append(placed, zoneTitle(z))
 	}
 	for i, e := range v.Edges {
 		if i >= len(routed) {

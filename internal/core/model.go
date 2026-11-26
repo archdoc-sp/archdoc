@@ -105,6 +105,10 @@ type Node struct {
 	// layer or a rule supplies one.
 	Description string `json:"description,omitempty"`
 
+	// Role is what an application is, as its manifest says: "web" for a front end served to a browser,
+	// "mobile", "cli", "service". Where it runs follows from it when nothing else places it.
+	Role string `json:"role,omitempty"`
+
 	// Tag is a person's word for the part, from rules.yaml: "optional", "temporary" — what nothing in
 	// the repository says. TagProv cites the rule.
 	Tag     string     `json:"tag,omitempty"`

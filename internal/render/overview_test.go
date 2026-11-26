@@ -280,3 +280,31 @@ func TestTheOutsideColumnIsCapped(t *testing.T) {
 		t.Error("the drawing does not say what it left out")
 	}
 }
+
+// Where nothing else places a part, its role does: a front end runs in the browser, a mobile app on
+// a phone, a command on this machine — three zones stacked in one column.
+func TestARolePlacesWhatNothingElseDoes(t *testing.T) {
+	at := core.Provenance{File: "package.json", Line: 1}
+	m := core.Model{Name: "x", Source: "package.json", Nodes: []core.Node{
+		{ID: "app:web", Name: "web", Kind: core.Application, Role: "web", Evidence: core.Declared, Dir: "web", Prov: at},
+		{ID: "app:mobile", Name: "mobile", Kind: core.Application, Role: "mobile", Evidence: core.Declared, Dir: "mobile", Prov: at},
+		{ID: "app:cli", Name: "cli", Kind: core.Application, Role: "cli", Evidence: core.Declared, Dir: "cli", Prov: at},
+	}}
+	d, err := OverviewLayout(context.Background(), m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var zones []string
+	for _, z := range d.Zones {
+		zones = append(zones, z.ID)
+	}
+	if strings.Join(zones, ",") != "browser,phone,machine" {
+		t.Errorf("zones %v", zones)
+	}
+	boxes := boxesOf(d)
+	for id, zone := range map[string]string{"app:web": "browser", "app:mobile": "phone", "app:cli": "machine"} {
+		if boxes[id].Zone != zone {
+			t.Errorf("%s in %q, want %q", id, boxes[id].Zone, zone)
+		}
+	}
+}

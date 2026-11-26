@@ -39,6 +39,8 @@ var ovGlyphs = map[string]string{
 	"external":  "M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2z M2 8h12 M8 2c2 2 2 10 0 12 M8 2c-2 2-2 10 0 12",
 	"lock":      "M4 7.5h8v6H4z M5.5 7.5V5.5a2.5 2.5 0 0 1 5 0v2",
 	"machine":   "M3 3.5h10v7H3z M1.5 12.5h13",
+	"browser":   "M2 3h12v10H2z M2 6h12 M4 4.5h1 M6 4.5h1",
+	"phone":     "M5 1.5h6v13H5z M7.5 12.5h1",
 }
 
 // OverviewSVG draws a laid-out overview as a file a person keeps: its title and plain name, its key,
@@ -111,8 +113,8 @@ func ovZone(b *strings.Builder, z OverviewZone) {
 	case "closed":
 		ovGlyph(b, "lock", x, r.Y+12, 16, ovMute)
 		x += 22
-	case "machine":
-		ovGlyph(b, "machine", x, r.Y+12, 16, ovMute)
+	case "machine", "browser", "phone":
+		ovGlyph(b, z.Kind, x, r.Y+12, 16, ovMute)
 		x += 22
 	}
 	ovText(b, x, r.Y+25, z.Label, 13, 600, ovMute, ovSans, "start")

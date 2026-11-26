@@ -104,6 +104,7 @@ func Derive(f *core.FactSet) core.Model {
 			if i, ok := byID[serviceID(a.Deployed.Service)]; ok {
 				n := &m.Nodes[i]
 				n.Dir, n.DirProv = a.Dir, a.Deployed.Prov
+				n.Role = string(a.Role)
 				if n.Technology == "" {
 					n.Technology, n.TechProv = tech, techProv
 				}
@@ -122,6 +123,7 @@ func Derive(f *core.FactSet) core.Model {
 			Evidence:   core.Declared,
 			Dir:        a.Dir,
 			DirProv:    a.Prov,
+			Role:       string(a.Role),
 			Prov:       a.Prov,
 			// The manifest's own words, when it has them.
 			Description: a.Description,

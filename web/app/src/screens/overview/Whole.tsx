@@ -19,6 +19,8 @@ const glyphs: Record<string, string> = {
   external: 'M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2z M2 8h12 M8 2c2 2 2 10 0 12 M8 2c-2 2-2 10 0 12',
   lock: 'M4 7.5h8v6H4z M5.5 7.5V5.5a2.5 2.5 0 0 1 5 0v2',
   machine: 'M3 3.5h10v7H3z M1.5 12.5h13',
+  browser: 'M2 3h12v10H2z M2 6h12 M4 4.5h1 M6 4.5h1',
+  phone: 'M5 1.5h6v13H5z M7.5 12.5h1',
 }
 
 // What fits a line of a box, by the size of its letters: the engine's own measure, so the app and
@@ -41,7 +43,8 @@ export function Whole(props: { version: number | null; go: Go }) {
   const count = (style: string) => d.boxes.filter((b) => b.style === style).length
   const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`
   const runs = count('container') + count('store') + count('proxy')
-  const where = d.zones.filter((z) => !z.parent).map((z) => (z.kind === 'compose' ? 'its Compose project' : 'this machine'))
+  const places: Record<string, string> = { compose: 'its Compose project', browser: 'the browser', phone: 'a phone', machine: 'this machine' }
+  const where = d.zones.filter((z) => !z.parent).map((z) => places[z.kind] ?? z.label)
   const shows =
     `${n(runs, 'part', 'parts')} by where ${runs === 1 ? 'it runs' : 'they run'}` +
     (where.length ? ` — ${where.join(' and ')}${d.zones.some((z) => z.kind === 'closed') ? ', with a network that has no way out' : ''}` : '') +
@@ -109,7 +112,7 @@ export function Whole(props: { version: number | null; go: Go }) {
               {z.kind === 'compose' && marks.docker ? (
                 <path d={marks.docker.path} transform={`translate(${z.rect.x + 14} ${z.rect.y + 10}) scale(${19 / 24})`} fill={marks.docker.hex} />
               ) : (
-                <path className="whole-glyph" d={glyphs[z.kind === 'closed' ? 'lock' : 'machine']} transform={`translate(${z.rect.x + 14} ${z.rect.y + 12})`} />
+                <path className="whole-glyph" d={glyphs[z.kind === 'closed' ? 'lock' : z.kind]} transform={`translate(${z.rect.x + 14} ${z.rect.y + 12})`} />
               )}
               <text className="whole-zone-label" x={z.rect.x + 14 + (z.kind === 'compose' ? 26 : 22)} y={z.rect.y + 25}>
                 {z.label}
