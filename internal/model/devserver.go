@@ -72,6 +72,8 @@ func devServer(m *core.Model, f *core.FactSet, declared map[string]string) {
 			case loopback[host] && len(listening[port]) == 1:
 				to = listening[port][0].id
 				cites = append(cites, listening[port][0].prov...)
+				// This machine is the listener's: the dev server runs where the program it reaches does.
+				placeBeside(m, from, to)
 			}
 			if to == "" || to == from {
 				continue // a server this repository does not say it runs, or one it cannot tell apart
@@ -86,3 +88,18 @@ func devServer(m *core.Model, f *core.FactSet, declared map[string]string) {
 
 // loopback names this machine: a development server forwarding there reaches a program beside it.
 var loopback = map[string]bool{"localhost": true, "127.0.0.1": true, "::1": true, "0.0.0.0": true}
+
+// placeBeside puts a node on the networks of the one it runs beside, when it has none of its own.
+func placeBeside(m *core.Model, id, beside string) {
+	var nets []string
+	for _, n := range m.Nodes {
+		if n.ID == beside {
+			nets = n.Networks
+		}
+	}
+	for i := range m.Nodes {
+		if m.Nodes[i].ID == id && len(m.Nodes[i].Networks) == 0 && len(nets) > 0 {
+			m.Nodes[i].Networks = append([]string(nil), nets...)
+		}
+	}
+}

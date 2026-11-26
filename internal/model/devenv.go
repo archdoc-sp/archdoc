@@ -27,24 +27,36 @@ func devEnv(m *core.Model, f *core.FactSet, declared map[string]string, external
 			}
 		}
 	}
-	has := map[string]bool{}
-	for _, n := range m.Nodes {
-		has[n.ID] = true
+	index := map[string]int{}
+	for i, n := range m.Nodes {
+		index[n.ID] = i
 	}
 	for _, a := range f.Apps {
 		from := appID(a)
-		if !a.Role.Container() || a.Deployed != nil || !has[from] {
+		i, has := index[from]
+		if !a.Role.Container() || a.Deployed != nil || !has {
 			continue // a deployed one has its own service's environment
 		}
 		for _, dc := range f.DevContainers {
+			reads := false
 			for _, ep := range dc.Endpoints {
 				lit, ok := named[a.Dir][ep.Var]
 				if !ok {
 					continue
 				}
+				reads = true
 				m.Edges = append(m.Edges, core.Edge{From: from, To: target(ep.Host, declared, external, ep.Prov),
 					Label: "connects to", Technology: ep.Scheme, Port: ep.Port, Traffic: true,
 					Prov: []core.Provenance{ep.Prov, lit.Prov}})
+			}
+			for _, ep := range dc.Listens {
+				_, ok := named[a.Dir][ep.Var]
+				reads = reads || ok
+			}
+			// An application that reads the Dev Container's environment runs in it: on its service's
+			// networks, where the views that show where things run place it.
+			if reads && len(m.Nodes[i].Networks) == 0 {
+				m.Nodes[i].Networks = append([]string(nil), dc.Networks...)
 			}
 		}
 	}

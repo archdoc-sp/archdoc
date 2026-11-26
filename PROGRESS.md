@@ -397,6 +397,14 @@ read; each gap is fixed here first, because the C4 views share it.
 | F-62 | Where an application runs in development: a `devcontainer.json` (JSON with comments) attached to a Compose service gives every program run inside it that service's environment, the files merged in order. An application no Compose service runs reaches an address there when its code names the variable — a literal handed to a call or kept as a constant, read in Go so far — and the arrow cites both lines. Addresses written host:port in an `…_ADDR`, `…_ADDRESS` or `…_SMTP` variable are read (`MAIL_SMTP=mailpit:1025` is smtp :1025), and where a program is told to listen (`API_ADDR=:8080`). Not read yet: variables named in TypeScript, JavaScript or Python | ✓ |
 | F-63 | A web app's development server, from its Vite configuration (a configuration file, read on its own for its server and nothing else): each path it forwards to a literal target reaches a service the repository runs, by name, or — on this machine — the application told to listen on that port in development (F-62), when exactly one is; the arrow cites the forward, the listen address and the code that reads it. The port the server listens on is kept as a fact, not put on the person's arrow: a shipped app is served elsewhere (the engine's by `archdoc serve`). Not read yet: webpack's and Next.js's equivalents | ✓ |
 
+### The overview — from 26 Nov
+
+| Step | What | Status |
+|---|---|---|
+| 1 | The engine draws it: `docs/architecture/overview.svg`. Zones are where things run — the Compose project, a network with no way out inside it (a proxy on it and another drawn across its border), this machine for what nothing else places; an application run in the Dev Container is on its service's networks, and a web app whose dev server forwards to this machine runs beside what it reaches. Placed by archdoc, callers left of what they call; Graphviz routes the arrows at right angles. Outside services one box per provider, one per family of several (Git, AI models, Email). Boxes: logos (Simple Icons, embedded), name, technology, host and port; arrows: a chip with the protocol and port; a call through a proxy drawn through it. Tools kept under docs/, examples/, tests/ and parts with no arrow left out | ✓ |
+| 2 | In the app: the overview as a view, drawn from the same layout | · |
+| 3 | What only a person can say: a part marked optional or temporary in `rules.yaml`, shown as a tag | · |
+
 ### Superseded — do not implement as written
 
 Two catalog entries are contradicted by later decisions. Recorded here so they are not

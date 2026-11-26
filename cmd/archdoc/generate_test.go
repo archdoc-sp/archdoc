@@ -126,13 +126,14 @@ func TestFirstRunProducesTheWholeDocument(t *testing.T) {
 	}
 
 	// 12 sections + index + coverage, and three diagrams — context, containers, where it runs — each
-	// as .mmd and .svg. No data flow, until it is designed (decisions, 19 Nov).
-	if len(entries) != 20 {
+	// as .mmd and .svg; and the overview, drawn only as .svg. No data flow, until it is designed
+	// (decisions, 19 Nov).
+	if len(entries) != 21 {
 		names := make([]string, 0, len(entries))
 		for _, e := range entries {
 			names = append(names, e.Name())
 		}
-		t.Errorf("got %d files, want 20: %v", len(entries), names)
+		t.Errorf("got %d files, want 21: %v", len(entries), names)
 	}
 }
 

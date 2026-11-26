@@ -151,7 +151,10 @@ type DevContainer struct {
 	Service   string     `json:"service"` // the Compose service it attaches to
 	Endpoints []Endpoint `json:"endpoints,omitempty"`
 	Listens   []Endpoint `json:"listens,omitempty"`
-	Prov      Provenance `json:"provenance"` // the line naming the service
+	// Networks are the networks the service is on, in name order: where a program run inside it
+	// runs, and what it can reach.
+	Networks []string   `json:"networks,omitempty"`
+	Prov     Provenance `json:"provenance"` // the line naming the service
 }
 
 // Var is a variable an environment sets, by name.

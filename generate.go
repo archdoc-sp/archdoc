@@ -758,6 +758,14 @@ func pictures(root string, m core.Model, layouts map[string]core.Layout, out io.
 				arrange.Dir, arrange.LayoutFile, len(rep.Stale), view.Name, strings.Join(rep.Stale, ", "))
 		}
 	}
+	// The overview: the whole system in one picture, laid out by where each part runs.
+	if render.HasOverview(m) {
+		if d, err := render.OverviewLayout(context.Background(), m); err == nil {
+			files[render.OverviewName+".svg"] = render.OverviewSVG(m, d)
+		} else {
+			fmt.Fprintf(out, "overview unavailable: %v\n", err)
+		}
+	}
 	return files
 }
 
@@ -800,7 +808,8 @@ func orphans(root string, written map[string]string) []string {
 	if err != nil {
 		return nil
 	}
-	ours := map[string]bool{"context.svg": true, "container.svg": true, "context.mmd": true, "container.mmd": true}
+	ours := map[string]bool{"context.svg": true, "container.svg": true, "context.mmd": true, "container.mmd": true,
+		render.OverviewName + ".svg": true}
 	var out []string
 	for _, e := range entries {
 		name := e.Name()

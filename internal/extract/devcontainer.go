@@ -77,6 +77,13 @@ func DevContainers(root string) []core.DevContainer {
 				for _, e := range s.Listens {
 					listens[e.Var] = e
 				}
+				if len(s.Networks) > 0 {
+					dc.Networks = nil // a later file's list replaces an earlier one's, as Compose merges it
+					for _, n := range s.Networks {
+						dc.Networks = append(dc.Networks, n.Name)
+					}
+					sort.Strings(dc.Networks)
+				}
 			}
 		}
 		for _, k := range sortedNames(endpoints) {

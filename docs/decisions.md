@@ -2063,3 +2063,12 @@ platform's `docs/local-version.md` §18). The 24 Nov adapter carries them; no SD
   is at most what was billed.
 - **Not yet**: the app's card, its texts (the next step), and the check against the real APIs, paid.
 → `internal/semantic/providers.go`, `local.go` (`Hosted`, `chat`), `where.go`, `egress.go`; `enhanced.go`, `generate.go`, `interpret.go`, `paid.go` (`AIKeys`); `internal/store/runs.go`, `store.go`; `internal/serve/where.go`, `update.go`, `machine.go`, `ai.go`, `serve.go`; `cmd/archdoc/open.go`, `cli.go`; `TestOpenAIIsAskedAsAProvider`, `TestGeminiIsAskedAndItsThinkingCounted`, `TestAProvidersRefusalIsSaidInItsName`, `TestTheProviderIsChosen`, `TestTheEnvironmentNamesTheProvider`, `TestExplainOnlineWithOpenAI`, `TestARunSaysWhoAnswered`, `TestThePanelNamesTheKeys`
+
+**2026-11-26 — The overview: our own zones, Graphviz only for the arrows, vendors' logos**
+A picture of the whole system by where it runs, beside the C4 diagrams. Graphviz's layered layout ranks
+by arrow direction, so outside services land anywhere and arrows cross the page; here archdoc places every
+box in its zone, callers left of what they call, and neato only routes the arrows between boxes it may not
+move. Logos are allowed on diagrams: a reader knows a stack at a glance (Simple Icons, CC0, embedded and
+never fetched; a technology without one keeps its kind's icon). Left out: tools under docs/, examples/,
+tests/, and parts with no arrow — the C4 diagrams still draw them.
+→ `internal/render/overview.go`, `overview_svg.go`, `marks.go`; `PROGRESS.md`, "The overview"
