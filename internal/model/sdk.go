@@ -148,9 +148,58 @@ var namespaceCatalog = map[string]sdk{
 	"OpenTelemetry.Exporter":  {"Telemetry collector (OpenTelemetry)", "exports telemetry to"},
 }
 
+// goModules are Go's client libraries, by module path: an import is matched when it is the module
+// or a package inside it, whatever its major version (F-60). Object storage and sign-in libraries are
+// left out on purpose: minio-go and the AWS SDK's S3 client talk to whatever store the repository
+// runs — SeaweedFS, MinIO — as often as to AWS, and an OIDC library verifies tokens as often as it
+// signs anyone in; drawing a stranger for either would put a second box beside the first.
+var goModules = map[string]sdk{
+	"github.com/anthropics/anthropic-sdk-go": {"Anthropic API", "calls a model at"},
+	"github.com/openai/openai-go":            {"OpenAI API", "calls a model at"},
+	"github.com/sashabaranov/go-openai":      {"OpenAI API", "calls a model at"},
+	"google.golang.org/genai":                {"Gemini API", "calls a model at"},
+	"github.com/google/generative-ai-go":     {"Gemini API", "calls a model at"},
+	"github.com/stripe/stripe-go":            {"Stripe", "takes payments through"},
+	"github.com/getsentry/sentry-go":         {"Sentry", "reports errors to"},
+	"github.com/twilio/twilio-go":            {"Twilio", "sends messages through"},
+	"github.com/sendgrid/sendgrid-go":        {"SendGrid", "sends email through"},
+	"github.com/resend/resend-go":            {"Resend", "sends email through"},
+	"github.com/slack-go/slack":              {"Slack", "posts to"},
+	"firebase.google.com/go":                 {"Firebase", "calls"},
+	"cloud.google.com/go/storage":            {"Google Cloud Storage", "stores objects in"},
+	"go.opentelemetry.io/otel/exporters":     {"Telemetry collector (OpenTelemetry)", "exports telemetry to"},
+}
+
+// keyCatalog is what a service is given the key to: a variable's name says which service the key is
+// for, whatever its value — which is never read (F-60). A service given ANTHROPIC_API_KEY calls
+// Anthropic, even through a library that is not its own import.
+var keyCatalog = map[string]sdk{
+	"ANTHROPIC_API_KEY":     {"Anthropic API", "calls a model at"},
+	"OPENAI_API_KEY":        {"OpenAI API", "calls a model at"},
+	"GEMINI_API_KEY":        {"Gemini API", "calls a model at"},
+	"DEEPSEEK_API_KEY":      {"DeepSeek API", "calls a model at"},
+	"XAI_API_KEY":           {"xAI API", "calls a model at"},
+	"MISTRAL_API_KEY":       {"Mistral API", "calls a model at"},
+	"GROQ_API_KEY":          {"Groq API", "calls a model at"},
+	"STRIPE_SECRET_KEY":     {"Stripe", "takes payments through"},
+	"STRIPE_API_KEY":        {"Stripe", "takes payments through"},
+	"SENDGRID_API_KEY":      {"SendGrid", "sends email through"},
+	"RESEND_API_KEY":        {"Resend", "sends email through"},
+	"POSTMARK_SERVER_TOKEN": {"Postmark", "sends email through"},
+	"MAILGUN_API_KEY":       {"Mailgun", "sends email through"},
+	"TWILIO_AUTH_TOKEN":     {"Twilio", "sends messages through"},
+	"SLACK_BOT_TOKEN":       {"Slack", "posts to"},
+	"ALGOLIA_API_KEY":       {"Algolia", "searches with"},
+}
+
 func lookupSDK(pkg string) (sdk, bool) {
 	if s, ok := sdkCatalog[pkg]; ok {
 		return s, true
+	}
+	for mod := pkg; strings.Contains(mod, "/"); mod = mod[:strings.LastIndex(mod, "/")] {
+		if s, ok := goModules[mod]; ok {
+			return s, true
+		}
 	}
 	for _, p := range sdkPrefixes {
 		if strings.HasPrefix(pkg, p.prefix) {
@@ -207,7 +256,7 @@ func starters(m *core.Model, f *core.FactSet) {
 			if !ok || r.Dev {
 				continue
 			}
-			id := externalID(strings.ToLower(strings.NewReplacer(" ", "-", "(", "", ")", "").Replace(s.system)))
+			id := systemID(s.system)
 			lookup := core.Provenance{Origin: core.Catalog, Note: "starter: " + artifact}
 			if !has[id] {
 				has[id] = true
@@ -243,7 +292,7 @@ func sdks(m *core.Model, src core.Source, container string, has map[string]bool)
 		}
 	}
 	for _, system := range sortedKeys(cited) {
-		id := externalID(strings.ToLower(strings.NewReplacer(" ", "-", "(", "", ")", "").Replace(system)))
+		id := systemID(system)
 		lookup := core.Provenance{Origin: core.Catalog, Note: "library: " + from[system]}
 		if !has[id] {
 			has[id] = true
@@ -252,5 +301,37 @@ func sdks(m *core.Model, src core.Source, container string, has map[string]bool)
 		}
 		m.Edges = append(m.Edges, core.Edge{From: container, To: id, Label: labels[system].label, LabelProv: lookup,
 			Traffic: true, Prov: cited[system]})
+	}
+}
+
+// systemID is the external node a catalog's system is: one node per system, whichever library, key
+// or starter named it.
+func systemID(system string) string {
+	return externalID(strings.ToLower(strings.NewReplacer(" ", "-", "(", "", ")", "").Replace(system)))
+}
+
+// keys adds the outside services each Compose service is given a key to, and its relationship to
+// each, cited at the line that sets the key (F-60).
+func keys(m *core.Model, f *core.FactSet) {
+	has := map[string]bool{}
+	for _, n := range m.Nodes {
+		has[n.ID] = true
+	}
+	for _, svc := range f.Services {
+		for _, v := range svc.Vars {
+			s, ok := keyCatalog[v.Name]
+			if !ok {
+				continue
+			}
+			id := systemID(s.system)
+			lookup := core.Provenance{Origin: core.Catalog, Note: "key: " + v.Name}
+			if !has[id] {
+				has[id] = true
+				m.Nodes = append(m.Nodes, core.Node{ID: id, Name: s.system, NameProv: lookup, Kind: core.External,
+					Evidence: core.Referenced, Prov: v.Prov})
+			}
+			m.Edges = append(m.Edges, core.Edge{From: serviceID(svc.Name), To: id, Label: s.label, LabelProv: lookup,
+				Traffic: true, Prov: []core.Provenance{v.Prov}})
+		}
 	}
 }

@@ -47,8 +47,20 @@ func Derive(f *core.FactSet) core.Model {
 		}
 	}
 
+	// A service built from an application's code is that application, whatever serves it: a
+	// frontend's last stage is often nginx, and calling it a proxy would hide the app (F-59).
+	runsApp := map[string]bool{}
+	for _, a := range f.Apps {
+		if a.Deployed != nil {
+			runsApp[a.Deployed.Service] = true
+		}
+	}
+
 	for _, s := range f.Services {
 		kind, tech, techProv := classify(s.Image)
+		if s.Image == "" && s.Runs != nil && !runsApp[s.Name] {
+			kind, tech, techProv = classifyProgram(*s.Runs)
+		}
 
 		nets := make([]string, 0, len(s.Networks))
 		for _, n := range s.Networks {
@@ -157,6 +169,7 @@ func Derive(f *core.FactSet) core.Model {
 				To:         to,
 				Label:      "connects to",
 				Technology: e.Scheme,
+				Port:       e.Port,
 				Traffic:    true,
 				Prov:       []core.Provenance{e.Prov},
 			})
@@ -200,6 +213,8 @@ func Derive(f *core.FactSet) core.Model {
 		})
 	}
 
+	devEnv(&m, f, declared, external)
+
 	if actor != nil {
 		m.Nodes = append(m.Nodes, *actor)
 	}
@@ -209,8 +224,10 @@ func Derive(f *core.FactSet) core.Model {
 
 	fromCode(&m, f.Sources, componentOf, declared)
 	starters(&m, f)
+	keys(&m, f)
 	apiCalls(&m, f)
 	people(&m, f)
+	devServer(&m, f, declared)
 	tableOf := shareTables(&m)
 	flows(&m, f.Sources, componentOf, tableOf)
 	pageCalls(&m, f, componentOf)
@@ -219,6 +236,7 @@ func Derive(f *core.FactSet) core.Model {
 	access(&m, f.Sources, componentOf, tableOf)
 	dependencies(&m, f, componentOf)
 	manifests(&m, f)
+	egress(&m, f, declared)
 
 	return m.Normalise()
 }

@@ -219,8 +219,8 @@ func onePage(m core.Model, meta Meta) string {
 		}
 		reached++
 		fmt.Fprintf(&b, "- %s **%s**", e.Label, name(e.To))
-		if e.Technology != "" {
-			fmt.Fprintf(&b, " over %s", e.Technology)
+		if e.How() != "" {
+			fmt.Fprintf(&b, " over %s", e.How())
 		}
 		if to.Description != "" {
 			fmt.Fprintf(&b, " — %s", to.Description)

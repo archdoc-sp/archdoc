@@ -47,7 +47,8 @@ var catalog = map[string]entry{
 	"clickhouse":    {core.Datastore, "ClickHouse"},
 
 	// Object storage
-	"minio": {core.Datastore, "MinIO"},
+	"minio":     {core.Datastore, "MinIO"},
+	"seaweedfs": {core.Datastore, "SeaweedFS"},
 
 	// Messaging
 	"rabbitmq": {core.Queue, "RabbitMQ"},
@@ -55,12 +56,39 @@ var catalog = map[string]entry{
 	"nats":     {core.Queue, "NATS"},
 
 	// Edge — infrastructure, which the derivation rule keeps out of the container view
-	"nginx":   {core.Proxy, "nginx"},
-	"traefik": {core.Proxy, "Traefik"},
-	"haproxy": {core.Proxy, "HAProxy"},
-	"caddy":   {core.Proxy, "Caddy"},
-	"envoy":   {core.Proxy, "Envoy"},
-	"kong":    {core.Proxy, "Kong"},
+	"nginx":     {core.Proxy, "nginx"},
+	"traefik":   {core.Proxy, "Traefik"},
+	"haproxy":   {core.Proxy, "HAProxy"},
+	"caddy":     {core.Proxy, "Caddy"},
+	"envoy":     {core.Proxy, "Envoy"},
+	"kong":      {core.Proxy, "Kong"},
+	"tinyproxy": {core.Proxy, "tinyproxy"},
+	"squid":     {core.Proxy, "Squid"},
+
+	// Email caught in development: an SMTP server that delivers nothing, and shows what was sent
+	"mailpit": {core.Application, "Mailpit"},
+	"mailhog": {core.Application, "MailHog"},
+}
+
+// programs is what a built image runs, by the executable its Dockerfile's command starts (F-59):
+// the same answers as the catalog, keyed by the program's name where it differs from the image's.
+var programs = map[string]entry{
+	"nginx": catalog["nginx"], "haproxy": catalog["haproxy"], "caddy": catalog["caddy"],
+	"traefik": catalog["traefik"], "envoy": catalog["envoy"], "tinyproxy": catalog["tinyproxy"],
+	"squid": catalog["squid"], "redis-server": catalog["redis"], "postgres": catalog["postgres"],
+	"mysqld": catalog["mysql"], "mongod": catalog["mongo"], "minio": catalog["minio"],
+	"weed": catalog["seaweedfs"], "mailpit": catalog["mailpit"], "MailHog": catalog["mailhog"],
+}
+
+// classifyProgram is classify for a service built rather than pulled: what the program its
+// Dockerfile starts is, cited at the line that starts it, the lookup named. An unknown program is an
+// application with no technology, as an unknown image is.
+func classifyProgram(p core.Program) (core.Kind, string, core.Provenance) {
+	e, ok := programs[p.Name]
+	if !ok {
+		return core.Application, "", core.Provenance{}
+	}
+	return e.kind, e.tech, core.Provenance{Origin: core.Catalog, File: p.Prov.File, Line: p.Prov.Line, Note: "program " + p.Name}
 }
 
 // classify returns what an image is, what it runs, and the evidence for the second answer.
@@ -136,6 +164,10 @@ func splitImage(image string) (name, tag string) {
 // "release" or "latest" has no version and yields nothing: better a bare "PostgreSQL" than
 // "PostgreSQL latest".
 func version(tag string) string {
+	// A leading v before a digit is how many projects spell a version: Mailpit's v1.29.0 is 1.29.0.
+	if len(tag) > 1 && (tag[0] == 'v' || tag[0] == 'V') && unicode.IsDigit(rune(tag[1])) {
+		tag = tag[1:]
+	}
 	end := 0
 	for end < len(tag) && (unicode.IsDigit(rune(tag[end])) || tag[end] == '.') {
 		end++

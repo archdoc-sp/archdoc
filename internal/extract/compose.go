@@ -71,10 +71,13 @@ func ScanReporting(root string, report func(core.Progress)) (*core.FactSet, erro
 	// Applications are found whether or not there is a Compose file: most repositories are
 	// code, and a repository with no Compose file at all still has applications to document.
 	fs.Apps = Apps(abs)
+	devServers(abs, fs.Apps)
 	fs.APIs = APIs(abs, fs.Apps)
 	fs.Sources = sources(abs, fs.Apps, report)
 	// What the repository's people wrote about it: evidence for an explanation, read, never written.
 	fs.Written, fs.Tests, fs.Strings = Evidence(abs)
+	// Where the programs run while they are written: a Dev Container's Compose service.
+	fs.DevContainers = DevContainers(abs)
 
 	if chosen == "" {
 		return fs, nil // nothing more to extract; the candidate list still explains why
@@ -96,7 +99,9 @@ func ScanReporting(root string, report func(core.Progress)) (*core.FactSet, erro
 
 	// Which deployed service runs which application: only where some Compose file builds it
 	// from the application's directory.
-	deploy(fs.Apps, services, builds(abs, candidates))
+	bs := builds(abs, candidates)
+	deploy(fs.Apps, services, bs)
+	runs(abs, chosen, fs.Services, bs)
 
 	// Routes come from files the compose file mounts, so they can only be read once the
 	// services and their mounts are known.
@@ -136,6 +141,7 @@ func extractServices(root, rel string) ([]core.Service, string, []core.Network, 
 		svc, _ := v.(map[string]any)
 		image, _ := svc["image"].(string)
 		pos := positions[name]
+		env := serviceEnv(svc, pos, root, rel)
 
 		services = append(services, core.Service{
 			Name:      name,
@@ -144,7 +150,10 @@ func extractServices(root, rel string) ([]core.Service, string, []core.Network, 
 			Prov:      pos.Decl,
 			DependsOn: dependencies(svc["depends_on"], pos),
 			Ports:     ports(svc["ports"], pos),
-			Endpoints: endpoints(serviceEnv(svc, pos, root, rel)),
+			Endpoints: endpoints(env),
+			Listens:   listens(env),
+			Bypass:    bypass(env),
+			Vars:      vars(env),
 			Networks:  networks(svc["networks"], pos),
 			Mounts:    mounts(svc["volumes"], pos),
 			Aliases:   aliases(svc),

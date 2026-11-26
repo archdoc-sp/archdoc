@@ -2,6 +2,7 @@ package model
 
 import (
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/cruzambrociogl/archdoc/internal/core"
@@ -147,6 +148,13 @@ func compare(a, b core.Model) Diff {
 		}
 		if old.Technology != e.Technology {
 			d.Changed = append(d.Changed, Change{Element: key(e), Field: "technology", Before: old.Technology, After: e.Technology})
+		}
+		// A port moved is a change of how, said once with the protocol when that moved too; a port
+		// first read is not: a version stored before ports were kept (F-58) would otherwise report
+		// every relationship as changed on the first new one.
+		if old.Technology == e.Technology && old.Port != 0 && e.Port != 0 && old.Port != e.Port {
+			d.Changed = append(d.Changed, Change{Element: key(e), Field: "port",
+				Before: strconv.Itoa(old.Port), After: strconv.Itoa(e.Port)})
 		}
 	}
 	for _, e := range a.Edges {
@@ -455,7 +463,7 @@ func (d Diff) Drift() []Drift {
 			out = append(out, Drift{Renamed, c.Element, detail})
 		case c.Field == "parent" || c.Field == "evidence":
 			out = append(out, Drift{Rebounded, c.Element, detail})
-		case c.Field == "technology" && strings.Contains(c.Element, " → "):
+		case (c.Field == "technology" || c.Field == "port") && strings.Contains(c.Element, " → "):
 			out = append(out, Drift{ProtocolChanged, c.Element, detail})
 		default:
 			out = append(out, Drift{Changed, c.Element, detail})

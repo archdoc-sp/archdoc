@@ -301,3 +301,54 @@ func TestManifestDescriptionsAreQuoted(t *testing.T) {
 		}
 	}
 }
+
+// F-58: the address that proves a relationship names the port it reaches, and the port is kept —
+// postgres://…@db:5432 is postgres on 5432 — through the merge with depends_on's attestation.
+func TestARelationshipKeepsThePortItsAddressNames(t *testing.T) {
+	m := Derive(facts())
+	ports := map[string]int{}
+	for _, e := range m.Edges {
+		ports[e.From+"->"+e.To] = e.Port
+	}
+	for key, want := range map[string]int{"svc:api->svc:db": 5432, "svc:gateway->svc:api": 8080, "svc:api->svc:broker": 0} {
+		if ports[key] != want {
+			t.Errorf("%s: port %d, want %d", key, ports[key], want)
+		}
+	}
+}
+
+// F-59: a built service is what the program its Dockerfile starts is, cited at that line — unless it
+// is built from an application's code, which it then is, whatever serves it.
+func TestABuiltServiceIsWhatItsProgramIs(t *testing.T) {
+	runs := func(program string) *core.Program {
+		return &core.Program{Name: program, Prov: core.Provenance{File: "deploy/Dockerfile", Line: 4}}
+	}
+	f := &core.FactSet{Name: "x", Source: "compose.yaml", Services: []core.Service{
+		{Name: "proxy", Evidence: core.Declared, Prov: at(2), Runs: runs("tinyproxy")},
+		{Name: "web", Evidence: core.Declared, Prov: at(5), Runs: runs("nginx")},
+		{Name: "tool", Evidence: core.Declared, Prov: at(8), Runs: runs("something-of-its-own")},
+	}, Apps: []core.App{{Name: "web", Dir: "web", Role: core.RoleWeb, Language: "TypeScript",
+		Prov: core.Provenance{File: "web/package.json", Line: 1}, Deployed: &core.Deployment{Service: "web", Prov: at(5)}}}}
+	m := Derive(f)
+	for id, want := range map[string]struct {
+		kind core.Kind
+		tech string
+	}{"svc:proxy": {core.Proxy, "tinyproxy"}, "svc:web": {core.Application, "TypeScript"}, "svc:tool": {core.Application, ""}} {
+		n, ok := m.Node(id)
+		if !ok || n.Kind != want.kind || n.Technology != want.tech {
+			t.Errorf("%s: %v %q, want %v %q", id, n.Kind, n.Technology, want.kind, want.tech)
+		}
+	}
+	if n, _ := m.Node("svc:proxy"); n.TechProv.String() != "deploy/Dockerfile:4" || n.TechProv.Origin != core.Catalog {
+		t.Errorf("the proxy's technology cites %+v, want the catalog, at deploy/Dockerfile:4", n.TechProv)
+	}
+}
+
+// A leading v is how many tags spell a version: Mailpit's v1.29.0 is 1.29.0.
+func TestAVersionMaySayV(t *testing.T) {
+	for tag, want := range map[string]string{"v1.29.0": "1.29.0", "v3": "3", "very": "", "16-alpine": "16"} {
+		if got := version(tag); got != want {
+			t.Errorf("%q: %q, want %q", tag, got, want)
+		}
+	}
+}

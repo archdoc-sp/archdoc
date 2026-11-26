@@ -87,6 +87,10 @@ var driftSet = []struct {
 		[]edit{replace(compose, "postgres://shop:secret@db:5432/shop", "mysql://shop:secret@db:3306/shop")},
 		[]string{"protocol-changed svc:api → svc:db"}},
 
+	{"a connection moves to another port (F-58)",
+		[]edit{replace(compose, "postgres://shop:secret@db:5432/shop", "postgres://shop:secret@db:6432/shop")},
+		[]string{"protocol-changed svc:api → svc:db"}},
+
 	{"a service leaves the repository and is still called: it crossed the boundary",
 		[]edit{replace(compose, "  search:\n    image: elasticsearch:8.13.0\n\n", "")},
 		[]string{"re-bounded ext:search"}},

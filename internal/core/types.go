@@ -91,6 +91,19 @@ type Service struct {
 	// Endpoints are network locations named in this service's environment (MDL-04).
 	Endpoints []Endpoint `json:"endpoints,omitempty"`
 
+	// Listens are the addresses its environment tells a program to listen on — API_ADDR=:8080,
+	// PORT=3000 — a port and no host (F-62).
+	Listens []Endpoint `json:"listens,omitempty"`
+
+	// Bypass are the hosts its NO_PROXY sends past the proxy it is given, as written: a name, a
+	// .suffix, or * for all (F-61).
+	Bypass []string `json:"bypass,omitempty"`
+
+	// Vars are the names of the variables its environment sets, in name order, each at the line that
+	// sets it — never a value. A name alone can say what a service talks to: a service given
+	// ANTHROPIC_API_KEY calls Anthropic's API (F-60).
+	Vars []Var `json:"vars,omitempty"`
+
 	// Networks this service is attached to (MDL-09). Membership is a declared boundary: two
 	// services on no common network cannot reach each other, whatever else the file says.
 	Networks []NetworkRef `json:"networks,omitempty"`
@@ -106,6 +119,51 @@ type Service struct {
 	// matter because a gateway's routing table arrives this way, and the mount line is the
 	// repository saying where its own configuration lives.
 	Mounts []Mount `json:"mounts,omitempty"`
+
+	// Runs is the program a service built rather than pulled starts, where its Dockerfile's
+	// command names one (F-59): CMD ["tinyproxy", "-d"] runs tinyproxy. What that program is, is
+	// the catalog's to say, as an image's is.
+	Runs *Program `json:"runs,omitempty"`
+}
+
+// DevServer is a web application's development server, as its configuration states it (F-63): the
+// port it listens on, and the paths it forwards to another server — Vite's server.proxy, '/api' to
+// http://127.0.0.1:8080.
+type DevServer struct {
+	File     string     `json:"file"` // vite.config.ts, repository-relative
+	Port     int        `json:"port,omitempty"`
+	PortProv Provenance `json:"port_provenance,omitzero"`
+	Forwards []Forward  `json:"forwards,omitempty"`
+}
+
+// Forward is one path a development server sends on to another server.
+type Forward struct {
+	Path   string     `json:"path"`   // /api
+	Target string     `json:"target"` // http://127.0.0.1:8080
+	Prov   Provenance `json:"provenance"`
+}
+
+// DevContainer is a Dev Container that attaches to a Compose service: the service the editor's
+// programs run in, and what its environment gives them — the addresses it names, and those it tells
+// a program to listen on. Only what the repository's own Compose files state.
+type DevContainer struct {
+	File      string     `json:"file"`    // devcontainer.json, repository-relative
+	Service   string     `json:"service"` // the Compose service it attaches to
+	Endpoints []Endpoint `json:"endpoints,omitempty"`
+	Listens   []Endpoint `json:"listens,omitempty"`
+	Prov      Provenance `json:"provenance"` // the line naming the service
+}
+
+// Var is a variable an environment sets, by name.
+type Var struct {
+	Name string     `json:"name"`
+	Prov Provenance `json:"provenance"`
+}
+
+// Program is the program a Dockerfile's command starts, at the line that starts it.
+type Program struct {
+	Name string     `json:"name"` // the executable's base name: tinyproxy, nginx, weed
+	Prov Provenance `json:"provenance"`
 }
 
 // Mount is one bind mount: a path in the repository, and where the container sees it.
@@ -182,6 +240,11 @@ type Endpoint struct {
 // and no model involved. See §11 of the product definition.
 type FactSet struct {
 	Root string `json:"root"` // absolute path to the repository that was scanned
+
+	// DevContainers are the development environments the repository declares, where its Dev
+	// Container attaches to a Compose service: what that service's environment gives the programs
+	// run inside it (F-62).
+	DevContainers []DevContainer `json:"dev_containers,omitempty"`
 
 	// Name is the system being documented — Compose's own project name where the file
 	// declares one, and the repository's directory otherwise. It is what the context view
@@ -293,6 +356,11 @@ type SourceFile struct {
 	Classes []Class `json:"classes,omitempty"`
 	// Hosts are network locations the code names in a literal: a URL, or a host property's value.
 	Hosts []HostRef `json:"hosts,omitempty"`
+	// Env are the environment variables the code names in a literal it hands to a call or keeps as a
+	// constant — os.Getenv("DATABASE_URL"), config.Must("MAIL_SMTP"), const keyVar = "ANTHROPIC_API_KEY"
+	// — each once, at its first line. A name is only a candidate: it is read as a variable where some
+	// configuration sets one by that name (F-62).
+	Env []Literal `json:"env,omitempty"`
 	// Calls are outbound HTTP calls whose target is computed at run time — kept, unresolved (D-6).
 	Calls []Call `json:"calls,omitempty"`
 	// Shown are the words it shows a person, where it is a page or a component: a title, a heading, a
@@ -725,6 +793,9 @@ type App struct {
 	// the repository builds that service from this application's directory; the build line is the
 	// evidence. Without it, the application is a container of its own.
 	Deployed *Deployment `json:"deployed,omitempty"`
+
+	// Serve is its development server, where its own configuration states one (F-63).
+	Serve *DevServer `json:"serve,omitempty"`
 	// Loose is set when no manifest describes the application: a folder of scripts, a page and its
 	// script. The files themselves are the evidence, and Manifest names the one that says most.
 	Loose bool `json:"loose,omitempty"`

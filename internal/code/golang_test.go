@@ -406,3 +406,38 @@ func TestSQLTables(t *testing.T) {
 		t.Error("looksSQL")
 	}
 }
+
+// F-62: the environment variables Go code names — a literal handed to a call, or kept as a constant —
+// each once, at its first line; a literal shaped like one but used otherwise is not one.
+func TestGoNamesItsEnvironmentVariables(t *testing.T) {
+	g := parseGo([]byte(`package main
+
+import (
+	"fmt"
+	"os"
+
+	"example.com/x/config"
+)
+
+const keyVar = "ANTHROPIC_API_KEY"
+
+func main() {
+	dsn, _ := config.Must("DATABASE_URL")
+	addr := config.Get("API_ADDR", ":8080")
+	port := os.Getenv("PORT")
+	again := os.Getenv("DATABASE_URL")
+	fmt.Println("PRINTED_NAME", dsn, addr, port, again) // a candidate too: configuration decides
+	label := "STATUS_OK"
+	_ = map[string]string{"KEY_IN_MAP": label}
+	fmt.Printf("%s: %v", "GET", nil)
+}
+`), "cmd/api/main.go")
+	var got []string
+	for _, l := range g.env {
+		got = append(got, l.Value+"@"+l.Prov.String())
+	}
+	want := "ANTHROPIC_API_KEY@cmd/api/main.go:10 DATABASE_URL@cmd/api/main.go:13 API_ADDR@cmd/api/main.go:14 PORT@cmd/api/main.go:15 PRINTED_NAME@cmd/api/main.go:17"
+	if strings.Join(got, " ") != want {
+		t.Errorf("got\n  %s\nwant\n  %s", strings.Join(got, " "), want)
+	}
+}

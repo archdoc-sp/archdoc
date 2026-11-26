@@ -143,3 +143,51 @@ func TestViewsAreDeterministic(t *testing.T) {
 		}
 	}
 }
+
+// F-58: how a relationship travels, as a reader is shown it — the technology, the port, both or
+// neither.
+func TestHowSaysTheTechnologyAndThePort(t *testing.T) {
+	for _, c := range []struct {
+		e    Edge
+		want string
+	}{
+		{Edge{Technology: "postgres", Port: 5432}, "postgres :5432"},
+		{Edge{Technology: "https"}, "https"},
+		{Edge{Port: 6379}, ":6379"},
+		{Edge{}, ""},
+	} {
+		if got := c.e.How(); got != c.want {
+			t.Errorf("%+v: got %q, want %q", c.e, got, c.want)
+		}
+	}
+}
+
+// F-58: the port travels with the technology it was read beside — through a merge, where the first
+// attestation that says how wins, and through a bridge past a gateway, where the hop into the target
+// says it.
+func TestThePortSurvivesMergesAndBridges(t *testing.T) {
+	m := fixture()
+	m.Edges = append(m.Edges, Edge{From: "svc:api", To: "svc:db", Label: "depends on", Prov: []Provenance{{File: "docker-compose.yml", Line: 12}}})
+	for i := range m.Edges {
+		switch m.Edges[i].From + "->" + m.Edges[i].To {
+		case "svc:api->svc:db":
+			if m.Edges[i].Technology == "postgres" {
+				m.Edges[i].Port = 5432
+			}
+		case "svc:gateway->svc:api":
+			m.Edges[i].Technology, m.Edges[i].Port = "http", 8080
+		}
+	}
+	m = m.Normalise()
+	view := m.Container()
+	got := map[string]string{}
+	for _, e := range view.Edges {
+		got[e.From+"->"+e.To] = e.How()
+	}
+	if got["svc:api->svc:db"] != "postgres :5432" {
+		t.Errorf("merged: %q, want postgres :5432", got["svc:api->svc:db"])
+	}
+	if got["actor:user->svc:api"] != "http :8080" {
+		t.Errorf("bridged: %q, want http :8080 — the hop into the API says how", got["actor:user->svc:api"])
+	}
+}

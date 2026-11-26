@@ -120,7 +120,7 @@ func relationshipTable(m core.Model) string {
 		}
 
 		fmt.Fprintf(&b, "| %s | %s | %s | %s | %s |\n",
-			from.Name, to.Name, cited(e.Label, e.LabelProv), dash(e.Technology), strings.Join(cites, ", "))
+			from.Name, to.Name, cited(e.Label, e.LabelProv), dash(e.How()), strings.Join(cites, ", "))
 	}
 
 	return b.String()

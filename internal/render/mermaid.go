@@ -262,12 +262,12 @@ func mermaidER(m core.Model) string {
 
 func edgeLabel(e core.Edge) string {
 	switch {
-	case e.Label != "" && e.Technology != "":
-		return e.Label + "<br/>[" + escape(e.Technology) + "]"
+	case e.Label != "" && e.How() != "":
+		return e.Label + "<br/>[" + escape(e.How()) + "]"
 	case e.Label != "":
 		return e.Label
-	case e.Technology != "":
-		return "[" + escape(e.Technology) + "]"
+	case e.How() != "":
+		return "[" + escape(e.How()) + "]"
 	default:
 		return ""
 	}

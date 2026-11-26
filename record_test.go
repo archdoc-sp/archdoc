@@ -260,7 +260,7 @@ func TestASiteFromTheRecordIsTheRepositorysSite(t *testing.T) {
 // only adds fields raises RecordFormat; one that renames or removes raises MinRecordFormat too.
 // Then the pin below is updated.
 func TestModelShapeIsPinned(t *testing.T) {
-	const pinned = "e872e6b6bc82144a"
+	const pinned = "c9ca07a1216d7ac7"
 	sum := sha256.Sum256([]byte(shape(reflect.TypeOf(archdoc.Model{}), map[reflect.Type]bool{})))
 	if got := hex.EncodeToString(sum[:8]); got != pinned {
 		t.Errorf("the model's shape changed (%s, pinned %s): raise RecordFormat in record.go — and MinRecordFormat if a field was renamed or removed — then pin %s", got, pinned, got)

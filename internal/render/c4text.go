@@ -145,8 +145,8 @@ func Structurizr(m core.Model, v View) (string, bool) {
 	}
 	b.WriteString("\n")
 	for _, e := range relationships(view, ids) {
-		if e.Technology != "" {
-			fmt.Fprintf(&b, "        %s -> %s %s %s\n", ids[e.From], ids[e.To], quoted(relWords(e)), quoted(e.Technology))
+		if e.How() != "" {
+			fmt.Fprintf(&b, "        %s -> %s %s %s\n", ids[e.From], ids[e.To], quoted(relWords(e)), quoted(e.How()))
 		} else {
 			fmt.Fprintf(&b, "        %s -> %s %s\n", ids[e.From], ids[e.To], quoted(relWords(e)))
 		}
@@ -262,8 +262,8 @@ func PlantUML(m core.Model, v View) (string, bool) {
 	}
 	b.WriteString("\n")
 	for _, e := range relationships(view, ids) {
-		if e.Technology != "" {
-			fmt.Fprintf(&b, "Rel(%s, %s, %s, %s)\n", ids[e.From], ids[e.To], quoted(relWords(e)), quoted(e.Technology))
+		if e.How() != "" {
+			fmt.Fprintf(&b, "Rel(%s, %s, %s, %s)\n", ids[e.From], ids[e.To], quoted(relWords(e)), quoted(e.How()))
 		} else {
 			fmt.Fprintf(&b, "Rel(%s, %s, %s)\n", ids[e.From], ids[e.To], quoted(relWords(e)))
 		}

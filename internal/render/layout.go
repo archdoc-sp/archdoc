@@ -386,13 +386,13 @@ func writeDOTGroup(b *strings.Builder, g *group, ids map[string]string, node fun
 }
 
 func edgeText(e core.Edge) string {
-	if e.Technology != "" && e.Label != "" {
-		return e.Label + " [" + e.Technology + "]"
+	if e.How() != "" && e.Label != "" {
+		return e.Label + " [" + e.How() + "]"
 	}
 	if e.Label != "" {
 		return e.Label
 	}
-	return e.Technology
+	return e.How()
 }
 
 func quote(s string) string { return strconv.Quote(s) }

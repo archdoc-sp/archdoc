@@ -98,3 +98,48 @@ func TestDeploymentIsListedAndDrawnTheSameEachTime(t *testing.T) {
 		t.Error("the deployment node is not named on the diagram")
 	}
 }
+
+// F-61: a proxy a deployed service sends what leaves through runs where it does, and the route is
+// drawn through it — two callers to one place are one arrow out of the proxy; the store the repository
+// runs is reached directly.
+func TestDeploymentDrawsTheRouteThroughAnEgressProxy(t *testing.T) {
+	at := func(line int) core.Provenance { return core.Provenance{File: "compose.yaml", Line: line} }
+	m := core.Model{Name: "x", Source: "compose.yaml", Nodes: []core.Node{
+		{ID: "svc:worker", Name: "worker", Kind: core.Application, Evidence: core.Declared, Prov: at(1)},
+		{ID: "svc:indexer", Name: "indexer", Kind: core.Application, Evidence: core.Declared, Prov: at(10)},
+		{ID: "svc:db", Name: "db", Kind: core.Datastore, Evidence: core.Declared, Prov: at(20)},
+		{ID: "svc:proxy", Name: "proxy", Kind: core.Proxy, Technology: "tinyproxy", Evidence: core.Declared, Prov: at(30)},
+		{ID: "ext:github.com", Name: "github.com", Kind: core.External, Evidence: core.Referenced, Prov: at(2)},
+	}, Edges: []core.Edge{
+		{From: "svc:worker", To: "ext:github.com", Label: "calls", Technology: "https", Via: "svc:proxy", Traffic: true, Prov: []core.Provenance{at(2)}},
+		{From: "svc:indexer", To: "ext:github.com", Label: "calls", Technology: "https", Via: "svc:proxy", Traffic: true, Prov: []core.Provenance{at(11)}},
+		{From: "svc:worker", To: "svc:proxy", Label: "sends its outside calls through", Technology: "http", Port: 8888, Traffic: true, Prov: []core.Provenance{at(3)}},
+		{From: "svc:indexer", To: "svc:proxy", Label: "sends its outside calls through", Technology: "http", Port: 8888, Traffic: true, Prov: []core.Provenance{at(12)}},
+		{From: "svc:worker", To: "svc:db", Label: "connects to", Technology: "postgres", Port: 5432, Traffic: true, Prov: []core.Provenance{at(4)}},
+	}}.Normalise()
+
+	v := deploymentView(m)
+	var edges []string
+	for _, e := range v.Model.Edges {
+		edges = append(edges, e.From+">"+e.To+" "+e.How())
+	}
+	want := "svc:indexer>svc:proxy http :8888,svc:proxy>ext:github.com https,svc:worker>svc:db postgres :5432,svc:worker>svc:proxy http :8888"
+	if got := strings.Join(edges, ","); got != want {
+		t.Errorf("drawn:\n  %s\nwant\n  %s", got, want)
+	}
+	if !strings.Contains(ids(v.Model), "svc:proxy") {
+		t.Errorf("the proxy is not drawn: %s", ids(v.Model))
+	}
+	// The container view keeps the caller's arrow: it is the worker that calls.
+	if c := m.Container(); !strings.Contains(fmtEdges(c), "svc:worker>ext:github.com") {
+		t.Errorf("the container view lost the caller's arrow: %s", fmtEdges(c))
+	}
+}
+
+func fmtEdges(m core.Model) string {
+	var out []string
+	for _, e := range m.Edges {
+		out = append(out, e.From+">"+e.To)
+	}
+	return strings.Join(out, ",")
+}

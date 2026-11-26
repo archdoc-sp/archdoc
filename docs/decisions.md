@@ -2021,3 +2021,12 @@ stand for more than half the flow has its steps set aside. How a process fails a
 not checked: told from the flow, which the check is not shown, true sentences were cut.
 → `internal/semantic/interpret_depth.go`; `interpret.go`; `interpret_fix.go` (`walk`, `newCiter`); the app's
 `process.ts` (`saysOn`)
+
+**2026-11-26 — Facts for the overview: ports, what a built service runs, keys, proxies, Dev Containers, dev servers**
+A diagram drawn by hand showed what the engine missed (F-58 to F-63). The port is kept on each arrow
+but left out of the fingerprint, so an upgrade mints no version, and a moved port is a protocol change.
+A call through a proxy keeps the caller's arrow and records the proxy (`via`): the C4 views stay logical,
+the deployment view draws the route. A variable's name ties code to configuration only where both state
+it — the code names it, a Dev Container sets it — and a key's name says what service it is for, its
+value never read. A dev server's own port stays off the person's arrow: a shipped app is served elsewhere.
+→ `PROGRESS.md`, "Facts for the overview"; `internal/model/egress.go`, `devenv.go`, `devserver.go`, `sdk.go`

@@ -56,6 +56,40 @@ func endpoints(env map[string]envEntry) []core.Endpoint {
 	return out
 }
 
+// vars is the names an environment sets, in name order, each where it is set. The values stay
+// here, unread: a name is what F-60 needs, and a value may be a secret.
+func vars(env map[string]envEntry) []core.Var {
+	names := make([]string, 0, len(env))
+	for k := range env {
+		names = append(names, k)
+	}
+	sort.Strings(names) // AC-7
+	out := make([]core.Var, 0, len(names))
+	for _, name := range names {
+		out = append(out, core.Var{Name: name, Prov: env[name].Prov})
+	}
+	return out
+}
+
+// bypass is the hosts NO_PROXY lists — not secrets, and what says which calls do not go through the
+// proxy a service is given (F-61). Either spelling; the upper case wins where both are set.
+func bypass(env map[string]envEntry) []string {
+	for _, name := range []string{"NO_PROXY", "no_proxy"} {
+		v, ok := env[name].Value.(string)
+		if !ok {
+			continue
+		}
+		var out []string
+		for _, h := range strings.Split(v, ",") {
+			if h = strings.ToLower(strings.TrimSpace(h)); h != "" {
+				out = append(out, h)
+			}
+		}
+		return out
+	}
+	return nil
+}
+
 // parseEndpoint recognises the two shapes a configured location takes: a URL, or a bare host in
 // a variable whose name says it is one.
 //
@@ -71,7 +105,40 @@ func parseEndpoint(name, value string, env map[string]envEntry) (core.Endpoint, 
 	if isHostVar(name) {
 		return parseHost(name, value, env)
 	}
+	if isAddrVar(name) {
+		return parseAddr(name, value)
+	}
 	return core.Endpoint{}, false
+}
+
+// isAddrVar reports whether a variable's name says its value is an address, host:port — REDIS_ADDR,
+// SERVER_ADDRESS — or a mail server's, MAIL_SMTP=mailpit:1025.
+func isAddrVar(name string) bool {
+	return hasSuffixWord(name, "ADDR") || hasSuffixWord(name, "ADDRESS") || hasSuffixWord(name, "SMTP")
+}
+
+// parseAddr reads host:port, or a host alone. With no host it is where to listen — API_ADDR=:8080 —
+// which listens reads; a loopback or wildcard host is the machine itself, as for any endpoint.
+func parseAddr(name, value string) (core.Endpoint, bool) {
+	host, port := value, ""
+	if i := strings.LastIndex(value, ":"); i >= 0 {
+		host, port = value[:i], value[i+1:]
+	}
+	if host == "" || notAHost[host] || strings.ContainsAny(host, "/ \t$[]") || isFlagValue(host) {
+		return core.Endpoint{}, false
+	}
+	ep := core.Endpoint{Var: name, Host: host}
+	if port != "" {
+		p, err := strconv.Atoi(port)
+		if err != nil {
+			return core.Endpoint{}, false
+		}
+		ep.Port = p
+	}
+	if hasSuffixWord(name, "SMTP") {
+		ep.Scheme = "smtp"
+	}
+	return ep, true
 }
 
 func parseURL(name, value string) (core.Endpoint, bool) {

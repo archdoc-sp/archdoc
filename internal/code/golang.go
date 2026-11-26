@@ -41,6 +41,7 @@ type goFile struct {
 	declares       map[string]bool            // what it declares at the top level, methods aside
 	funcs          []goFunc
 	hosts          []core.HostRef
+	env            []core.Literal // the environment variables it names (F-62)
 	calls          []core.Call
 	cmds           []core.Command
 	handles        []goHandle
@@ -294,7 +295,7 @@ func readGo(repo string, app core.App) (core.Source, bool) {
 	for _, dir := range dirs {
 		for _, g := range byDir[dir] {
 			f := core.SourceFile{Path: g.path, Language: "Go", Lines: g.lines, Partial: g.partial,
-				Hosts: g.hosts, Calls: g.calls, Commands: append([]core.Command(nil), g.cmds...)}
+				Hosts: g.hosts, Env: g.env, Calls: g.calls, Commands: append([]core.Command(nil), g.cmds...)}
 			for _, imp := range g.imports {
 				f.Imports = append(f.Imports, resolveGo(g, imp, nameIn(g, imp), dirOf, byDir, declaredIn)...)
 			}
@@ -673,6 +674,7 @@ func parseGo(content []byte, rel string) goFile {
 	// What the file uses of each import, the addresses it names, its commands and its registered
 	// workers — anywhere in it.
 	var stack []ast.Node
+	named := map[string]bool{}
 	ast.Inspect(f, func(n ast.Node) bool {
 		if n == nil {
 			stack = stack[:len(stack)-1]
@@ -695,6 +697,10 @@ func parseGo(content []byte, rel string) goFile {
 				if h, ok := goHost(x, parent, httpName, usesHTTP); ok {
 					h.Prov = at(x.Pos())
 					g.hosts = append(g.hosts, h)
+				}
+				if name, ok := envName(x, parent); ok && !named[name] {
+					named[name] = true
+					g.env = append(g.env, core.Literal{Value: name, Prov: at(x.Pos())})
 				}
 			}
 		case *ast.CallExpr:
@@ -1252,6 +1258,33 @@ func goHost(lit *ast.BasicLit, parent ast.Node, httpName string, usesHTTP bool) 
 }
 
 // stringLit is a string literal's value.
+// envShape is how an environment variable is spelled: upper case, words joined by underscores —
+// DATABASE_URL, API_ADDR. A single word is one too only where it is one of the few every program
+// reads; GET or OK handed to a call is not a variable.
+var envShape = regexp.MustCompile(`^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$`)
+
+var envWords = map[string]bool{"PORT": true, "HOST": true, "ADDR": true}
+
+// envName reports whether a string literal names an environment variable: shaped like one, and
+// handed to a call or kept as a constant's value — where the code passes a name to whatever reads it.
+func envName(lit *ast.BasicLit, parent ast.Node) (string, bool) {
+	v, err := strconv.Unquote(lit.Value)
+	if err != nil || !(envShape.MatchString(v) || envWords[v]) {
+		return "", false
+	}
+	switch p := parent.(type) {
+	case *ast.CallExpr:
+		for _, a := range p.Args {
+			if a == ast.Expr(lit) {
+				return v, true
+			}
+		}
+	case *ast.ValueSpec:
+		return v, true
+	}
+	return "", false
+}
+
 func stringLit(e ast.Expr) (string, bool) {
 	b, ok := e.(*ast.BasicLit)
 	if !ok || b.Kind != token.STRING {

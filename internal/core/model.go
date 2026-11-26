@@ -2,6 +2,7 @@ package core
 
 import (
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -183,8 +184,19 @@ type Edge struct {
 	// a model that only reworded the label must never appear as evidence for the arrow.
 	LabelProv Provenance `json:"label_provenance,omitzero"`
 
-	// Technology is how, when the configuration says so — a URL scheme, a known port.
+	// Technology is how, when the configuration says so — a URL scheme.
 	Technology string `json:"technology,omitempty"`
+
+	// Via is the proxy the relationship leaves through, when the caller is told to send what goes
+	// outside through one — HTTPS_PROXY=http://proxy:8888 — and the target is outside (F-61). The
+	// arrow stays the caller's: it is the caller that calls. The views that show where things run draw
+	// the route, caller to proxy to target.
+	Via string `json:"via,omitempty"`
+
+	// Port is the port the relationship reaches its target on, when the address that proves it
+	// names one: postgres://…@postgres:5432 is 5432 (F-58). Not part of the architecture's
+	// fingerprint: a port alone is a detail of how, like a line number is of where.
+	Port int `json:"port,omitempty"`
 
 	// Traffic distinguishes two kinds of evidence that look alike and are not.
 	//
@@ -204,6 +216,15 @@ type Edge struct {
 	// Weight is how many times the relationship is attested when that is more than its citations
 	// show: a component edge cites one import per importing file, at most ten, and counts them all.
 	Weight int `json:"weight,omitempty"`
+}
+
+// How is how the relationship travels, as a reader is shown it: the technology and the port,
+// "postgres :5432"; either alone; or "" when neither is known.
+func (e Edge) How() string {
+	if e.Port <= 0 {
+		return e.Technology
+	}
+	return strings.TrimPrefix(e.Technology+" :"+strconv.Itoa(e.Port), " ")
 }
 
 // Model is the whole system as archdoc understands it: one graph, from which every view is a
@@ -760,12 +781,19 @@ func bridge(edges []Edge, keep, reach map[string]bool) []Edge {
 				continue
 			}
 			label, labelProv := bridgeLabel(a, b)
+			// How the bridged arrow travels is the hop into the target's, where it says; the port
+			// goes with the technology it was read beside.
+			how := b
+			if b.Technology == "" && b.Port == 0 {
+				how = a
+			}
 			out = append(out, Edge{
 				From:       a.From,
 				To:         b.To,
 				Label:      label,
 				LabelProv:  labelProv,
-				Technology: firstNonEmpty(b.Technology, a.Technology),
+				Technology: how.Technology,
+				Port:       how.Port,
 				Traffic:    true,
 				Prov:       append(append([]Provenance{}, a.Prov...), b.Prov...),
 			})
@@ -801,7 +829,12 @@ func dedupe(edges []Edge) []Edge {
 		}
 		out[i].Prov = append(out[i].Prov, e.Prov...)
 		out[i].Weight += e.Weight
-		out[i].Technology = firstNonEmpty(out[i].Technology, e.Technology)
+		if out[i].Technology == "" && out[i].Port == 0 {
+			out[i].Technology, out[i].Port = e.Technology, e.Port
+		}
+		if out[i].Via == "" {
+			out[i].Via = e.Via
+		}
 
 		// The stronger evidence names the relationship. Where depends_on and a configured
 		// endpoint describe the same pair, "connects to postgres" is what the reader needs;
@@ -861,13 +894,6 @@ func bridgeLabel(a, b Edge) (string, Provenance) {
 		return a.Label, a.LabelProv
 	}
 	return b.Label, b.LabelProv
-}
-
-func firstNonEmpty(a, b string) string {
-	if a != "" {
-		return a
-	}
-	return b
 }
 
 func less(a, b Provenance) bool {

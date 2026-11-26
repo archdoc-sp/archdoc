@@ -22,9 +22,10 @@ import (
 
 // build is one service's build instruction, from any Compose file discovery considered.
 type build struct {
-	service string
-	dirs    []string // the context, and the directory of the Dockerfile, repository-relative
-	prov    core.Provenance
+	service    string
+	dirs       []string // the context, and the directory of the Dockerfile, repository-relative
+	dockerfile string   // the Dockerfile, repository-relative: the context's own when none is named
+	prov       core.Provenance
 }
 
 // builds reads the build: of every service in every candidate Compose file.
@@ -67,10 +68,12 @@ func builds(root string, candidates []core.Candidate) []build {
 			}
 			ctx := path.Clean(path.Join(base, context))
 			dirs := []string{ctx}
+			file := path.Join(ctx, "Dockerfile")
 			if dockerfile != "" {
-				dirs = append(dirs, path.Dir(path.Clean(path.Join(ctx, dockerfile))))
+				file = path.Clean(path.Join(ctx, dockerfile))
+				dirs = append(dirs, path.Dir(file))
 			}
-			out = append(out, build{service: name, dirs: dirs,
+			out = append(out, build{service: name, dirs: dirs, dockerfile: file,
 				prov: core.Provenance{File: c.File, Line: key.Line, Column: key.Column}})
 		}
 	}

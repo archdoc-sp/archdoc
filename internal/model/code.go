@@ -4,6 +4,7 @@ import (
 	"path"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/cruzambrociogl/archdoc/internal/core"
@@ -105,8 +106,9 @@ func fromCode(m *core.Model, sources []core.Source, componentOf map[string]strin
 				case h.Scheme == "http" || h.Scheme == "https" || h.Scheme == "ws" || h.Scheme == "wss":
 					label = "calls"
 				}
+				port, _ := strconv.Atoi(h.Port) // a literal's port is digits, or absent
 				m.Edges = append(m.Edges, core.Edge{From: container, To: to, Label: label,
-					Technology: h.Scheme, Traffic: true, Prov: []core.Provenance{h.Prov}})
+					Technology: h.Scheme, Port: port, Traffic: true, Prov: []core.Provenance{h.Prov}})
 			}
 			for _, c := range f.Calls {
 				m.Unresolved = append(m.Unresolved, core.Unresolved{

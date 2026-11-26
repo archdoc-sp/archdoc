@@ -101,8 +101,8 @@ func Story(m core.Model) []Line {
 		}
 		reaches++
 		text := fmt.Sprintf("It %s %s", e.Label, to.Name)
-		if e.Technology != "" {
-			text += " over " + e.Technology
+		if e.How() != "" {
+			text += " over " + e.How()
 		}
 		out = append(out, Line{Text: text + ".", Prov: e.Prov[0]})
 	}
