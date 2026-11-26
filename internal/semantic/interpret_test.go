@@ -382,7 +382,7 @@ func TestAJobsScenarioIsInTheBackground(t *testing.T) {
 		"route:api POST /runs": {{elements: []string{"cmp:api/runs"}}},
 	}
 	ids := map[string]bool{"svc:worker": true, "job:worker build": true, "route:api POST /runs": true}
-	_, scenarios, _, _, _ := fixWriting(a, ids, given, nil, nil)
+	_, scenarios, _, _, _ := fixWriting(a, ids, given, nil, nil, nil)
 	if len(scenarios) != 2 {
 		t.Fatalf("scenarios %+v", scenarios)
 	}
@@ -393,5 +393,90 @@ func TestAJobsScenarioIsInTheBackground(t *testing.T) {
 	}
 	if scenarios[1].Steps[0].Background {
 		t.Errorf("a route's own step in the background: %+v", scenarios[1].Steps[0])
+	}
+}
+
+// A scenario that names the feature it is an example of where its flow belongs is that feature's flow,
+// the feature's name after it or not; a feature no flow was given for drops it, as before.
+func TestAScenarioNamingItsFeatureIsThatFeaturesFlow(t *testing.T) {
+	var a stage2Answer
+	if err := json.Unmarshal([]byte(`{"thesis": {"text": "x", "cites": ["svc:api"]}, "scenarios": [
+		{"title": "Maya uploads a run", "flow": "feature:1", "steps": [{"text": "She sends the run.", "from": 1}]},
+		{"title": "Tom builds a site", "flow": "[feature:2] Build the site", "steps": [{"text": "It builds.", "from": 1}]},
+		{"title": "Ana signs in", "flow": "feature:3", "steps": [{"text": "She signs in.", "from": 1}]}]}`), &a); err != nil {
+		t.Fatal(err)
+	}
+	given := map[string][]givenStep{
+		"route:api POST /runs": {{elements: []string{"cmp:api/runs"}}},
+		"job:worker build":     {{elements: []string{"cmp:worker/build"}}},
+	}
+	example := map[string]string{"feature:1": "route:api POST /runs", "feature:2": "job:worker build"}
+	ids := map[string]bool{"svc:api": true}
+	_, scenarios, _, _, fixes := fixWriting(a, ids, given, example, nil, nil)
+	if len(scenarios) != 2 || scenarios[0].Flow != "route:api POST /runs" || scenarios[1].Flow != "job:worker build" {
+		t.Fatalf("scenarios %+v", scenarios)
+	}
+	if fixes["scenarios: the feature's ID made its flow's"] != 2 || fixes["scenarios: dropped, its flow was not given"] != 1 {
+		t.Errorf("fixes %v", fixes)
+	}
+}
+
+// A chain the model left out joins the process it shares the most with — a table both touch that few
+// others do — and stays a feature of its own when it shares nothing, shares only what nearly everything
+// touches, or shares as much with two.
+func TestALeftOutChainJoinsTheProcessItSharesMostWith(t *testing.T) {
+	m := core.Model{Name: "shop"}
+	flow := func(entry string, steps ...[2]string) {
+		f := core.Flow{Entry: entry, Participants: []core.Participant{{ID: "H", Name: "Handler", Kind: "class"}}}
+		for i, st := range steps {
+			id := fmt.Sprintf("p%d", i)
+			p := core.Participant{ID: id, Name: st[1], Kind: "table", Element: "table:" + st[1]}
+			call := st[0]
+			if call == "queues" {
+				p = core.Participant{ID: id, Name: st[1], Kind: "job", Element: "job:shop " + st[1]}
+			}
+			f.Participants = append(f.Participants, p)
+			f.Steps = append(f.Steps, core.Step{From: "H", To: id, Call: call})
+		}
+		m.Flows = append(m.Flows, f)
+	}
+	route := func(method, path string) string {
+		id := "route:shop " + method + " " + path
+		m.Entries = append(m.Entries, core.Entry{ID: id, Kind: "http", Method: method, Path: path, Container: "svc:shop"})
+		return id
+	}
+	users := [2]string{"reads", "users"}
+	orders, refunds := route("POST", "/orders"), route("POST", "/refunds")
+	reports, coupons, me := route("POST", "/reports"), route("POST", "/coupons"), route("GET", "/me")
+	m.Entries = append(m.Entries, core.Entry{ID: "job:shop receipt", Kind: "job", Path: "receipt", Container: "svc:shop"})
+	flow(orders, users, [2]string{"writes", "orders"}, [2]string{"queues", "receipt"})
+	flow(refunds, users, [2]string{"writes", "refunds"}, [2]string{"queues", "receipt"})
+	flow(reports, users, [2]string{"writes", "reports"}, [2]string{"reads", "orders"})
+	flow(coupons, users, [2]string{"writes", "coupons"})
+	flow(me, users)
+	m.Chains = model.Chains(m)
+	s := seed(m)
+	seedOf := func(entry string) string { return s.seedOf[entry] }
+	var a stage1Answer
+	json.Unmarshal([]byte(`{"processes":[
+		{"name":"Ordering","line":"Placing an order.","starts":"A customer","ends":"An order","chains":["`+seedOf(orders)+`"]},
+		{"name":"Refunds","line":"Giving money back.","starts":"A clerk","ends":"A refund","chains":["`+seedOf(refunds)+`"]}]}`), &a)
+	g, fixes := s.fixGroups(a)
+	in := map[string]string{}
+	for _, p := range g.Processes {
+		for _, sd := range p.Seeds {
+			in[sd] = p.Name
+		}
+	}
+	if in[seedOf(reports)] != "Ordering" {
+		t.Errorf("the report, which reads the orders that only ordering writes, is in %q", in[seedOf(reports)])
+	}
+	for _, x := range []string{coupons, me, "job:shop receipt"} {
+		if p := in[seedOf(x)]; p == "Ordering" || p == "Refunds" {
+			t.Errorf("%s joined %q: it shares nothing, only users, or as much with both", x, p)
+		}
+	}
+	if fixes["processes: left out, joined to the process it shares most with"] != 1 || fixes["processes: left out, placed by the rule"] != 3 {
+		t.Errorf("fixes %v", fixes)
 	}
 }

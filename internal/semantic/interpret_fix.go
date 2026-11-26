@@ -142,6 +142,21 @@ func (s *seeding) fixGroups(a stage1Answer) (grouping, map[string]int) {
 				missing = append(missing, x)
 			}
 		}
+		// A chain the model left out joins the process it shares the most with, when one does: what
+		// it is is told by what it touches, not by where it is declared.
+		if kind == "processes" && len(missing) > 0 && len(out) > 0 {
+			near := s.nearest(missing, out)
+			var alone []string
+			for _, x := range missing {
+				if i, ok := near[x]; ok {
+					out[i].Seeds = append(out[i].Seeds, x)
+					fixes["processes: left out, joined to the process it shares most with"]++ // or by its part
+					continue
+				}
+				alone = append(alone, x)
+			}
+			missing = alone
+		}
 		if len(missing) > 0 {
 			fixes[kind+": left out, placed by the rule"] += len(missing)
 			if kind == "areas" {
@@ -416,6 +431,16 @@ func flowAtStart(said string, given map[string][]givenStep) string {
 	return best
 }
 
+// leadingID is the ID an answer starts with, its brackets and any name after it set aside:
+// "[feature:1] Serve the app" is feature:1.
+func leadingID(said string) string {
+	said = strings.TrimLeft(strings.TrimSpace(said), "[")
+	if i := strings.IndexAny(said, "] ,"); i >= 0 {
+		said = said[:i]
+	}
+	return said
+}
+
 // stage2Answer is stage 2's answer as the schema has it.
 type stage2Answer struct {
 	Thesis struct {
@@ -445,8 +470,10 @@ type stage2Answer struct {
 
 // fixWriting checks stage 2's answer: a citation that does not resolve is dropped — a job's bare name
 // made its ID first — and a review point left citing nothing is dropped, since nothing is shown
-// unchecked; a scenario's steps must start at 1 and rise within the steps its flow was given.
-func fixWriting(a stage2Answer, ids map[string]bool, given map[string][]givenStep, diagrams, groups map[string]string) (Claim, []Scenario, []Point, []Note, map[string]int) {
+// unchecked; a scenario's steps must start at 1 and rise within the steps its flow was given. A
+// scenario whose flow is the feature it is an example of — the ID beside the flow's own in its
+// heading — is that feature's flow: one flow is given for each feature.
+func fixWriting(a stage2Answer, ids map[string]bool, given map[string][]givenStep, example, diagrams, groups map[string]string) (Claim, []Scenario, []Point, []Note, map[string]int) {
 	fixes := map[string]int{}
 	jobID := map[string]string{}
 	for id := range ids {
@@ -513,6 +540,9 @@ func fixWriting(a stage2Answer, ids map[string]bool, given map[string][]givenSte
 			} else if f := flowAtStart(sc.Flow, given); f != "" {
 				sc.Flow, steps, ok = f, given[f], true
 				fixes["scenarios: words after the flow's ID set aside"]++
+			} else if f := example[leadingID(sc.Flow)]; f != "" {
+				sc.Flow, steps, ok = f, given[f], true
+				fixes["scenarios: the feature's ID made its flow's"]++
 			}
 		}
 		if !ok {
@@ -588,4 +618,120 @@ func fixWriting(a stage2Answer, ids map[string]bool, given map[string][]givenSte
 		notes = append(notes, Note{Diagram: d, Text: n.Text, Cites: cs, Mark: WrittenByAI})
 	}
 	return thesis, scenarios, review, notes, fixes
+}
+
+// nearest is, for each chain left out, the process it shares the most with — by the model's own
+// placements, not by one another's, so the order they are met in changes nothing. What two chains
+// share: a job one queues that the other holds, a route one's pages call that the other holds, each
+// weighing one; and a table both touch, weighing one over the number of chains that touch it, so a
+// table nearly everything reads hardly counts. Tables a quarter of the chains touch count for nothing.
+// A chain that shares nothing, or as much with two processes, is then placed by the part that handles
+// it: in the process that holds more than half of the entry points that part handles, among those the
+// model placed — a part spread across processes places nothing, so no process gathers the leftovers.
+// Otherwise it is joined to none.
+func (s *seeding) nearest(left []string, groups []rawGroup) map[string]int {
+	jobID := s.jobIDs()
+	type touch struct {
+		tables       map[string]bool
+		calls, holds map[string]bool // entries it queues or its pages call; its own members
+	}
+	of := map[string]*touch{}
+	df := map[string]int{}
+	for _, id := range s.seedIDs {
+		t := &touch{tables: map[string]bool{}, calls: map[string]bool{}, holds: map[string]bool{}}
+		for _, x := range s.seeds[id].Members {
+			t.holds[x] = true
+			r := s.reach[x]
+			if r == nil {
+				continue
+			}
+			for tb := range r.tables {
+				t.tables[tb] = true
+			}
+			for j := range r.jobs {
+				if e, ok := jobID[j]; ok {
+					t.calls[e] = true
+				}
+			}
+			for route := range r.routes {
+				t.calls[route] = true
+			}
+		}
+		for tb := range t.tables {
+			df[tb]++
+		}
+		of[id] = t
+	}
+	common := max(sharedMin, len(s.seedIDs)/4)
+	score := func(x string, g rawGroup) float64 {
+		a := of[x]
+		sum := 0.0
+		for _, sd := range g.Seeds {
+			b := of[sd]
+			if b == nil || a == nil {
+				continue
+			}
+			for tb := range a.tables {
+				if b.tables[tb] && df[tb] < common {
+					sum += 1 / float64(df[tb])
+				}
+			}
+			for e := range a.calls {
+				if b.holds[e] {
+					sum++
+				}
+			}
+			for e := range b.calls {
+				if a.holds[e] {
+					sum++
+				}
+			}
+		}
+		return sum
+	}
+	// The placed entry points each part handles, by process.
+	byPart := map[string]map[int]int{}
+	for i, g := range groups {
+		for _, x := range s.expand("processes", g.Seeds) {
+			if c := s.entries[x].Component; c != "" {
+				if byPart[c] == nil {
+					byPart[c] = map[int]int{}
+				}
+				byPart[c][i]++
+			}
+		}
+	}
+	mostly := func(part string) int {
+		total, best, n := 0, -1, 0
+		for i, k := range byPart[part] {
+			total += k
+			if k > n || (k == n && i < best) {
+				best, n = i, k
+			}
+		}
+		if 2*n > total {
+			return best
+		}
+		return -1
+	}
+	out := map[string]int{}
+	for _, x := range left {
+		best, tied, top := -1, false, 0.0
+		for i, g := range groups {
+			switch v := score(x, g); {
+			case v > top:
+				best, tied, top = i, false, v
+			case v == top && v > 0:
+				tied = true
+			}
+		}
+		if best >= 0 && !tied {
+			out[x] = best
+			continue
+		}
+		if i := mostly(s.entries[s.seeds[x].Members[0]].Component); i >= 0 {
+			out[x] = i
+		}
+	}
+	return out
 }

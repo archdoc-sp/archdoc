@@ -301,7 +301,7 @@ const (
 func InterpretPlans(m core.Model) (group, write Planned, groupAnswer, writeAnswer int64) {
 	s := seed(m)
 	group = Planned{Element: core.SystemID, System: groupSystem, Prompt: s.groupInput()}
-	bound, _ := s.summary(s.ungrouped())
+	bound, _, _ := s.summary(s.ungrouped())
 	write = Planned{Element: core.SystemID, System: writeSystem, Prompt: bound}
 	seeds := len(s.tableIDs) + len(s.areaIDs) + len(s.seedIDs)
 	return group, write, min(answerCap, int64(300+50*seeds)), writeAnswerTokens
@@ -366,7 +366,7 @@ func Interpret(ctx context.Context, group Completer, groupModel string, write Co
 	merge(out.Fixes, fixes)
 	out.Flags = s.drawnByContainer(g)
 
-	summary, given := s.summary(g)
+	summary, given, example := s.summary(g)
 	var a2 stage2Answer
 	if err := call("write", writeModel, write, writeSystem, summary, &a2); err != nil {
 		return out, err
@@ -384,7 +384,7 @@ func Interpret(ctx context.Context, group Completer, groupModel string, write Co
 	}
 	ids := citable(m)
 	names := s.groupNames(g, ids)
-	thesis, scenarios, review, notes, fixes2 := fixWriting(a2, ids, given, diagramNames(m), names)
+	thesis, scenarios, review, notes, fixes2 := fixWriting(a2, ids, given, example, diagramNames(m), names)
 	// Each scenario is an example of the feature whose chains hold its flow.
 	for i, f := range g.largestFirst(s) {
 		for j := range scenarios {

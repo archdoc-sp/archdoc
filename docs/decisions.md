@@ -1975,3 +1975,24 @@ since the API will not hold open one that may run past ten minutes; the writing 
 same rerun's writing answer cited bare numbers ("1", "2"), so nothing resolved: the instruction now shows
 what an ID looks like.
 → `internal/semantic/interpret.go` (`GroupCap`), `claude.go` (`streamFrom`); `interpret.go`; `interpret_test.go`
+
+**2026-11-25 — A chain left out joins the process it shares most with**
+gpt-oss placed about 50 of Immich's 181 chains and left the rest out; each became a feature of its own by
+rule, 134 in all. A chain left out now joins the process it shares the most with, by the model's own
+placements: a job one queues or a route one's pages call that the other holds weighs one, a table both
+touch weighs one over the number of chains that touch it, and tables a quarter of the chains touch count
+for nothing. When that says nothing — the same with two processes, or no link at all — the part that
+handles it decides: the process holding more than half of the placed entry points that part handles, so a
+part spread across processes places nothing and no process gathers the leftovers. Otherwise it stays a
+feature of its own. Replayed on the local runs' saved groupings: Immich 134 features to 45, the platform 16
+to 13; archdoc unchanged, its routes all in one part and tied to no page. Measured on a full local rerun:
+Immich 67 features (the model's own grouping varies from run to run), the platform 10, archdoc 17.
+→ `internal/semantic/interpret_fix.go` (`nearest`); `interpret_test.go`
+
+**2026-11-26 — A scenario that names its feature is told on that feature's flow**
+The same rerun wrote 1, 1 and 0 scenarios where the one before wrote 4 to 5. A second run through the relay
+showed why: each flow's heading names the feature it is an example of, and gpt-oss copied that ID as the
+scenario's flow ("feature:1"), so every scenario was dropped as a flow not given. One flow is given for each
+feature, so the feature's ID — brackets and any name after it set aside — now stands for its flow, and is
+counted as a fix.
+→ `internal/semantic/interpret_fix.go` (`leadingID`); `interpret_input.go` (`summary`); `interpret_test.go`

@@ -306,9 +306,9 @@ type givenStep struct {
 	background bool
 }
 
-// summary is stage 2's request, from stage 1's groups; and, for each flow given step by step, its
-// steps as numbered there.
-func (s *seeding) summary(g grouping) (string, map[string][]givenStep) {
+// summary is stage 2's request, from stage 1's groups; for each flow given step by step, its steps
+// as numbered there; and the flow given as each feature's example, by the feature's ID.
+func (s *seeding) summary(g grouping) (string, map[string][]givenStep, map[string]string) {
 	m := s.m
 	flows := map[string]core.Flow{}
 	for _, f := range m.Flows {
@@ -514,7 +514,10 @@ func (s *seeding) summary(g grouping) (string, map[string][]givenStep) {
 			break
 		}
 	}
-	given := map[string][]givenStep{}
+	given, example := map[string][]givenStep{}, map[string]string{}
+	for eid, n := range exampleOf {
+		example[fmt.Sprintf("feature:%d", n)] = eid
+	}
 	if len(picked) > 0 {
 		out = append(out, "\n## Flows given step by step (step numbers are what a scenario's steps start at)")
 	}
@@ -557,7 +560,7 @@ func (s *seeding) summary(g grouping) (string, map[string][]givenStep) {
 			given[eid] = append(given[eid], bgSteps...)
 		}
 	}
-	return strings.Join(out, "\n"), given
+	return strings.Join(out, "\n"), given, example
 }
 
 // diagrams lists the diagrams the app draws, each by its name, with what it holds: what a note on
