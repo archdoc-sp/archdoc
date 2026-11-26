@@ -58,6 +58,11 @@ const rulesTemplate = `# Corrections to what archdoc reads from this repository 
 #   - match: { name: pgbouncer }
 #     set: { kind: proxy }
 #
+#   # Say what only you know: a service that is temporary, drawn outside the system, or one that is
+#   # optional. The overview shows the tag beside the name.
+#   - match: { name: mailpit }
+#     set: { name: Email, kind: external, tag: temporary }
+#
 #   # A component inside one container only: by its name and the container's.
 #   - match: { name: services, in: immich-server }
 #     set: { description: Business logic behind every route }
@@ -72,5 +77,5 @@ const rulesTemplate = `# Corrections to what archdoc reads from this repository 
 #     exclude: true
 #
 # match takes name, image (both accept *), kind, in and id — the id the app's inspector shows.
-# set takes name, description, technology, kind and group.
+# set takes name, description, technology, kind, group and tag.
 `

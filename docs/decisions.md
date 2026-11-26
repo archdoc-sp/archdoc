@@ -2099,3 +2099,11 @@ method, is read as GET and tied to its route. A spread, an options variable or a
 leave it unknown: archdoc does not read what they hold, and a guess would tie the wrong route. Same for
 `got`, `ky` and `axios` called bare. Found on Box office, where `fetch('/api/events')` sat beside a POST.
 → `internal/code/requests.go`, test `TestBareFetchSendsGet`
+
+**2026-11-26 — A tag is a person's word: rules only**
+Some things about a part no file says: that the mail server is temporary, that the model's API is optional.
+`rules.yaml` takes `tag:` beside the other corrections, cited at its rule; the overview shows it on the
+box. The model may never set one — it would be the model saying what only the team knows. A service a
+rule makes external is drawn outside under its new name, reached at its own host: a host is the service's
+key, never the name a rule gives it.
+→ `internal/core/ops.go` (`SetTag`); `internal/render/overview.go`

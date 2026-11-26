@@ -70,6 +70,10 @@ func OverviewSVG(m core.Model, d OverviewDrawing) string {
 			ovChip(&b, a.ChipAt.X, a.ChipAt.Y, a.Chip)
 		}
 	}
+	if d.More > 0 {
+		fmt.Fprintf(&b, `<text x="%s" y="%s" font-family="%s" font-size="11.5" font-style="italic" fill="%s">%s</text>`+"\n",
+			num(d.MoreAt.X), num(d.MoreAt.Y+12), ovSans, ovMute, esc(MoreOutside(d.More)))
+	}
 	b.WriteString("</g>\n</svg>\n")
 	return b.String()
 }
@@ -149,7 +153,16 @@ func ovBox(b *strings.Builder, box OverviewBox) {
 		ovMark(b, slug, x, r.Y+12, ovMarkSize)
 		x += ovMarkSize + 6
 	}
-	room := int((r.X + r.W - 12 - x) / 7.8)
+	right := r.X + r.W - 12
+	if box.Tag != "" {
+		// A person's tag, top right, in the box's own colour.
+		tw := float64(len(box.Tag))*6.2 + 14
+		fmt.Fprintf(b, `<rect x="%s" y="%s" width="%s" height="18" rx="9" fill="#FFFFFF" stroke="%s" stroke-width="1"/>`+"\n",
+			num(r.X+r.W-tw-10), num(r.Y+13), num(tw), st.stroke)
+		ovText(b, r.X+r.W-tw/2-10, r.Y+26, box.Tag, 10.5, 500, st.ink, ovSans, "middle")
+		right = r.X + r.W - tw - 16
+	}
+	room := int((right - x) / 7.8)
 	ovText(b, x+1, r.Y+28, clip(box.Name, max(room, 6)), 14, 600, st.ink, ovSans, "start")
 	if box.Tech != "" {
 		ovText(b, r.X+14, r.Y+49, clip(box.Tech, int((r.W-26)/6.3)), 12, 400, ovMute, ovSans, "start")
@@ -266,4 +279,12 @@ func MarksOf(d OverviewDrawing) map[string]Mark {
 		}
 	}
 	return out
+}
+
+// MoreOutside says how many outside services the overview leaves out, and where every one is.
+func MoreOutside(n int) string {
+	if n == 1 {
+		return "and 1 more outside service — Architecture draws every one"
+	}
+	return fmt.Sprintf("and %d more outside services — Architecture draws every one", n)
 }

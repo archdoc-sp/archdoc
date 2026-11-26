@@ -174,3 +174,28 @@
   font: 500 11px var(--font-mono);
   color: var(--canvas-ink);
 }
+
+/* A person's tag, from rules.yaml, and the note on what the outside column leaves out. */
+.whole-tag rect {
+  fill: #ffffff;
+  stroke: var(--k-slate);
+  stroke-width: 1;
+}
+.whole-box.store .whole-tag rect {
+  stroke: var(--k-teal);
+}
+.whole-box.external .whole-tag rect {
+  stroke: var(--k-violet);
+  stroke-dasharray: none;
+}
+.whole-tag text {
+  font: 500 10.5px var(--font-sans);
+  fill: var(--k-slate-ink);
+}
+.whole-box.external .whole-tag text {
+  fill: var(--k-violet-ink);
+}
+.whole-more {
+  font: italic 400 11.5px var(--font-sans);
+  fill: var(--canvas-muted);
+}

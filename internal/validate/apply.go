@@ -214,6 +214,8 @@ func apply(m *core.Model, op core.Op) {
 			n.Kind = core.Kind(op.Value)
 		case core.Group:
 			n.Parent = op.Value
+		case core.SetTag:
+			n.Tag, n.TagProv = op.Value, op.Prov
 		}
 		return
 	}

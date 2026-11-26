@@ -1,6 +1,8 @@
 // What each element kind looks like (surface-spec §6.3, "Surface Foundations" 6.3). Kind is hue:
-// fill tint, stroke, and a 3px cap in the stroke colour. Technology is text beside the icon,
-// never a vendor logo — the icon says what a thing is, not who made it.
+// fill tint, stroke, and a 3px cap in the stroke colour. On the C4 diagrams technology is text beside
+// the icon, which says what a thing is; the overview also carries the technology's logo, so a reader
+// knows the stack at a glance (vendors' logos allowed on diagrams, 26 Nov), and keeps this icon where
+// a technology has none.
 
 export interface KindStyle {
   label: string

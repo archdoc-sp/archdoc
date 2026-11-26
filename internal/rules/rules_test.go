@@ -323,3 +323,35 @@ func TestRulesForComponentsAndRoutes(t *testing.T) {
 		t.Errorf("after excluding the container: %d nodes, %d entries, %d flows, %s", len(gone.Nodes), len(gone.Entries), len(gone.Flows), res.Error())
 	}
 }
+
+// A tag is a person's word for what nothing in the repository says — temporary, optional — set in
+// rules.yaml beside the other corrections, cited at its line; the model may never set one.
+func TestATagIsAPersonsWord(t *testing.T) {
+	root := t.TempDir()
+	os.MkdirAll(filepath.Join(root, ".archdoc"), 0o755)
+	os.WriteFile(filepath.Join(root, "compose.yaml"), []byte("services:\n  api:\n    image: example/api\n    environment:\n      MAIL_SMTP: mailpit:1025\n  mailpit:\n    image: axllent/mailpit\n"), 0o644)
+	os.WriteFile(filepath.Join(root, ".archdoc", "rules.yaml"), []byte("rules:\n  - match: { name: mailpit }\n    set: { name: Email, kind: external, tag: temporary }\n"), 0o644)
+	facts, err := extract.Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ops, findings := f.Compile(facts, model.Derive(facts))
+	if !findings.OK() {
+		t.Fatalf("rules did not compile:\n%s", findings.Error())
+	}
+	m, applied := validate.Apply(model.Derive(facts), ops)
+	if !applied.OK() {
+		t.Fatalf("invalid model:\n%s", applied.Error())
+	}
+	n, _ := m.Node("svc:mailpit")
+	if n.Tag != "temporary" || n.Name != "Email" || n.Kind != core.External || n.TagProv.Origin != core.Rules || n.TagProv.Line != 2 {
+		t.Errorf("mailpit: tag %q (%s), name %q, kind %s", n.Tag, n.TagProv, n.Name, n.Kind)
+	}
+	if core.SetTag.AllowedFrom(core.Semantic) || !core.SetTag.AllowedFrom(core.Rules) {
+		t.Error("a tag is a person's to set, never the model's")
+	}
+}

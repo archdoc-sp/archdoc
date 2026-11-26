@@ -353,6 +353,8 @@ func opFor(field string) (core.OpKind, bool) {
 		return core.SetKind, true
 	case "group":
 		return core.Group, true
+	case "tag":
+		return core.SetTag, true
 	default:
 		return "", false
 	}

@@ -2,6 +2,7 @@ package render
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -194,5 +195,88 @@ func TestTheOverviewIsDrawnTheSameEachTime(t *testing.T) {
 		} else if svg != first {
 			t.Fatalf("run %d drew a different file", i+1)
 		}
+	}
+}
+
+// What a person says in rules.yaml is drawn: a service moved outside stands in the outside column
+// under its new name, reached at its own host and port, with its tag; an outside service's tag is on
+// its provider's box. An object store's HTTP is its S3 API.
+func TestTagsAndWhatAPersonMovedOutside(t *testing.T) {
+	m := stack()
+	rule := core.Provenance{Origin: core.Rules, File: ".archdoc/rules.yaml", Line: 2}
+	m.Nodes = append(m.Nodes,
+		core.Node{ID: "svc:mailpit", Name: "Email", Kind: core.External, Evidence: core.Declared, Tag: "temporary", TagProv: rule,
+			Networks: []string{"back"}, Prov: core.Provenance{File: "compose.yaml", Line: 40}},
+		core.Node{ID: "svc:files", Name: "files", Kind: core.Datastore, Technology: "SeaweedFS 4.47", Evidence: core.Declared,
+			Networks: []string{"back"}, Prov: core.Provenance{File: "compose.yaml", Line: 50}})
+	for i := range m.Nodes {
+		if m.Nodes[i].ID == "ext:anthropic-api" {
+			m.Nodes[i].Tag, m.Nodes[i].TagProv = "optional", rule
+		}
+	}
+	m.Edges = append(m.Edges,
+		core.Edge{From: "app:cmd/api", To: "svc:mailpit", Label: "connects to", Technology: "smtp", Port: 1025, Traffic: true, Prov: []core.Provenance{{File: "x", Line: 1}}},
+		core.Edge{From: "svc:worker", To: "svc:files", Label: "connects to", Technology: "http", Port: 8333, Traffic: true, Prov: []core.Provenance{{File: "x", Line: 2}}})
+	m = m.Normalise()
+	d, err := OverviewLayout(context.Background(), m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	boxes := boxesOf(d)
+	mail, ok := boxes["out:svc:mailpit"]
+	if !ok || mail.Name != "Email" || mail.Host != "mailpit:1025" || mail.Tag != "temporary" || mail.Style != "external" {
+		t.Errorf("the service moved outside: %+v (drawn %v)", mail, ok)
+	}
+	if boxes["out:anthropic"].Tag != "optional" {
+		t.Errorf("the outside service's tag: %+v", boxes["out:anthropic"])
+	}
+	for _, a := range d.Arrows {
+		if a.From == "svc:worker" && a.To == "svc:files" && a.Chip != "S3 :8333" {
+			t.Errorf("an object store's chip: %q", a.Chip)
+		}
+	}
+	svg := OverviewSVG(m, d)
+	if !strings.Contains(svg, ">temporary<") || !strings.Contains(svg, ">optional<") {
+		t.Error("the tags are not drawn")
+	}
+}
+
+// Past MainExternals outside services, the overview draws the ones the most arrows reach, and says
+// how many more there are.
+func TestTheOutsideColumnIsCapped(t *testing.T) {
+	m := core.Model{Name: "big", Source: "compose.yaml", Nodes: []core.Node{
+		{ID: "svc:api", Name: "api", Kind: core.Application, Evidence: core.Declared, Prov: core.Provenance{File: "compose.yaml", Line: 1}},
+		{ID: "svc:jobs", Name: "jobs", Kind: core.Application, Evidence: core.Declared, Prov: core.Provenance{File: "compose.yaml", Line: 9}},
+	}}
+	for i := 0; i < MainExternals+3; i++ {
+		host := fmt.Sprintf("service%02d.example%02d.com", i, i)
+		m.Nodes = append(m.Nodes, core.Node{ID: "ext:" + host, Name: host, Kind: core.External, Evidence: core.Referenced, Prov: core.Provenance{File: "a.go", Line: i + 1}})
+		m.Edges = append(m.Edges, core.Edge{From: "svc:api", To: "ext:" + host, Technology: "https", Traffic: true, Prov: []core.Provenance{{File: "a.go", Line: i + 1}}})
+		if i < 2 { // the two the most reach
+			m.Edges = append(m.Edges, core.Edge{From: "svc:jobs", To: "ext:" + host, Technology: "https", Traffic: true, Prov: []core.Provenance{{File: "b.go", Line: i + 1}}})
+		}
+	}
+	m = m.Normalise()
+	d, err := OverviewLayout(context.Background(), m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	outside := 0
+	for _, b := range d.Boxes {
+		if b.Style == "external" {
+			outside++
+		}
+	}
+	boxes := boxesOf(d)
+	if outside != MainExternals || d.More != 3 || d.MoreAt.Y == 0 {
+		t.Errorf("%d outside drawn, %d more at %+v", outside, d.More, d.MoreAt)
+	}
+	for _, id := range []string{"out:domain:example00.com", "out:domain:example01.com"} {
+		if _, ok := boxes[id]; !ok {
+			t.Errorf("%s, reached the most, is not drawn", id)
+		}
+	}
+	if !strings.Contains(OverviewSVG(m, d), "and 3 more outside services") {
+		t.Error("the drawing does not say what it left out")
 	}
 }

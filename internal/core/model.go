@@ -105,6 +105,11 @@ type Node struct {
 	// layer or a rule supplies one.
 	Description string `json:"description,omitempty"`
 
+	// Tag is a person's word for the part, from rules.yaml: "optional", "temporary" — what nothing in
+	// the repository says. TagProv cites the rule.
+	Tag     string     `json:"tag,omitempty"`
+	TagProv Provenance `json:"tag_provenance,omitzero"`
+
 	// Technology is what runs *inside* the container — "PostgreSQL 14", "Node.js". Never
 	// "Docker": that is the deployment mechanism, not an architectural choice. Empty until
 	// the catalog fills it.

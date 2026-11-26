@@ -40,6 +40,12 @@ func Index(m core.Model, plan []Section, meta Meta, drafts map[string]string) st
 
 	fmt.Fprintf(&b, "Derived from `%s`. Every element below cites the line that declares it.\n\n", meta.Source)
 
+	// The whole system first, by where it runs: drawn only as a picture — no text tool lays it out.
+	if meta.Pictures && HasOverview(m) {
+		b.WriteString("## Overview\n\n")
+		fmt.Fprintf(&b, "![Overview](%s.svg)\n\n*Where each part runs, what it talks to, and over which protocol and port. Not a C4 diagram: those follow.*\n\n", OverviewName)
+	}
+
 	context, container := Overview(m, m.Context()), Overview(m, m.Container())
 	b.WriteString("## System context\n\n")
 	b.WriteString(figure(meta, "System context", "context.svg", Mermaid(context, false)))

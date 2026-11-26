@@ -57,6 +57,9 @@ const (
 	SetEdgeLabel OpKind = "set_edge_label"
 	// Group places elements in a named logical grouping.
 	Group OpKind = "group"
+	// SetTag puts a person's word on a part that nothing in the repository says: "optional",
+	// "temporary". The overview shows it beside the name. A person's knowledge, so rules only.
+	SetTag OpKind = "set_tag"
 
 	// SetSummary says what a route does, where its code states nothing or states it badly. The
 	// target is the route's ID.
@@ -96,7 +99,7 @@ func (k OpKind) structural() bool {
 // switched off — is a property of the type system rather than of anyone's discipline.
 func (k OpKind) AllowedFrom(o Origin) bool {
 	if o == Semantic {
-		return !k.structural()
+		return !k.structural() && k != SetTag // a tag says what only a person knows
 	}
 	return true
 }

@@ -197,8 +197,11 @@ export interface OverviewResponse {
     width: number
     height: number
     zones: { id: string; label: string; note?: string; kind: 'compose' | 'closed' | 'machine'; parent?: string; rect: Rect }[]
-    boxes: { id: string; name: string; tech?: string; host?: string; style: 'person' | 'container' | 'store' | 'proxy' | 'external'; marks?: string[]; zone?: string; rect: Rect }[]
+    boxes: { id: string; name: string; tech?: string; host?: string; style: 'person' | 'container' | 'store' | 'proxy' | 'external'; marks?: string[]; tag?: string; zone?: string; rect: Rect }[]
     arrows: { from: string; to: string; chip?: string; points: { x: number; y: number }[]; chip_at: { x: number; y: number } }[]
+    /** Outside services not drawn — past the twelve the most arrows reach — and where the drawing says so. */
+    more?: number
+    more_at?: { x: number; y: number }
   }
   /** The logos its boxes carry, by Simple Icons' slug. */
   marks: Record<string, { title: string; hex: string; path: string }>

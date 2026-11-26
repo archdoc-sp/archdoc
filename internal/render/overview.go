@@ -43,6 +43,7 @@ type OverviewBox struct {
 	Host  string    `json:"host,omitempty"`
 	Style string    `json:"style"`           // person, container, store, proxy, external
 	Marks []string  `json:"marks,omitempty"` // Simple Icons slugs, at most three
+	Tag   string    `json:"tag,omitempty"`   // a person's word for it, from rules.yaml: "optional"
 	Zone  string    `json:"zone,omitempty"`
 	Rect  core.Rect `json:"rect"`
 }
@@ -73,6 +74,10 @@ type OverviewDrawing struct {
 	Zones  []OverviewZone  `json:"zones"`
 	Boxes  []OverviewBox   `json:"boxes"`
 	Arrows []OverviewArrow `json:"arrows"`
+	// More is how many outside services are not drawn — past the MainExternals the most arrows reach —
+	// and MoreAt where the drawing says so.
+	More   int        `json:"more,omitempty"`
+	MoreAt core.Point `json:"more_at,omitzero"`
 }
 
 // Geometry, in points.
@@ -157,6 +162,11 @@ var families = map[string]string{"git": "Git", "ai": "AI models", "email": "Emai
 
 // providerOf is the provider an outside node is, or a provider of its own: the host's domain.
 func providerOf(n core.Node) provider {
+	if !strings.HasPrefix(n.ID, "ext:") {
+		// A part the repository runs that a person says is outside — rules.yaml's kind: external —
+		// is its own provider, by its own name.
+		return provider{key: n.ID, title: n.Name}
+	}
 	host := strings.TrimPrefix(n.ID, "ext:")
 	for _, p := range providers {
 		for _, name := range p.names {
@@ -220,8 +230,11 @@ func marksOf(tech string) []string {
 
 // chipOf is how an arrow travels, as its chip says it: the protocol a reader knows it by and the
 // port. A database's own wire protocol is TCP to most readers.
-func chipOf(e core.Edge) string {
+func chipOf(e core.Edge, to core.Node) string {
 	scheme := strings.ToLower(e.Technology)
+	if (scheme == "http" || scheme == "https") && objectStore(to.Technology) {
+		scheme = "s3" // what an object store is spoken to in: its S3 API, over HTTP
+	}
 	switch scheme {
 	case "postgres", "postgresql", "mysql", "mariadb", "redis", "rediss", "mongodb", "amqp", "amqps", "nats", "kafka":
 		scheme = "TCP"
@@ -235,6 +248,12 @@ func chipOf(e core.Edge) string {
 	return scheme
 }
 
+// objectStore reports a technology that is an object store, spoken to through the S3 API.
+func objectStore(tech string) bool {
+	word, _, _ := strings.Cut(strings.ToLower(tech), " ")
+	return word == "minio" || word == "seaweedfs" || word == "ceph" || word == "garage" || word == "s3"
+}
+
 // overviewModel is what the overview draws, before it is placed: its boxes, their zones and the arrows.
 type overviewModel struct {
 	boxes  map[string]*OverviewBox
@@ -242,6 +261,7 @@ type overviewModel struct {
 	arrows []OverviewArrow
 	zoneOf map[string]string // box → compose, closed, straddle, machine, outside, person
 	closed []string          // the internal networks, for the closed zone's note
+	more   int               // outside services past MainExternals, not drawn
 }
 
 func buildOverview(m core.Model) overviewModel {
@@ -383,6 +403,13 @@ func buildOverview(m core.Model) overviewModel {
 		om.order = append(om.order, box)
 	}
 
+	// A person's tag, from any of the nodes a box draws.
+	for _, n := range m.Nodes {
+		if b := om.boxes[keep[n.ID]]; b != nil && b.Tag == "" && n.Tag != "" {
+			b.Tag = n.Tag
+		}
+	}
+
 	// The arrows: what travels, between the boxes drawn. A call through a proxy is drawn through it.
 	type key struct{ from, to string }
 	chips := map[key][]string{}
@@ -396,7 +423,7 @@ func buildOverview(m core.Model) overviewModel {
 			keys = append(keys, k)
 			chips[k] = nil
 		}
-		if c := chipOf(e); c != "" && !contains(chips[k], c) {
+		if c := chipOf(e, nodeByID[e.To]); c != "" && !contains(chips[k], c) {
 			chips[k] = append(chips[k], c)
 		}
 	}
@@ -420,11 +447,53 @@ func buildOverview(m core.Model) overviewModel {
 		om.arrows = append(om.arrows, OverviewArrow{From: k.from, To: k.to, Chip: strings.Join(c, " · ")})
 	}
 
+	// Past MainExternals outside services, the overview draws the ones the most arrows reach, as the
+	// C4 diagrams do, and says how many more there are: a column of fifty is no overview.
+	var out []string
+	reach := map[string]int{}
+	for _, id := range om.order {
+		if om.zoneOf[id] == "outside" {
+			out = append(out, id)
+		}
+	}
+	for _, a := range om.arrows {
+		reach[a.To]++
+	}
+	if len(out) > MainExternals {
+		sort.SliceStable(out, func(i, j int) bool { return reach[out[i]] > reach[out[j]] })
+		dropped := map[string]bool{}
+		for _, id := range out[MainExternals:] {
+			dropped[id] = true
+		}
+		om.more = len(dropped)
+		var order []string
+		for _, id := range om.order {
+			if dropped[id] {
+				delete(om.boxes, id)
+				continue
+			}
+			order = append(order, id)
+		}
+		om.order = order
+		var arrows []OverviewArrow
+		for _, a := range om.arrows {
+			if !dropped[a.To] && !dropped[a.From] {
+				arrows = append(arrows, a)
+			}
+		}
+		om.arrows = arrows
+	}
+
 	// Each box's host line: the name others reach it by and the port, the one most arrows into it use.
 	for _, id := range om.order {
 		b := om.boxes[id]
-		if b.Style == "external" || b.Style == "person" {
+		declaredOut := b.Style == "external" && (strings.HasPrefix(id, "out:svc:") || strings.HasPrefix(id, "out:app:"))
+		if (b.Style == "external" && !declaredOut) || b.Style == "person" {
 			continue
+		}
+		node := id // the model node the box draws
+		if declaredOut {
+			node = strings.TrimPrefix(id, "out:")
 		}
 		ports := map[int]int{}
 		for _, e := range m.Edges {
@@ -438,12 +507,14 @@ func buildOverview(m core.Model) overviewModel {
 				best, most = p, c
 			}
 		}
-		n := nodeByID[id]
+		// The host is the name others reach it by: the Compose service's own key, whatever a rule
+		// renamed it for a reader.
+		host, isService := strings.CutPrefix(node, "svc:")
 		switch {
-		case strings.HasPrefix(id, "svc:") && best > 0:
-			b.Host = n.Name + ":" + strconv.Itoa(best)
-		case strings.HasPrefix(id, "svc:"):
-			b.Host = n.Name
+		case isService && best > 0:
+			b.Host = host + ":" + strconv.Itoa(best)
+		case isService:
+			b.Host = host
 		case best > 0:
 			b.Host = ":" + strconv.Itoa(best)
 		}
@@ -741,6 +812,9 @@ func OverviewLayout(ctx context.Context, m core.Model) (OverviewDrawing, error) 
 			om.boxes[id].Rect = core.Rect{X: x, Y: y, W: ovOutW, H: ovBoxH}
 			y += ovBoxH + 28
 		}
+		if om.more > 0 {
+			d.More, d.MoreAt = om.more, core.Point{X: x, Y: y + 4}
+		}
 		x += ovOutW
 	}
 
@@ -780,6 +854,9 @@ func OverviewLayout(ctx context.Context, m core.Model) (OverviewDrawing, error) 
 	}
 	for _, z := range d.Zones {
 		d.Height = math.Max(d.Height, z.Rect.Y+z.Rect.H)
+	}
+	if d.More > 0 {
+		d.Height = math.Max(d.Height, d.MoreAt.Y+20)
 	}
 	d.Height += 32
 

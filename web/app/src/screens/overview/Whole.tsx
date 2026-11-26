@@ -145,6 +145,11 @@ export function Whole(props: { version: number | null; go: Go }) {
                 </g>
               )
             })}
+          {!!d.more && d.more_at && (
+            <text className="whole-more" x={d.more_at.x} y={d.more_at.y + 12}>
+              and {d.more} more outside {d.more === 1 ? 'service' : 'services'} — Architecture draws every one
+            </text>
+          )}
         </svg>
       </div>
     </div>
@@ -211,8 +216,17 @@ function BoxShape(props: { box: Box; marks: OverviewResponse['marks']; go: Go })
         x += 24
         return <path key={m} d={marks[m].path} transform={`translate(${at} ${r.y + 12}) scale(${18 / 24})`} fill={marks[m].hex} />
       })}
+      {b.tag && (
+        // A person's tag, from rules.yaml: top right, in the box's own colour.
+        <g className="whole-tag">
+          <rect x={r.x + r.w - (b.tag.length * 6.2 + 14) - 10} y={r.y + 13} width={b.tag.length * 6.2 + 14} height={18} rx={9} />
+          <text x={r.x + r.w - (b.tag.length * 6.2 + 14) / 2 - 10} y={r.y + 26} textAnchor="middle">
+            {b.tag}
+          </text>
+        </g>
+      )}
       <text className="whole-name" x={x + 1} y={r.y + 28}>
-        {clip(b.name, Math.max(Math.floor((r.x + r.w - 12 - x) / 7.8), 6))}
+        {clip(b.name, Math.max(Math.floor((r.x + r.w - 12 - (b.tag ? b.tag.length * 6.2 + 20 : 0) - x) / 7.8), 6))}
       </text>
       {b.tech && (
         <text className="whole-tech" x={r.x + 14} y={r.y + 49}>
