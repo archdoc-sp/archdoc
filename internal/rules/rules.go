@@ -272,10 +272,19 @@ func (f *File) Compile(facts *core.FactSet, m core.Model) ([]core.Op, validate.R
 	return ops, res
 }
 
+// endOf is the part an edge rule names: a Compose service by its name, or any part by its id — the
+// id the app's inspector shows, app:cmd/api or ext:token.actions.githubusercontent.com.
+func endOf(s string) string {
+	if strings.Contains(s, ":") {
+		return s
+	}
+	return "svc:" + s
+}
+
 func (f *File) edgeOps(r Rule, prov core.Provenance) []core.Op {
 	if r.Remove {
 		return []core.Op{{
-			Kind: core.RemoveEdge, Target: "svc:" + r.Edge.From, To: "svc:" + r.Edge.To,
+			Kind: core.RemoveEdge, Target: endOf(r.Edge.From), To: endOf(r.Edge.To),
 			Origin: core.Rules, Prov: prov,
 		}}
 	}
@@ -289,8 +298,8 @@ func (f *File) edgeOps(r Rule, prov core.Provenance) []core.Op {
 	// "extraction cannot see this relationship", which O-4 and the Immich result both showed
 	// is the common case.
 	return []core.Op{{
-		Kind: core.AddEdge, Target: "svc:" + r.Edge.From, To: "svc:" + r.Edge.To,
-		Value: label, Origin: core.Rules, Prov: prov,
+		Kind: core.AddEdge, Target: endOf(r.Edge.From), To: endOf(r.Edge.To),
+		Value: label, Tech: r.Set["technology"], Origin: core.Rules, Prov: prov,
 	}}
 }
 

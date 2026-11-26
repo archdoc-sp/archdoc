@@ -149,7 +149,7 @@ func apply(m *core.Model, op core.Op) {
 	switch op.Kind {
 	case core.AddEdge:
 		m.Edges = append(m.Edges, core.Edge{
-			From: op.Target, To: op.To, Label: op.Value,
+			From: op.Target, To: op.To, Label: op.Value, Technology: op.Tech,
 			Traffic: true, Prov: []core.Provenance{op.Prov},
 		})
 		return

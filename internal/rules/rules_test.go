@@ -355,3 +355,42 @@ func TestATagIsAPersonsWord(t *testing.T) {
 		t.Error("a tag is a person's to set, never the model's")
 	}
 }
+
+// An edge rule may name any part by its id and say how the edge travels: the CI that publishes into
+// an API, which no file the API's repository holds can state.
+func TestAnEdgeRuleNamesAnyPartByItsID(t *testing.T) {
+	root := t.TempDir()
+	os.MkdirAll(filepath.Join(root, ".archdoc"), 0o755)
+	os.WriteFile(filepath.Join(root, "compose.yaml"), []byte("services:\n  api:\n    image: example/api\n    environment:\n      ISSUER_URL: https://token.actions.githubusercontent.com\n"), 0o644)
+	os.WriteFile(filepath.Join(root, ".archdoc", "rules.yaml"), []byte("rules:\n"+
+		"  - match: { id: \"ext:token.actions.githubusercontent.com\" }\n    set: { name: Client CI }\n"+
+		"  - edge: { from: \"ext:token.actions.githubusercontent.com\", to: api }\n    set: { label: publishes the record, technology: https }\n"), 0o644)
+	facts, err := extract.Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ops, findings := f.Compile(facts, model.Derive(facts))
+	if !findings.OK() {
+		t.Fatalf("rules did not compile:\n%s", findings.Error())
+	}
+	m, applied := validate.Apply(model.Derive(facts), ops)
+	if !applied.OK() {
+		t.Fatalf("invalid model:\n%s", applied.Error())
+	}
+	var found bool
+	for _, e := range m.Edges {
+		if e.From == "ext:token.actions.githubusercontent.com" && e.To == "svc:api" {
+			found = e.Label == "publishes the record" && e.Technology == "https"
+		}
+	}
+	if !found {
+		t.Errorf("the asserted edge is missing or wrong: %+v", m.Edges)
+	}
+	if n, _ := m.Node("ext:token.actions.githubusercontent.com"); n.Name != "Client CI" {
+		t.Errorf("the outside service is named %q", n.Name)
+	}
+}

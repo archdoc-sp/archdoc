@@ -116,6 +116,9 @@ type Op struct {
 	// Value is the new name, description, technology, kind, label or group.
 	Value string `json:"value,omitempty"`
 
+	// Tech is how an asserted edge travels — https — where the rule says so.
+	Tech string `json:"technology,omitempty"`
+
 	Origin Origin `json:"origin"`
 
 	// Prov is where the operation itself came from — a line in rules.yaml, or the model run

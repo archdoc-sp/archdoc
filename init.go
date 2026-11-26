@@ -67,10 +67,12 @@ const rulesTemplate = `# Corrections to what archdoc reads from this repository 
 #   - match: { name: services, in: immich-server }
 #     set: { description: Business logic behind every route }
 #
-#   # A relationship between two Compose services that nothing in the files states — or, with
-#   # remove: true, one that is stated and wrong.
+#   # A relationship that nothing in the files states — or, with remove: true, one that is stated and
+#   # wrong. A Compose service by its name, any other part by its id, as the app's inspector shows it.
 #   - edge: { from: web, to: api }
-#     set: { label: calls over HTTPS }
+#     set: { label: calls, technology: https }
+#   - edge: { from: "ext:token.actions.githubusercontent.com", to: "app:cmd/api" }
+#     set: { label: publishes the record, technology: https }
 #
 #   # Leave out routes, or describe one; * matches any run of characters.
 #   - route: "GET /api/health*"

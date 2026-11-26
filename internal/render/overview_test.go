@@ -337,3 +337,29 @@ func TestLayoutsAtOnceEachSucceed(t *testing.T) {
 		}
 	}
 }
+
+// An outside service a person renamed keeps its own box under that name, beside its provider's.
+func TestARenamedOutsideServiceKeepsItsOwnBox(t *testing.T) {
+	m := stack()
+	m.Nodes = append(m.Nodes, core.Node{ID: "ext:token.actions.githubusercontent.com", Name: "Client CI",
+		NameProv: core.Provenance{Origin: core.Rules, File: ".archdoc/rules.yaml", Line: 2}, Kind: core.External, Evidence: core.Referenced,
+		Prov: core.Provenance{File: "token.go", Line: 24}})
+	m.Edges = append(m.Edges, core.Edge{From: "ext:token.actions.githubusercontent.com", To: "app:cmd/api", Label: "publishes the record",
+		Technology: "https", Traffic: true, Prov: []core.Provenance{{Origin: core.Rules, File: ".archdoc/rules.yaml", Line: 4}}})
+	m = m.Normalise()
+	d, err := OverviewLayout(context.Background(), m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, ok := boxesOf(d)["out:ext:token.actions.githubusercontent.com"]
+	if !ok || b.Name != "Client CI" || b.Host != "token.actions.githubusercontent.com" {
+		t.Errorf("the renamed outside service: %+v (drawn %v)", b, ok)
+	}
+	var in bool
+	for _, a := range d.Arrows {
+		in = in || (a.From == b.ID && a.To == "app:cmd/api" && a.Chip == "HTTPS")
+	}
+	if !in {
+		t.Error("its arrow into the API is not drawn")
+	}
+}

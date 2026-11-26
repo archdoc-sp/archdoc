@@ -162,9 +162,9 @@ var families = map[string]string{"git": "Git", "ai": "AI models", "email": "Emai
 
 // providerOf is the provider an outside node is, or a provider of its own: the host's domain.
 func providerOf(n core.Node) provider {
-	if !strings.HasPrefix(n.ID, "ext:") {
+	if !strings.HasPrefix(n.ID, "ext:") || n.NameProv.Origin == core.Rules {
 		// A part the repository runs that a person says is outside — rules.yaml's kind: external —
-		// is its own provider, by its own name.
+		// or an outside service a person named, is its own provider, by its own name.
 		return provider{key: n.ID, title: n.Name}
 	}
 	host := strings.TrimPrefix(n.ID, "ext:")
@@ -293,10 +293,13 @@ func buildOverview(m core.Model) overviewModel {
 
 	// Outside nodes reached by something drawn: one box per provider, one per family when a family has
 	// two or more.
-	reached := map[string]bool{}
+	reached := map[string]bool{} // what something drawn reaches, or what reaches something drawn: a CI that publishes in
 	for _, e := range m.Edges {
 		if _, ok := keep[e.From]; ok && e.Traffic {
 			reached[e.To] = true
+		}
+		if _, ok := keep[e.To]; ok && e.Traffic {
+			reached[e.From] = true
 		}
 	}
 	byFamily := map[string]map[string]provider{}
