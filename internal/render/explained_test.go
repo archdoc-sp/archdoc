@@ -99,4 +99,9 @@ func TestDraftsSitBesideFourChapters(t *testing.T) {
 	if len(Drafts(Sections(), meta(), nil)) != 0 {
 		t.Error("drafts with no explanation")
 	}
+	noAreas := shopExplained()
+	noAreas.Areas = nil
+	if _, ok := Drafts(Sections(), meta(), noAreas)["04-solution-strategy.draft.generated.md"]; ok {
+		t.Error("a strategy draft with no areas only says the thesis again")
+	}
 }

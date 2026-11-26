@@ -757,6 +757,10 @@ func (s *Server) docs(w http.ResponseWriter, r *http.Request) {
 	for _, sec := range render.Sections() {
 		if sec.Owner == render.Human {
 			human = append(human, map[string]any{"number": sec.Number, "title": sec.Title, "file": sec.File()})
+			// AI's draft beside it, where the explanation wrote one: archdoc's file, not the person's.
+			if _, err := os.Stat(filepath.Join(s.root, docsDir, render.DraftFile(sec))); err == nil {
+				generated = append(generated, render.DraftFile(sec))
+			}
 		}
 	}
 	send(w, map[string]any{"generated": generated, "human": human, "dir": filepath.Join(s.root, docsDir)})

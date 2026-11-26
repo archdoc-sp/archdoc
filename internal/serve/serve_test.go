@@ -227,6 +227,16 @@ func TestHumanSectionsAreNeverRead(t *testing.T) {
 	if code, _ := get(t, ts, "/api/docs/..%2Fdocker-compose.yml"); code == 200 {
 		t.Error("a path outside the documentation directory was served")
 	}
+
+	// AI's draft beside a human section is archdoc's own file: listed and served, the section still not.
+	draft := "# Draft — 1. Introduction and Goals"
+	os.WriteFile(filepath.Join(root, docsDir, "01-introduction-and-goals.draft.generated.md"), []byte(draft), 0o644)
+	if _, b := get(t, ts, "/api/docs"); !strings.Contains(string(b), "01-introduction-and-goals.draft.generated.md") {
+		t.Errorf("the draft is not listed: %s", b)
+	}
+	if code, b := get(t, ts, "/api/docs/01-introduction-and-goals.draft.generated.md"); code != 200 || string(b) != draft {
+		t.Errorf("the draft was not served: %d", code)
+	}
 }
 
 // The PDF of the whole documentation carries the team's own chapters: the one read of them, on

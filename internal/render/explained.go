@@ -299,8 +299,10 @@ func introductionDraft(ex *Explanation) string {
 	return b.String()
 }
 
+// strategyDraft is the approach and how the code is organised: without areas it would only say the
+// thesis again, which the introduction's draft already says (a trial on archdoc, which has none).
 func strategyDraft(ex *Explanation) string {
-	if ex.Thesis.Text == "" && len(ex.Areas) == 0 {
+	if len(ex.Areas) == 0 {
 		return ""
 	}
 	var b strings.Builder
