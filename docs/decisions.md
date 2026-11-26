@@ -2107,3 +2107,21 @@ box. The model may never set one — it would be the model saying what only the 
 rule makes external is drawn outside under its new name, reached at its own host: a host is the service's
 key, never the name a rule gives it.
 → `internal/core/ops.go` (`SetTag`); `internal/render/overview.go`
+
+**2026-11-26 — The documents carry the explanation**
+What Enhance with AI wrote about the whole system stayed in the app; the documents were facts without
+explanation. Now the generated sections carry it where they ask for it — the context the thesis, the
+building blocks the areas, the runtime view each process told above its flow and the rest after, the
+glossary the concepts — each block marked Written by AI and each sentence with what it rests on. Four of
+the person's chapters the code can show get a draft beside them: introduction and goals, solution strategy
+(only with areas, or it repeats the introduction), cross-cutting concepts, risks — each a
+`.draft.generated.md` of archdoc's own, inside the write set rule 2 names; the person's file is neither read
+nor written. Constraints, decisions and quality requirements stay questions: code shows what was built,
+not what was intended. All of it is written from the kept explanation, and only when that explanation is of
+this very architecture, so a run that does not enhance writes the same bytes. Measured on Haiku: the drafts
+about 3 of 5 usable and 3 to 4 accurate. With it, a worked example from a made-up library in the feature
+and scenario instructions (level on Haiku), and a local model asked at temperature 0.3, a provider never
+told one. A Haiku grouping answer once named every chain by an ID the engine did not know; an entry point
+named for its chain, or a chain's ID with its line after it, is now read as that chain.
+→ `internal/render/explained.go`; `explained.go`; `generate.go`; `internal/serve/serve.go` (`docs`); the app's
+`screens/Documents.tsx`, `pdf.ts`; `internal/semantic/interpret_depth.go`, `local.go`, `interpret_fix.go`

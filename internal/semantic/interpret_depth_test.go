@@ -216,3 +216,21 @@ func TestStepsNumberedAsSentencesAreSetAside(t *testing.T) {
 		t.Errorf("a long flow numbered as the flow's: %+v", p)
 	}
 }
+
+// A chain named by one of its entry points, or by its seed's ID with its line after it, is that chain:
+// normalised, not dropped as unknown.
+func TestAChainNamedByItsEntryOrItsLineIsThatChain(t *testing.T) {
+	s := seed(photos())
+	upload := s.seedOf["route:server POST /api/assets"]
+	page := s.seedOf["page:web /albums"]
+	var a stage1Answer
+	if err := json.Unmarshal([]byte(`{"processes":[{"name":"Library","line":"Photos.","starts":"x","ends":"y",
+		"chains":["route:server POST /api/assets","`+page+` — the albums page, and 1 route"]}]}`), &a); err != nil {
+		t.Fatal(err)
+	}
+	g, fixes := s.fixGroups(a)
+	if len(g.Processes) == 0 || !contains(g.Processes[0].Seeds, upload) || !contains(g.Processes[0].Seeds, page) ||
+		fixes["processes: unknown id dropped"] != 0 || fixes["processes: id normalised"] != 2 {
+		t.Errorf("processes %+v, fixes %v", g.Processes, fixes)
+	}
+}

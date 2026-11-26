@@ -104,8 +104,21 @@ func (s *seeding) fixGroups(a stage1Answer) (grouping, map[string]int) {
 		if id, ok := s.chainSeed[x]; ok { // the chain's own ID: "chain:route:server POST /api/albums"
 			return id, true
 		}
-		_, ok := s.seeds[x]
-		return x, ok
+		if _, ok := s.seeds[x]; ok {
+			return x, true
+		}
+		// An entry point named for its chain: the chain that holds it. Haiku once answered archdoc's
+		// grouping so, every chain dropped as unknown and each a feature of its own by rule (26 Nov).
+		if id, ok := s.seedOf[x]; ok {
+			return id, true
+		}
+		// A seed's ID with its line after it: "c12 — POST /runs, and 2 jobs".
+		if lead, _, ok := strings.Cut(x, " "); ok {
+			if _, ok := s.seeds[strings.TrimRight(lead, ":,—-")]; ok {
+				return strings.TrimRight(lead, ":,—-"), true
+			}
+		}
+		return x, false
 	}
 	var placedChains map[string]bool
 	place := func(kind string, groups []rawGroup, pool []string, exclusive bool) []rawGroup {
