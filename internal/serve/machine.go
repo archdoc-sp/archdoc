@@ -44,9 +44,13 @@ type Machine struct {
 	PID   int       `json:"pid"`
 	Build string    `json:"build"`
 	Since time.Time `json:"since"`
-	// Key is whether it was started able to ask a model — ANTHROPIC_API_KEY set, or a local model: a
+	// Key is whether it was started able to ask a model — a provider's key set, or a local model: a
 	// terminal that can say the running archdoc can't, and that archdoc restart there would let it.
 	Key bool `json:"key,omitempty"`
+	// Keys are the variables of the providers' keys set where it started — their names, never their
+	// values — so a terminal with a key the running archdoc lacks can say which. Absent from a record
+	// an older archdoc wrote.
+	Keys []string `json:"keys"`
 }
 
 // URL is the library's address in a browser.
@@ -240,7 +244,10 @@ func ServeMachine(ctx context.Context, port int, up Updater, add Adder, ready fu
 		return err
 	}
 	m := Machine{Port: ln.Addr().(*net.TCPAddr).Port, PID: os.Getpid(), Build: core.Build().String(), Since: time.Now().UTC(),
-		Key: semantic.Ready()}
+		Key: semantic.Ready(), Keys: []string{}}
+	for _, p := range semantic.Keyed() {
+		m.Keys = append(m.Keys, p.KeyVar)
+	}
 	if err := record(m); err != nil {
 		ln.Close()
 		return err

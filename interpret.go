@@ -218,7 +218,7 @@ func logInterpretation(root, model string, rec *semantic.Recorder, it *Interpret
 		status = runErr.Error()
 	}
 	r := store.Run{StartedAt: started, FinishedAt: time.Now(), Status: status, Commit: render.Commit(root),
-		EgressMode: semantic.StructureAndExcerpts, Model: model, BytesSent: rec.Bytes()}
+		EgressMode: semantic.StructureAndExcerpts, Model: model, Provider: semantic.AnsweredBy(), BytesSent: rec.Bytes()}
 	if it != nil {
 		for _, c := range it.Calls {
 			r.TokensIn += c.InputTokens

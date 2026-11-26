@@ -108,3 +108,59 @@ func TestOlderHistoryGainsTheRunLog(t *testing.T) {
 		t.Error("an existing version was lost")
 	}
 }
+
+// Who answered is kept with the run, and a run log from before it was kept gains the column and reads
+// its runs as answered by nobody named — the app tells them by their model, as before.
+func TestARunSaysWhoAnswered(t *testing.T) {
+	root := t.TempDir()
+	s, err := Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := sampleRun("ok")
+	r.Model, r.Provider = "gpt-5.4-mini", "openai"
+	id, err := s.SaveRun(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.Run(id); got == nil || got.Provider != "openai" {
+		t.Errorf("the run: %+v", got)
+	}
+	if list, _ := s.Runs(10); len(list) != 1 || list[0].Provider != "openai" {
+		t.Errorf("the listing: %+v", list)
+	}
+	s.Close()
+
+	// An older archdoc's run log: the same table without the column, holding one run.
+	path := filepath.Join(root, File)
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{`DROP TABLE runs`, `CREATE TABLE runs (
+		id INTEGER PRIMARY KEY AUTOINCREMENT, started_at TEXT NOT NULL, finished_at TEXT NOT NULL, status TEXT NOT NULL,
+		commit_sha TEXT NOT NULL DEFAULT '', egress_mode TEXT NOT NULL, model TEXT NOT NULL DEFAULT '', requests INTEGER NOT NULL,
+		bytes_sent INTEGER NOT NULL, tokens_in INTEGER NOT NULL, tokens_out INTEGER NOT NULL, cost_usd REAL NOT NULL DEFAULT 0,
+		cost_known INTEGER NOT NULL DEFAULT 0, payload TEXT NOT NULL)`,
+		`INSERT INTO runs (started_at, finished_at, status, egress_mode, model, requests, bytes_sent, tokens_in, tokens_out, payload)
+		VALUES ('2026-11-01T10:00:00Z', '2026-11-01T10:01:00Z', 'ok', 'structure-only', 'claude-haiku-5-5', 1, 10, 100, 10, '[]')`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	db.Close()
+
+	s, err = Open(root)
+	if err != nil {
+		t.Fatalf("an older run log failed to open: %v", err)
+	}
+	defer s.Close()
+	list, err := s.Runs(10)
+	if err != nil || len(list) != 1 || list[0].Model != "claude-haiku-5-5" || list[0].Provider != "" {
+		t.Fatalf("the older run: %+v, %v", list, err)
+	}
+	if _, err := s.SaveRun(r); err != nil {
+		t.Errorf("a run could not be added after the upgrade: %v", err)
+	}
+}

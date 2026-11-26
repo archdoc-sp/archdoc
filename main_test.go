@@ -16,6 +16,11 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	semantic.SettingsFile = func() (string, error) { return filepath.Join(dir, "settings.json"), nil }
+	// Nor the keys in their terminal: which provider answers is the test's to say.
+	os.Unsetenv(semantic.ProviderVar)
+	for _, p := range semantic.Providers {
+		os.Unsetenv(p.KeyVar)
+	}
 	code := m.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)

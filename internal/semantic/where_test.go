@@ -20,7 +20,10 @@ func ownSettings(t *testing.T) string {
 	t.Cleanup(func() { SettingsFile = was })
 	t.Setenv(LocalURLVar, "")
 	t.Setenv(LocalModelVar, "")
-	t.Setenv("ANTHROPIC_API_KEY", "")
+	t.Setenv(ProviderVar, "")
+	for _, p := range Providers {
+		t.Setenv(p.KeyVar, "")
+	}
 	return path
 }
 
@@ -33,7 +36,7 @@ func TestWhereAIRunsIsChosenAndRemembered(t *testing.T) {
 	}
 
 	srv, received := fakeLocal(t, good().Text, "stop", 900)
-	if err := Choose(ThisMachine, srv.URL+"/v1/", "qwen3:14b"); err != nil {
+	if err := Choose(Choice{Where: ThisMachine, URL: srv.URL + "/v1/", Model: "qwen3:14b"}); err != nil {
 		t.Fatal(err)
 	}
 	c := Current()
@@ -47,7 +50,7 @@ func TestWhereAIRunsIsChosenAndRemembered(t *testing.T) {
 		t.Errorf("a request did not go to the model chosen: %v, %d received", err, len(*received))
 	}
 
-	if err := Choose(Online, "", ""); err != nil {
+	if err := Choose(Choice{Where: Online}); err != nil {
 		t.Fatal(err)
 	}
 	if c := Current(); c.Where != Online || c.By != BySettings || Ready() {
@@ -62,7 +65,7 @@ func TestWhereAIRunsIsChosenAndRemembered(t *testing.T) {
 // The terminal's ARCHDOC_MODEL_URL decides, over the app's choice, and the app can't change it.
 func TestTheEnvironmentDecidesOverTheApp(t *testing.T) {
 	ownSettings(t)
-	if err := Choose(ThisMachine, "http://localhost:1234/v1", "qwen3:14b"); err != nil {
+	if err := Choose(Choice{Where: ThisMachine, URL: "http://localhost:1234/v1", Model: "qwen3:14b"}); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv(LocalURLVar, "http://localhost:11434/v1")
@@ -70,7 +73,7 @@ func TestTheEnvironmentDecidesOverTheApp(t *testing.T) {
 	if c := Current(); c.By != ByEnvironment || c.Model != "gpt-oss:20b" || c.URL != "http://localhost:11434/v1" {
 		t.Errorf("with the environment set: %+v", c)
 	}
-	if err := Choose(Online, "", ""); !errors.Is(err, ErrSetByEnvironment) {
+	if err := Choose(Choice{Where: Online}); !errors.Is(err, ErrSetByEnvironment) {
 		t.Errorf("the app changed what the environment decides: %v", err)
 	}
 }
@@ -78,9 +81,10 @@ func TestTheEnvironmentDecidesOverTheApp(t *testing.T) {
 // A choice that can't be one is refused, and a damaged file is the same as none.
 func TestAChoiceMustBeOne(t *testing.T) {
 	path := ownSettings(t)
-	for _, c := range [][3]string{{"cloud", "", ""}, {ThisMachine, "", "qwen3:14b"}, {ThisMachine, "http://localhost:11434/v1", ""}} {
-		if err := Choose(c[0], c[1], c[2]); err == nil {
-			t.Errorf("Choose(%q, %q, %q) was accepted", c[0], c[1], c[2])
+	for _, c := range []Choice{{Where: "cloud"}, {Where: ThisMachine, Model: "qwen3:14b"}, {Where: ThisMachine, URL: "http://localhost:11434/v1"},
+		{Where: Online, Provider: "deepseek"}, {Where: Online, Provider: OpenAI, Model: "gpt-6.2-astra"}, {Where: Online, Provider: Anthropic, Model: "claude-opus-5-5"}} {
+		if err := Choose(c); err == nil {
+			t.Errorf("Choose(%+v) was accepted", c)
 		}
 	}
 	if err := os.WriteFile(path, []byte("{not json"), 0o644); err != nil {

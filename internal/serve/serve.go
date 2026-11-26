@@ -667,7 +667,7 @@ func (s *Server) run(w http.ResponseWriter, r *http.Request) {
 func runJSON(r store.Run) map[string]any {
 	return map[string]any{
 		"id": r.ID, "started_at": r.StartedAt, "finished_at": r.FinishedAt, "status": r.Status,
-		"commit": r.Commit, "egress_mode": r.EgressMode, "model": r.Model,
+		"commit": r.Commit, "egress_mode": r.EgressMode, "model": r.Model, "provider": r.Provider,
 		"requests": r.Requests, "bytes_sent": r.BytesSent,
 		"tokens_in": r.TokensIn, "tokens_out": r.TokensOut,
 		"cost_usd": r.CostUSD, "cost_known": r.CostKnown,

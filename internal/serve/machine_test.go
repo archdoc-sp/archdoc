@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -82,6 +83,7 @@ func TestTheMachineSaysItsKeyAndWhatItIsDoing(t *testing.T) {
 	recent.File = func() (string, error) { return list, nil }
 	t.Cleanup(func() { recent.File = wasList })
 	t.Setenv(keyVar, "not-a-real-key")
+	t.Setenv("GEMINI_API_KEY", "not-a-real-key-either")
 
 	repo := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(repo, ".git"), 0o755); err != nil {
@@ -104,6 +106,13 @@ func TestTheMachineSaysItsKeyAndWhatItIsDoing(t *testing.T) {
 	m, ok := Running()
 	if !ok || !m.Key {
 		t.Fatalf("found %+v, %v — want it running, with its key", m, ok)
+	}
+	// Which keys, by their variables — never a value.
+	if strings.Join(m.Keys, " ") != "ANTHROPIC_API_KEY GEMINI_API_KEY" {
+		t.Errorf("its keys: %v", m.Keys)
+	}
+	if b, _ := os.ReadFile(file); strings.Contains(string(b), "not-a-real-key") {
+		t.Errorf("a key's value is in the record: %s", b)
 	}
 
 	if busy, err := m.Busy(ctx); err != nil || len(busy) != 0 {

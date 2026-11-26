@@ -42,32 +42,48 @@ func LocalModel() (model, url string, ok bool) {
 	return c.Model, c.URL, true
 }
 
-// Ready says whether a request could be sent at all: a local model is chosen, or AI runs online and
-// an Anthropic key is set.
+// Ready says whether a request could be sent at all: a local model is chosen, or AI runs online with a
+// provider whose key is set.
 func Ready() bool {
 	if _, _, ok := LocalModel(); ok {
 		return true
 	}
-	return strings.TrimSpace(os.Getenv("ANTHROPIC_API_KEY")) != ""
+	p, ok := ProviderOf(Current().Provider)
+	return ok && p.HasKey()
 }
 
-// Answering is the model that answers a request made for model: the local one when one is set. A
-// run reports, logs and prices what Answering returns, so a run log never says Claude wrote what a
-// local model did.
+// Answering is the model that answers a request made for model: the local one when one is set;
+// online, the provider's (Provider.answering). A run reports, logs and prices what Answering returns,
+// so a run log never says Claude wrote what another model did.
 func Answering(model string) string {
-	if local, _, ok := LocalModel(); ok {
-		return local
+	c := Current()
+	if c.Where == ThisMachine {
+		return c.Model
+	}
+	if p, ok := ProviderOf(c.Provider); ok {
+		return p.answering(model, c.Model)
 	}
 	return model
 }
 
-// New is the client a request for model goes through: the local model when one is set, the
-// Anthropic API otherwise. effort is Claude's alone; a local server is not told it.
+// New is the client a request for model goes through: the local model when one is set; online, the
+// provider's — Anthropic's SDK, or the chat-completions adapter for OpenAI and Gemini. effort is told to
+// a provider; a local server is not told it.
 func New(model string, schema map[string]any, maxTokens int64, effort string, rec *Recorder) Completer {
-	if local, url, ok := LocalModel(); ok {
-		return Local(url, local, schema, maxTokens, rec)
+	c := Current()
+	if c.Where == ThisMachine {
+		return Local(c.URL, c.Model, schema, maxTokens, rec)
 	}
-	return ClaudeWith(model, schema, maxTokens, effort, rec)
+	p, ok := ProviderOf(c.Provider)
+	if !ok {
+		err := unknownProvider(c.Provider)
+		return func(context.Context, string, []Turn) (Reply, error) { return Reply{}, err }
+	}
+	model = p.answering(model, c.Model)
+	if p.ID == Anthropic {
+		return ClaudeWith(model, schema, maxTokens, effort, rec)
+	}
+	return Hosted(p, model, schema, maxTokens, effort, rec)
 }
 
 // Local returns a Completer backed by a local model's server at url (its /v1 root). Ollama is asked
@@ -77,6 +93,21 @@ func New(model string, schema map[string]any, maxTokens int64, effort string, re
 // and vLLM apply — and a server that ignores it still has its answer parsed and checked like any
 // other, and turned back when it is not in the agreed shape.
 func Local(url, model string, schema map[string]any, maxTokens int64, rec *Recorder) Completer {
+	return chat(url, model, nil, schema, maxTokens, "", rec)
+}
+
+// Hosted returns a Completer backed by a provider's chat-completions API — OpenAI's, or Gemini's
+// OpenAI-compatible one — on the key in the provider's variable, read when a request is sent and never
+// kept. It is the local adapter, asked as a provider: no look at the server, the answer's cap as
+// max_completion_tokens (OpenAI's newer models refuse max_tokens, and Gemini takes either), the effort
+// as reasoning_effort, the schema held strictly, and errors in the provider's name.
+func Hosted(p Provider, model string, schema map[string]any, maxTokens int64, effort string, rec *Recorder) Completer {
+	return chat(p.URL, model, &p, schema, maxTokens, effort, rec)
+}
+
+// chat is the chat-completions client: a server of the person's own when p is nil — Ollama, LM
+// Studio, any other — or p's API.
+func chat(url, model string, p *Provider, schema map[string]any, maxTokens int64, effort string, rec *Recorder) Completer {
 	var transport http.RoundTripper = http.DefaultTransport
 	if rec != nil {
 		transport = rec.Transport(transport)
@@ -87,15 +118,32 @@ func Local(url, model string, schema map[string]any, maxTokens int64, rec *Recor
 	srv := &server{url: url, root: strings.TrimSuffix(url, "/v1")}
 
 	return func(ctx context.Context, system string, turns []Turn) (Reply, error) {
-		if model == "" {
-			return Reply{}, fmt.Errorf("%s is set but %s isn't — name the model to run, e.g. %s=gpt-oss:20b",
-				LocalURLVar, LocalModelVar, LocalModelVar)
+		var key string
+		if p != nil {
+			// Read now, from where archdoc started: a key is never kept, and one that is missing is said
+			// before anything is sent.
+			if key = strings.TrimSpace(os.Getenv(p.KeyVar)); key == "" {
+				return Reply{}, fmt.Errorf("%s isn’t set where archdoc was started — set it in a terminal, then run archdoc restart there. Nothing was sent", p.KeyVar)
+			}
+		} else {
+			if model == "" {
+				return Reply{}, fmt.Errorf("%s is set but %s isn't — name the model to run, e.g. %s=gpt-oss:20b",
+					LocalURLVar, LocalModelVar, LocalModelVar)
+			}
+			// A provider is never looked at: the look would be a request outside any run's log.
+			srv.look(ctx, model)
+			// LM Studio and Ollama need no key; a server behind one (vLLM, a proxy) reads it from here.
+			key = strings.TrimSpace(os.Getenv("ARCHDOC_MODEL_KEY"))
 		}
-		srv.look(ctx, model)
 
 		// A local server holds the answer to the schema but does not show it to the model, which then
-		// cannot tell one string field from another: what each field is for is said in the instructions.
-		msgs := []chatMessage{{Role: "system", Content: withSchema(system, schema)}}
+		// cannot tell one string field from another: what each field is for is said in the instructions —
+		// for a provider too, unless it shows the model the schema itself.
+		instructions := system
+		if p == nil || !p.ShowsSchema {
+			instructions = withSchema(system, schema)
+		}
+		msgs := []chatMessage{{Role: "system", Content: instructions}}
 		sent := len(system)
 		for _, t := range turns {
 			msgs = append(msgs, chatMessage{Role: t.Role, Content: t.Text})
@@ -108,14 +156,17 @@ func Local(url, model string, schema map[string]any, maxTokens int64, rec *Recor
 		var body any
 		endpoint := url + "/chat/completions"
 		window := int64(0)
-		if srv.ollama {
+		held := responseFormat{Type: "json_schema", JSONSchema: namedSchema{Name: "answer", Strict: true, Schema: schema}}
+		switch {
+		case p != nil:
+			body = chatRequest{Model: model, Messages: msgs, MaxCompletionTokens: maxTokens, ReasoningEffort: effort, ResponseFormat: held}
+		case srv.ollama:
 			endpoint = srv.root + "/api/chat"
 			window = contextWindow(int64(sent), maxTokens, srv.max)
 			body = ollamaRequest{Model: model, Messages: msgs, Stream: false, Format: schema,
 				Options: ollamaOptions{NumCtx: window, NumPredict: maxTokens}}
-		} else {
-			body = chatRequest{Model: model, Messages: msgs, MaxTokens: maxTokens,
-				ResponseFormat: responseFormat{Type: "json_schema", JSONSchema: namedSchema{Name: "answer", Strict: true, Schema: schema}}}
+		default:
+			body = chatRequest{Model: model, Messages: msgs, MaxTokens: maxTokens, ResponseFormat: held}
 		}
 		b, err := json.Marshal(body)
 		if err != nil {
@@ -127,13 +178,15 @@ func Local(url, model string, schema map[string]any, maxTokens int64, rec *Recor
 			return Reply{}, fmt.Errorf("%s is not an address: %w", LocalURLVar, err)
 		}
 		req.Header.Set("Content-Type", "application/json")
-		// LM Studio and Ollama need no key; a server behind one (vLLM, a proxy) reads it from here.
-		if key := strings.TrimSpace(os.Getenv("ARCHDOC_MODEL_KEY")); key != "" {
+		if key != "" {
 			req.Header.Set("Authorization", "Bearer "+key)
 		}
 
 		resp, err := client.Do(req)
 		if err != nil {
+			if p != nil {
+				return Reply{}, fmt.Errorf("could not reach %s at %s: %w", p.Company, url, err)
+			}
 			if errors.Is(err, syscall.ECONNREFUSED) {
 				return Reply{}, fmt.Errorf("nothing answered at %s — start the local model's server (ollama serve, or LM Studio's server) and try again", url)
 			}
@@ -142,9 +195,12 @@ func Local(url, model string, schema map[string]any, maxTokens int64, rec *Recor
 		defer resp.Body.Close()
 		raw, err := io.ReadAll(resp.Body)
 		if err != nil {
-			return Reply{}, fmt.Errorf("the local model's answer was cut off: %w", err)
+			return Reply{}, fmt.Errorf("the answer from %s was cut off: %w", who(p, url), err)
 		}
 		if resp.StatusCode != http.StatusOK {
+			if p != nil {
+				return Reply{}, providerError(resp.StatusCode, raw, *p, model)
+			}
 			return Reply{}, localError(resp.StatusCode, raw, url, model)
 		}
 
@@ -155,13 +211,14 @@ func Local(url, model string, schema map[string]any, maxTokens int64, rec *Recor
 			a, err = readOpenAI(raw)
 		}
 		if err != nil {
-			return Reply{}, fmt.Errorf("the server at %s did not answer as expected: %w", url, err)
+			return Reply{}, fmt.Errorf("%s did not answer as expected: %w", who(p, url), err)
 		}
 
 		// A server whose context window is smaller than the prompt cuts it and answers anyway —
 		// Ollama does, with no error. A token is a few bytes of this JSON at most: a prompt that was
-		// read as far fewer tokens than that was not read whole, and its answer is not one.
-		if a.in > 0 && int64(sent)/a.in > maxBytesPerToken {
+		// read as far fewer tokens than that was not read whole, and its answer is not one. A provider
+		// refuses a prompt longer than its window instead.
+		if p == nil && a.in > 0 && int64(sent)/a.in > maxBytesPerToken {
 			if srv.ollama {
 				return Reply{}, fmt.Errorf("the local model read %d tokens of a request of about %d: the request is longer "+
 					"than %s can hold (%d tokens). Choose a model with a larger context window", a.in, int64(sent)/3, model, window)
@@ -174,6 +231,14 @@ func Local(url, model string, schema map[string]any, maxTokens int64, rec *Recor
 		}
 		return Reply{Text: withoutThinking(a.text), Stop: stopReason(a.stop), InputTokens: a.in, OutputTokens: a.out}, nil
 	}
+}
+
+// who is where an answer came from, in an error: the provider, or the server's address.
+func who(p *Provider, url string) string {
+	if p != nil {
+		return p.Company
+	}
+	return "the server at " + url
 }
 
 // server is what one local server turned out to be, looked at once, on the first request.
@@ -263,9 +328,16 @@ func readOpenAI(raw []byte) (localAnswer, error) {
 		return localAnswer{}, err
 	}
 	a := localAnswer{in: r.Usage.PromptTokens, out: r.Usage.CompletionTokens}
+	// Gemini's compatible endpoint leaves its thinking out of completion_tokens, counts it in
+	// total_tokens, and bills it as output: what the total holds beyond the prompt is what was written.
+	// OpenAI's total is the two added, its completion already holding the reasoning.
+	if t := r.Usage.TotalTokens - r.Usage.PromptTokens; t > a.out {
+		a.out = t
+	}
 	if len(r.Choices) > 0 {
 		c := r.Choices[0]
-		a.text, a.stop, a.refused = c.Message.Content, c.FinishReason, c.Message.Refusal != ""
+		a.text, a.stop = c.Message.Content, c.FinishReason
+		a.refused = c.Message.Refusal != "" || c.FinishReason == "content_filter"
 	}
 	return a, nil
 }
@@ -304,10 +376,12 @@ type ollamaOptions struct {
 const maxBytesPerToken = 10
 
 type chatRequest struct {
-	Model          string         `json:"model"`
-	Messages       []chatMessage  `json:"messages"`
-	MaxTokens      int64          `json:"max_tokens"`
-	ResponseFormat responseFormat `json:"response_format"`
+	Model               string         `json:"model"`
+	Messages            []chatMessage  `json:"messages"`
+	MaxTokens           int64          `json:"max_tokens,omitempty"`
+	MaxCompletionTokens int64          `json:"max_completion_tokens,omitempty"`
+	ReasoningEffort     string         `json:"reasoning_effort,omitempty"`
+	ResponseFormat      responseFormat `json:"response_format"`
 }
 
 type chatMessage struct {
@@ -337,6 +411,7 @@ type chatResponse struct {
 	Usage struct {
 		PromptTokens     int64 `json:"prompt_tokens"`
 		CompletionTokens int64 `json:"completion_tokens"`
+		TotalTokens      int64 `json:"total_tokens"`
 	} `json:"usage"`
 }
 
@@ -366,23 +441,7 @@ func withoutThinking(text string) string {
 
 // localError turns a server's refusal into something a person can act on.
 func localError(status int, raw []byte, url, model string) error {
-	var e struct {
-		Error any `json:"error"`
-	}
-	msg := strings.TrimSpace(string(raw))
-	if json.Unmarshal(raw, &e) == nil && e.Error != nil {
-		switch v := e.Error.(type) {
-		case string:
-			msg = v
-		case map[string]any:
-			if m, ok := v["message"].(string); ok {
-				msg = m
-			}
-		}
-	}
-	if len(msg) > 300 {
-		msg = msg[:300] + "…"
-	}
+	msg := errorMessage(raw)
 	if status == http.StatusNotFound && strings.Contains(strings.ToLower(msg), "model") {
 		return fmt.Errorf("the server at %s has no model %q — download it first (Ollama: ollama pull %s), or set %s to one it has",
 			url, model, model, LocalModelVar)
@@ -390,13 +449,67 @@ func localError(status int, raw []byte, url, model string) error {
 	return fmt.Errorf("the local model at %s answered %d: %s", url, status, msg)
 }
 
+// providerError turns a provider's refusal into something a person can act on, in its name. A refused
+// key's own message is left out: OpenAI's repeats part of the key.
+func providerError(status int, raw []byte, p Provider, model string) error {
+	msg := errorMessage(raw)
+	lower := strings.ToLower(msg)
+	switch {
+	// Gemini answers a key it does not know with 400, "API key not valid".
+	case status == http.StatusUnauthorized || status == http.StatusForbidden || (status == http.StatusBadRequest && strings.Contains(lower, "api key")):
+		return fmt.Errorf("%s refused the key — check %s, then run archdoc restart in the terminal where it is set. This try cost nothing", p.Company, p.KeyVar)
+	case status == http.StatusNotFound && strings.Contains(lower, "model"):
+		return fmt.Errorf("%s has no model %q this key may use: %s", p.Company, model, msg)
+	case status == http.StatusTooManyRequests:
+		return fmt.Errorf("rate limited by %s, or this key is out of quota — try again shortly: %s", p.Company, msg)
+	}
+	return fmt.Errorf("%s answered %d: %s", p.Company, status, msg)
+}
+
+// errorMessage is what a server said went wrong: an OpenAI-style error's message, the first of a list
+// of them — Gemini's compatible endpoint sends a list — or the body itself, cut short.
+func errorMessage(raw []byte) string {
+	type wrapped struct {
+		Error any `json:"error"`
+	}
+	msg := strings.TrimSpace(string(raw))
+	var one wrapped
+	var list []wrapped
+	switch {
+	case json.Unmarshal(raw, &one) == nil && one.Error != nil:
+		msg = messageOf(one.Error, msg)
+	case json.Unmarshal(raw, &list) == nil && len(list) > 0 && list[0].Error != nil:
+		msg = messageOf(list[0].Error, msg)
+	}
+	if len(msg) > 300 {
+		msg = msg[:300] + "…"
+	}
+	return msg
+}
+
+func messageOf(e any, otherwise string) string {
+	switch v := e.(type) {
+	case string:
+		return v
+	case map[string]any:
+		if m, ok := v["message"].(string); ok {
+			return m
+		}
+	}
+	return otherwise
+}
+
 // Destination says, in words a person reads before agreeing, where a request goes and on whose
 // account: what the app's "Sends … to" sentence ends with.
 func Destination() string {
-	if model, url, ok := LocalModel(); ok {
-		return fmt.Sprintf("the local model %s at %s", model, url)
+	c := Current()
+	if c.Where == ThisMachine {
+		return fmt.Sprintf("the local model %s at %s", c.Model, c.URL)
 	}
-	return "Anthropic, on your key"
+	if p, ok := ProviderOf(c.Provider); ok {
+		return p.Company + ", on your key"
+	}
+	return "nowhere: " + unknownProvider(c.Provider).Error()
 }
 
 // withSchema adds the answer's JSON schema to the instructions a local model reads, with what each field

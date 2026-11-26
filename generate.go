@@ -677,7 +677,7 @@ func logRun(root, mode string, rec *semantic.Recorder, rep semantic.Report, star
 
 	r := store.Run{
 		StartedAt: started, FinishedAt: time.Now(), Status: status,
-		Commit: render.Commit(root), EgressMode: mode, Model: rep.Model,
+		Commit: render.Commit(root), EgressMode: mode, Model: rep.Model, Provider: semantic.AnsweredBy(),
 		BytesSent: rec.Bytes(), TokensIn: rep.InputTokens, TokensOut: rep.OutputTokens,
 		CostUSD: cost, CostKnown: known,
 	}

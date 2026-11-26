@@ -69,9 +69,26 @@ func (c Consent) ask(what, model, sends string, plans []Plan, answerTokens int64
 	return c(Request{What: what, Model: model, Sends: sends, Plans: plans, Bytes: bytes, Estimate: usd, EstimateKnown: known})
 }
 
-// CanAsk says whether a paid run could send anything from this environment: ANTHROPIC_API_KEY is
-// set, or a local model is (LocalModel).
+// CanAsk says whether a paid run could send anything from this environment: the key of the provider
+// AI runs on is set — Anthropic's, OpenAI's or Gemini's — or a local model is (LocalModel).
 func CanAsk() bool { return semantic.Ready() }
+
+// AIKey is a provider's key as this environment has it: whose, and the variable it is read from —
+// never its value.
+type AIKey struct {
+	Provider string // its name: "Claude", "OpenAI", "Gemini"
+	Var      string // "ANTHROPIC_API_KEY"
+}
+
+// AIKeys are the providers whose key is set in this environment, in archdoc's order: Claude, OpenAI,
+// Gemini. archdoc reads a key from the terminal it started in, never from a file.
+func AIKeys() []AIKey {
+	var out []AIKey
+	for _, p := range semantic.Keyed() {
+		out = append(out, AIKey{Provider: p.Name, Var: p.KeyVar})
+	}
+	return out
+}
 
 // LocalModel is the model that answers every request in Claude's place, and its server's address,
 // when ARCHDOC_MODEL_URL and ARCHDOC_MODEL name one: Ollama, LM Studio or any server speaking the

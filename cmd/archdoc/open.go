@@ -9,6 +9,7 @@ import (
 	"io"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -192,7 +193,9 @@ func openInMachine(e env, page string) error {
 		if this := archdoc.Build().String(); m.Build != this {
 			fmt.Fprintf(e.out, "It is %s, and this is %s — archdoc restart runs this one instead.\n", m.Build, this)
 		}
-		if archdoc.CanAsk() && !m.Key {
+		if missing := keysMissing(archdoc.AIKeys(), m.Keys); len(missing) > 0 {
+			fmt.Fprintf(e.out, "\nThis terminal has %s and the running archdoc doesn't.\nTo use it: archdoc restart\n", and(missing))
+		} else if archdoc.CanAsk() && !m.Key {
 			fmt.Fprintln(e.out, "\nThis terminal can use AI — an API key or a local model — and the running archdoc can't.\nTo use it: archdoc restart")
 		}
 		openBrowser(e, url)
@@ -248,18 +251,61 @@ func panel(out io.Writer, url string, keys bool) {
 	if n == 1 {
 		projects = "1 project"
 	}
-	ai := "no key in this terminal"
+	local := ""
 	if model, url, ok := archdoc.LocalModel(); ok {
-		ai = fmt.Sprintf("local model %s at %s", model, url)
-	} else if archdoc.CanAsk() {
-		ai = "key set in this terminal"
+		local = fmt.Sprintf("local model %s at %s", model, url)
 	}
-	fmt.Fprintf(out, "\n  archdoc is running — %s\n  %s · AI: %s\n\n", url, projects, ai)
+	fmt.Fprintf(out, "\n  archdoc is running — %s\n  %s · AI: %s\n\n", url, projects, aiLine(local, archdoc.AIKeys()))
 	if keys {
 		fmt.Fprint(out, "  o  open in the browser\n  q  quit (or Ctrl-C)\n")
 		return
 	}
 	fmt.Fprint(out, "  Ctrl-C quits.\n")
+}
+
+// aiLine is what the panel says this terminal has for AI: the local model, when one is set, else the
+// providers whose keys are — "keys for Claude and OpenAI in this terminal".
+func aiLine(local string, keys []archdoc.AIKey) string {
+	if local != "" {
+		return local
+	}
+	if len(keys) == 0 {
+		return "no key in this terminal"
+	}
+	names := make([]string, len(keys))
+	for i, k := range keys {
+		names[i] = k.Provider
+	}
+	if len(keys) == 1 {
+		return "key for " + names[0] + " in this terminal"
+	}
+	return "keys for " + and(names) + " in this terminal"
+}
+
+// keysMissing are the variables of the keys this terminal has and the running archdoc was started
+// without. A record from an archdoc too old to list its keys says nothing missing: Key alone tells.
+func keysMissing(here []archdoc.AIKey, running []string) []string {
+	if running == nil {
+		return nil
+	}
+	var out []string
+	for _, k := range here {
+		if !slices.Contains(running, k.Var) {
+			out = append(out, k.Var)
+		}
+	}
+	return out
+}
+
+// and joins words as a sentence does: "a", "a and b", "a, b and c".
+func and(words []string) string {
+	switch len(words) {
+	case 0:
+		return ""
+	case 1:
+		return words[0]
+	}
+	return strings.Join(words[:len(words)-1], ", ") + " and " + words[len(words)-1]
 }
 
 // readKeys answers the panel's keys until quit.
@@ -290,7 +336,7 @@ func (c crlf) Write(p []byte) (int, error) {
 }
 
 // restart stops this machine's archdoc and runs it in this terminal, on the same port, reading this
-// shell's environment: what to run after setting ANTHROPIC_API_KEY, or after updating archdoc. While
+// shell's environment: what to run after setting an API key, or after updating archdoc. While
 // the app is updating a project, it asks first — stopping would cut that off.
 func restart(e env, args []string) error {
 	fs := flags("restart")

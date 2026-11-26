@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"sync"
+	"time"
 
 	"github.com/anthropics/anthropic-sdk-go/option"
 )
@@ -107,15 +108,34 @@ func (r *Recorder) Bytes() int {
 	return n
 }
 
-// Price is dollars per million tokens, from Anthropic's published rates. Only the default model
-// is listed: a model archdoc does not know the price of reports its tokens and no cost, rather
-// than a guessed figure (NFR-6 asks for actual cost, and a wrong number is worse than none).
+// Price is dollars per million tokens, from each provider's published rates — OpenAI's and Google's
+// read from their pricing pages on 26 Nov 2026. Only the models archdoc asks are listed: a model
+// archdoc does not know the price of reports its tokens and no cost, rather than a guessed figure
+// (NFR-6 asks for actual cost, and a wrong number is worse than none). Every token in is priced as
+// input: a provider's cheaper cached input is not taken off, so a figure is at most what was billed.
 var prices = map[string]struct{ In, Out float64 }{
 	"claude-opus-5":     {In: 5, Out: 25}, // runs logged before 8 Oct 2026
 	"claude-opus-5-5":   {In: 4, Out: 20},
 	"claude-sonnet-5-5": {In: 2, Out: 10},
 	"claude-haiku-5-5":  {In: 0.10, Out: 0.50},
+
+	"gpt-5.4-mini":  {In: 0.75, Out: 4.50},
+	"gpt-6.1-terra": {In: 1, Out: 5},
+
+	"gemini-3.5-flash-lite": {In: 0.30, Out: 2.50}, // output includes thinking
+	"gemini-3.8-flash":      {In: 1.50, Out: 7.50},
 }
+
+// introductory are prices that hold until a date, before the listed one.
+var introductory = map[string]struct {
+	In, Out float64
+	Until   time.Time
+}{
+	"gemini-3.8-flash": {In: 0.75, Out: 3.75, Until: time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)},
+}
+
+// pricedAt is the time a request is priced at. A variable, so a test sets the day.
+var pricedAt = time.Now
 
 // longPrompt is the price of a request whose prompt is longer than longFrom tokens, for the models
 // whose price changes there.
@@ -137,6 +157,9 @@ func Cost(model string, in, out int64) (float64, bool) {
 	}
 	if long, ok := longPrompt[model]; ok && in > longFrom {
 		p = long
+	}
+	if i, ok := introductory[model]; ok && pricedAt().Before(i.Until) {
+		p.In, p.Out = i.In, i.Out
 	}
 	return (float64(in)*p.In + float64(out)*p.Out) / 1e6, true
 }

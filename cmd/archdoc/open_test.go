@@ -4,8 +4,11 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/cruzambrociogl/archdoc"
 )
 
 // gitFixture is a fixture repository copied somewhere writable, with a .git so it is a repository.
@@ -124,5 +127,34 @@ func TestTheHomeFolderIsNotAProject(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "is not a project") || exists(t, filepath.Join(home, ".archdoc")) || exists(t, filepath.Join(home, "code", ".archdoc")) {
 		t.Errorf("the home folder was documented, or not said to be no project:\n%s", out.String())
+	}
+}
+
+// The panel names the providers whose keys this terminal has, and a terminal with a key the running
+// archdoc lacks names that key; a record too old to list its keys names none.
+func TestThePanelNamesTheKeys(t *testing.T) {
+	claude := archdoc.AIKey{Provider: "Claude", Var: "ANTHROPIC_API_KEY"}
+	openai := archdoc.AIKey{Provider: "OpenAI", Var: "OPENAI_API_KEY"}
+	gemini := archdoc.AIKey{Provider: "Gemini", Var: "GEMINI_API_KEY"}
+	for _, c := range []struct {
+		local string
+		keys  []archdoc.AIKey
+		want  string
+	}{
+		{"", nil, "no key in this terminal"},
+		{"", []archdoc.AIKey{openai}, "key for OpenAI in this terminal"},
+		{"", []archdoc.AIKey{claude, openai}, "keys for Claude and OpenAI in this terminal"},
+		{"", []archdoc.AIKey{claude, openai, gemini}, "keys for Claude, OpenAI and Gemini in this terminal"},
+		{"local model gpt-oss:20b at http://localhost:11434/v1", []archdoc.AIKey{claude}, "local model gpt-oss:20b at http://localhost:11434/v1"},
+	} {
+		if got := aiLine(c.local, c.keys); got != c.want {
+			t.Errorf("aiLine(%q, %v) = %q, want %q", c.local, c.keys, got, c.want)
+		}
+	}
+	if got := keysMissing([]archdoc.AIKey{claude, openai}, []string{"ANTHROPIC_API_KEY"}); !slices.Equal(got, []string{"OPENAI_API_KEY"}) {
+		t.Errorf("missing: %v", got)
+	}
+	if got := keysMissing([]archdoc.AIKey{claude}, nil); got != nil {
+		t.Errorf("an older record: %v", got)
 	}
 }

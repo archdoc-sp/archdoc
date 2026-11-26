@@ -297,6 +297,67 @@ func TestGenerateSaysWhatItIsDoing(t *testing.T) {
 	}
 }
 
+// Online with OpenAI, the whole explanation runs as with Claude: every request goes to OpenAI on its
+// key, as its default model; the enhancement says online and OpenAI, and what it cost, known from
+// OpenAI's price; and the run log says who answered, and has the requests without the key.
+func TestExplainOnlineWithOpenAI(t *testing.T) {
+	var mu sync.Mutex
+	paths, auths := map[string]int{}, map[string]int{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		paths[r.URL.Path]++
+		auths[r.Header.Get("Authorization")]++
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]any{
+			"choices": []map[string]any{{"message": map[string]any{"role": "assistant",
+				"content": `{"sentences":[{"text":"It answers the shop's requests.","cites":["F1"]}]}`}, "finish_reason": "stop"}},
+			"usage": map[string]any{"prompt_tokens": 300, "completion_tokens": 20, "total_tokens": 320}})
+	}))
+	defer srv.Close()
+	for i := range semantic.Providers {
+		if semantic.Providers[i].ID == semantic.OpenAI {
+			was := semantic.Providers[i].URL
+			semantic.Providers[i].URL = srv.URL + "/v1"
+			t.Cleanup(func() { semantic.Providers[i].URL = was })
+		}
+	}
+	t.Setenv(semantic.LocalURLVar, "")
+	t.Setenv(semantic.ProviderVar, "openai")
+	t.Setenv("OPENAI_API_KEY", "sk-test-openai")
+
+	root := shop(t)
+	var asked archdoc.Request
+	yes := func(r archdoc.Request) error { asked = r; return nil }
+	if _, err := archdoc.Generate(context.Background(), root, archdoc.GenerateOptions{Explain: &archdoc.ExplainOptions{Consent: yes}}); err != nil {
+		t.Fatal(err)
+	}
+	if asked.Model != "gpt-5.4-mini" || !asked.EstimateKnown {
+		t.Errorf("asked to send to %q, estimate known %v", asked.Model, asked.EstimateKnown)
+	}
+	mu.Lock()
+	if len(paths) != 1 || paths["/v1/chat/completions"] == 0 || len(auths) != 1 || auths["Bearer sk-test-openai"] == 0 {
+		t.Errorf("requests %v, authorization %v", paths, auths)
+	}
+	mu.Unlock()
+
+	list, err := archdoc.ReadEnhancements(root)
+	if err != nil || len(list) != 1 {
+		t.Fatalf("enhancements: %+v, %v", list, err)
+	}
+	if e := list[0]; e.Where != "online" || e.Provider != "openai" || !slices.Equal(e.Models, []string{"gpt-5.4-mini"}) || !e.CostKnown || e.Cost <= 0 {
+		t.Errorf("enhancement: %+v", e)
+	}
+	h, err := archdoc.OpenHistory(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runs, err := h.Runs(10)
+	if err != nil || len(runs) == 0 || runs[0].Provider != "openai" || runs[0].Model != "gpt-5.4-mini" {
+		t.Fatalf("the run log: %+v, %v", runs, err)
+	}
+}
+
 // Enhance again: a part explained before is asked anew — with another model, say — where a plain
 // run asks nothing it has a remembered answer for.
 func TestExplainAgainAsksEveryPartAnew(t *testing.T) {
@@ -353,7 +414,7 @@ func TestExplainAgainAsksEveryPartAnew(t *testing.T) {
 		t.Fatalf("enhancements: %+v, %v", list, err)
 	}
 	for _, e := range list {
-		if e.Where != "local" || !slices.Equal(e.Models, []string{"fake-local"}) || e.Cost != 0 || !e.CostKnown || e.Parts != first || e.At.IsZero() {
+		if e.Where != "local" || e.Provider != "" || !slices.Equal(e.Models, []string{"fake-local"}) || e.Cost != 0 || !e.CostKnown || e.Parts != first || e.At.IsZero() {
 			t.Errorf("enhancement: %+v", e)
 		}
 	}

@@ -116,10 +116,30 @@ func (s *Store) Close() error { return s.db.Close() }
 // migrate brings a history database written by an older archdoc up to date. Additive only: a
 // column is added, never removed or rewritten, so older versions keep everything they had.
 func migrate(db *sql.DB) error {
-	rows, err := db.Query(`PRAGMA table_info(versions)`)
-	if err != nil {
-		return err
+	for _, c := range []struct{ table, column, def string }{
+		{"versions", "layouts", `TEXT NOT NULL DEFAULT ''`},
+		{"runs", "provider", `TEXT NOT NULL DEFAULT ''`},
+	} {
+		has, err := columns(db, c.table)
+		if err != nil {
+			return err
+		}
+		if !has[c.column] {
+			if _, err := db.Exec(`ALTER TABLE ` + c.table + ` ADD COLUMN ` + c.column + ` ` + c.def); err != nil {
+				return err
+			}
+		}
 	}
+	return nil
+}
+
+// columns are the names of table's columns.
+func columns(db *sql.DB, table string) (map[string]bool, error) {
+	rows, err := db.Query(`PRAGMA table_info(` + table + `)`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
 	has := map[string]bool{}
 	for rows.Next() {
 		var (
@@ -128,19 +148,11 @@ func migrate(db *sql.DB) error {
 			dflt             sql.NullString
 		)
 		if err := rows.Scan(&cid, &name, &typ, &notnull, &dflt, &pk); err != nil {
-			rows.Close()
-			return err
+			return nil, err
 		}
 		has[name] = true
 	}
-	rows.Close()
-
-	if !has["layouts"] {
-		if _, err := db.Exec(`ALTER TABLE versions ADD COLUMN layouts TEXT NOT NULL DEFAULT ''`); err != nil {
-			return err
-		}
-	}
-	return nil
+	return has, rows.Err()
 }
 
 // Fingerprint is the content hash that decides whether a model is a new version. Exported so a

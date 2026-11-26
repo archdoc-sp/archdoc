@@ -19,6 +19,9 @@ type Run struct {
 	Commit     string
 	EgressMode string // what the run sent, by name: semantic.StructureOnly, semantic.StructureAndSummaries
 	Model      string
+	// Provider is who answered: a provider's id — "anthropic", "openai", "gemini" — or "local", a model
+	// on that machine. Empty on a run logged before it was kept.
+	Provider string
 
 	Requests  int
 	BytesSent int
@@ -50,6 +53,7 @@ CREATE TABLE IF NOT EXISTS runs (
 	commit_sha  TEXT    NOT NULL DEFAULT '',
 	egress_mode TEXT    NOT NULL,
 	model       TEXT    NOT NULL DEFAULT '',
+	provider    TEXT    NOT NULL DEFAULT '',
 	requests    INTEGER NOT NULL,
 	bytes_sent  INTEGER NOT NULL,
 	tokens_in   INTEGER NOT NULL,
@@ -67,11 +71,11 @@ func (s *Store) SaveRun(r Run) (int64, error) {
 		return 0, err
 	}
 	res, err := s.db.Exec(`INSERT INTO runs
-		(started_at, finished_at, status, commit_sha, egress_mode, model,
+		(started_at, finished_at, status, commit_sha, egress_mode, model, provider,
 		 requests, bytes_sent, tokens_in, tokens_out, cost_usd, cost_known, payload)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		r.StartedAt.UTC().Format(time.RFC3339), r.FinishedAt.UTC().Format(time.RFC3339),
-		r.Status, r.Commit, r.EgressMode, r.Model,
+		r.Status, r.Commit, r.EgressMode, r.Model, r.Provider,
 		r.Requests, r.BytesSent, r.TokensIn, r.TokensOut, r.CostUSD, boolInt(r.CostKnown), string(payload))
 	if err != nil {
 		return 0, err
@@ -84,7 +88,7 @@ func (s *Store) Runs(limit int) ([]Run, error) {
 	if limit <= 0 {
 		limit = 50
 	}
-	rows, err := s.db.Query(`SELECT id, started_at, finished_at, status, commit_sha, egress_mode, model,
+	rows, err := s.db.Query(`SELECT id, started_at, finished_at, status, commit_sha, egress_mode, model, provider,
 		requests, bytes_sent, tokens_in, tokens_out, cost_usd, cost_known
 		FROM runs ORDER BY id DESC LIMIT ?`, limit)
 	if err != nil {
@@ -105,7 +109,7 @@ func (s *Store) Runs(limit int) ([]Run, error) {
 
 // Run returns one run with everything it sent.
 func (s *Store) Run(id int64) (*Run, error) {
-	row := s.db.QueryRow(`SELECT id, started_at, finished_at, status, commit_sha, egress_mode, model,
+	row := s.db.QueryRow(`SELECT id, started_at, finished_at, status, commit_sha, egress_mode, model, provider,
 		requests, bytes_sent, tokens_in, tokens_out, cost_usd, cost_known, payload
 		FROM runs WHERE id = ?`, id)
 	r, err := scanRun(row, true)
@@ -127,7 +131,7 @@ func scanRun(sc scanner, withPayload bool) (Run, error) {
 		known          int
 		payload        string
 	)
-	dest := []any{&r.ID, &started, &ended, &r.Status, &r.Commit, &r.EgressMode, &r.Model,
+	dest := []any{&r.ID, &started, &ended, &r.Status, &r.Commit, &r.EgressMode, &r.Model, &r.Provider,
 		&r.Requests, &r.BytesSent, &r.TokensIn, &r.TokensOut, &r.CostUSD, &known}
 	if withPayload {
 		dest = append(dest, &payload)

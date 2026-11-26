@@ -2034,3 +2034,32 @@ the deployment view draws the route. A variable's name ties code to configuratio
 it — the code names it, a Dev Container sets it — and a key's name says what service it is for, its
 value never read. A dev server's own port stays off the person's arrow: a shipped app is served elsewhere.
 → `PROGRESS.md`, "Facts for the overview"; `internal/model/egress.go`, `devenv.go`, `devserver.go`, `sdk.go`
+
+**2026-11-26 — OpenAI and Gemini online, beside Claude**
+The user asked for other providers' keys beside Anthropic's, narrowed to OpenAI and Gemini (the
+platform's `docs/local-version.md` §18). The 24 Nov adapter carries them; no SDK of theirs, no gateway.
+- **`semantic.Providers`**: Anthropic (`ANTHROPIC_API_KEY`, its SDK as before), OpenAI (`OPENAI_API_KEY`),
+  Gemini (`GEMINI_API_KEY`, its OpenAI-compatible endpoint; never `GOOGLE_API_KEY`, often another
+  service's). Two models each, the cheaper the default, read from the providers' lists the same day and
+  marked *not yet measured*: `gpt-5.4-mini` and `gpt-6.1-terra`, `gemini-3.5-flash-lite` and
+  `gemini-3.8-flash`. A request for Haiku goes to the default, one for Sonnet to the other; a model
+  chosen for the provider answers both. Never a provider's largest.
+- **The adapter, asked as a provider**: no look at the server (it would be a request outside the run
+  log); the key from its variable as a bearer token, read when sent, a missing one refused before
+  sending; `max_completion_tokens`, which OpenAI's newer models need and Gemini takes; the effort as
+  `reasoning_effort`; the schema strict, and repeated in the instructions only where the provider isn't
+  known to show it (Gemini, until checked). Output is what the total holds beyond the prompt: Gemini
+  leaves its thinking out of `completion_tokens` and bills it. `content_filter` is a refusal. A refused
+  key is said in the provider's name without its message, which at OpenAI repeats part of the key; Gemini's
+  400 "API key not valid" is a refused key. The cut-prompt check stays a local server's.
+- **Where AI runs** gains `Provider`: `ARCHDOC_MODEL_URL`, then `ARCHDOC_PROVIDER`, then the app's choice,
+  then the first provider whose key is set, Claude first. A chosen provider stays chosen when its key
+  goes: not ready, rather than another sending. `Choice.Var` names the variable that decided.
+- **Said, not assumed**: the provider in each enhancement and each run (`runs.provider`, added to older
+  logs; empty is before), `Destination` "OpenAI, on your key", the no-key refusal naming the chosen
+  provider's variable, the panel "keys for Claude and OpenAI in this terminal", the running archdoc's
+  record of its keys by variable, so a terminal can say which one it lacks. Prices from the providers'
+  pages, Gemini 3.8 Flash's introductory price until 2027; cached input is priced as input, so a figure
+  is at most what was billed.
+- **Not yet**: the app's card, its texts (the next step), and the check against the real APIs, paid.
+→ `internal/semantic/providers.go`, `local.go` (`Hosted`, `chat`), `where.go`, `egress.go`; `enhanced.go`, `generate.go`, `interpret.go`, `paid.go` (`AIKeys`); `internal/store/runs.go`, `store.go`; `internal/serve/where.go`, `update.go`, `machine.go`, `ai.go`, `serve.go`; `cmd/archdoc/open.go`, `cli.go`; `TestOpenAIIsAskedAsAProvider`, `TestGeminiIsAskedAndItsThinkingCounted`, `TestAProvidersRefusalIsSaidInItsName`, `TestTheProviderIsChosen`, `TestTheEnvironmentNamesTheProvider`, `TestExplainOnlineWithOpenAI`, `TestARunSaysWhoAnswered`, `TestThePanelNamesTheKeys`

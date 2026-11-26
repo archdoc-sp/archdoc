@@ -12,9 +12,9 @@ import (
 	"github.com/cruzambrociogl/archdoc/internal/semantic"
 )
 
-// Where AI runs, for Enhance with AI (the platform's docs/local-version.md §14.4): what is chosen, by
-// whom, and what this machine has — a key where archdoc started, and the local model servers with
-// their models. Looking asks only the servers on this machine which models they have, and carries
+// Where AI runs, for Enhance with AI (the platform's docs/local-version.md §14.4, §18): what is chosen,
+// by whom, and what this machine has — each provider with whether its key is set where archdoc
+// started, never the key, and the local model servers with their models. Looking asks only the servers on this machine which models they have, and carries
 // nothing from the repository. Only where the app can update: a published site has no AI to run.
 
 func (s *Server) registerWhere() {
@@ -40,15 +40,16 @@ func (s *Server) aiChoose(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Where string `json:"where"`
-		URL   string `json:"url"`
-		Model string `json:"model"`
+		Where    string `json:"where"`
+		Provider string `json:"provider"`
+		URL      string `json:"url"`
+		Model    string `json:"model"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		refuse(w, http.StatusBadRequest, "the body is not a choice of where AI runs")
 		return
 	}
-	if err := semantic.Choose(body.Where, body.URL, body.Model); err != nil {
+	if err := semantic.Choose(semantic.Choice{Where: body.Where, Provider: body.Provider, URL: body.URL, Model: body.Model}); err != nil {
 		code := http.StatusBadRequest
 		if errors.Is(err, semantic.ErrSetByEnvironment) {
 			code = http.StatusConflict

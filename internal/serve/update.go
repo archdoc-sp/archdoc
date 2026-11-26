@@ -71,8 +71,8 @@ type Outcome struct {
 // ErrStopped is an Updater stopped before sending or writing: a dry run, or a run Agree refused.
 var ErrStopped = errors.New("stopped")
 
-// keyVar is where the person's key is read from: the environment archdoc serve started in. A local
-// model, set the same way (semantic.LocalModel), needs no key.
+// keyVar is where Anthropic's key is read from — the environment archdoc serve started in, as every
+// provider's is (semantic.Providers). A local model, set the same way (semantic.LocalModel), needs no key.
 const keyVar = "ANTHROPIC_API_KEY"
 
 // switchedOff is what the action says where the server was given no Updater.
@@ -196,8 +196,7 @@ func (s *Server) startUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	ai := body.ai()
 	if ai && !semantic.Ready() {
-		refuse(w, http.StatusBadRequest, keyVar+" isn’t set where archdoc was started, and no local model is ("+semantic.LocalURLVar+
-			") — set one in a terminal, then run archdoc restart there")
+		refuse(w, http.StatusBadRequest, semantic.NotReady())
 		return
 	}
 	s.app.mu.Lock()

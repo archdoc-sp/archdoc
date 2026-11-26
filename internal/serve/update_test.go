@@ -297,7 +297,7 @@ func TestTheAppChoosesWhereAIRuns(t *testing.T) {
 	}
 	rec := do("GET", "/api/ai", "")
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || !got.Can || got.Ready || got.Choice.Where != semantic.Online ||
-		got.Choice.By != semantic.ByDefault || got.Found.Servers == nil {
+		got.Choice.By != semantic.ByDefault || got.Found.Servers == nil || len(got.Found.Providers) != 3 || got.Choice.Provider != semantic.Anthropic {
 		t.Fatalf("where AI runs: %d %s", rec.Code, rec.Body)
 	}
 
@@ -319,6 +319,24 @@ func TestTheAppChoosesWhereAIRuns(t *testing.T) {
 	}
 	if rec := do("POST", "/api/ai/where", `{"where":"elsewhere"}`); rec.Code != http.StatusBadRequest {
 		t.Errorf("a choice that isn't one: %d %s", rec.Code, rec.Body)
+	}
+
+	// Online with OpenAI, its stronger model: remembered, not ready without its key, and an update
+	// asking AI is refused naming the key it needs.
+	rec = do("POST", "/api/ai/where", `{"where":"online","provider":"openai","model":"gpt-6.1-terra"}`)
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &chosen) != nil || chosen.Ready {
+		t.Fatalf("choosing OpenAI: %d %s", rec.Code, rec.Body)
+	}
+	if c := semantic.Current(); c.Where != semantic.Online || c.Provider != semantic.OpenAI || c.Model != "gpt-6.1-terra" {
+		t.Errorf("remembered: %+v", c)
+	}
+	if rec := do("POST", "/api/update", `{"label":true}`); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "OPENAI_API_KEY") {
+		t.Errorf("an update with OpenAI's key missing: %d %s", rec.Code, rec.Body)
+	}
+	for _, bad := range []string{`{"where":"online","provider":"deepseek"}`, `{"where":"online","provider":"openai","model":"gpt-6.2-astra"}`} {
+		if rec := do("POST", "/api/ai/where", bad); rec.Code != http.StatusBadRequest {
+			t.Errorf("%s: %d %s", bad, rec.Code, rec.Body)
+		}
 	}
 
 	t.Setenv(semantic.LocalURLVar, "http://localhost:1234/v1")

@@ -56,9 +56,10 @@ var commands []command
 // Set in init: the help command reads the table it is in.
 func init() {
 	commands = []command{
-		{"restart", "", "run archdoc from this terminal, e.g. after setting ANTHROPIC_API_KEY",
+		{"restart", "", "run archdoc from this terminal, e.g. after setting an API key",
 			"Stops the archdoc running on this machine and runs it here, on the same address, so pages open in a\n" +
-				"browser go on working. Run it after setting ANTHROPIC_API_KEY, or after updating archdoc. While the app\n" +
+				"browser go on working. Run it after setting an API key — ANTHROPIC_API_KEY, OPENAI_API_KEY or\n" +
+				"GEMINI_API_KEY, read from this terminal, never from a file — or after updating archdoc. While the app\n" +
 				"is updating a project, it asks first: restarting would stop that.", groupUse, restart},
 		{"mcp", "[<path>]", "let a coding agent ask about the architecture",
 			"Speaks the Model Context Protocol on stdin and stdout, for Claude Code, Cursor or any MCP client, which\n" +

@@ -29,9 +29,12 @@ const keepEnhancements = 20
 // Enhancement is one run that asked a model.
 type Enhancement struct {
 	At time.Time `json:"at"`
-	// Where AI ran: "online" (Claude) or "local", a model on that machine.
-	Where  string   `json:"where"`
-	Models []string `json:"models"`
+	// Where AI ran: "online" or "local", a model on that machine.
+	Where string `json:"where"`
+	// Provider is whose API answered online: "anthropic", "openai" or "gemini". An entry written
+	// before there were providers has none, and was Anthropic's.
+	Provider string   `json:"provider,omitempty"`
+	Models   []string `json:"models"`
 	// Cost is what it cost in US dollars — zero on a local model; CostKnown is false when a model's
 	// price is unknown.
 	Cost      float64 `json:"cost"`
@@ -66,7 +69,11 @@ type enhancing struct {
 
 func newEnhancing() *enhancing {
 	c := semantic.Current()
-	return &enhancing{e: Enhancement{Where: c.Where, CostKnown: true, Models: []string{}}}
+	e := Enhancement{Where: c.Where, CostKnown: true, Models: []string{}}
+	if c.Where == semantic.Online {
+		e.Provider = c.Provider
+	}
+	return &enhancing{e: e}
 }
 
 // paid adds one paid run's model and cost, priced request by request where it ran.

@@ -51,7 +51,7 @@ What it does now:
 |---|---|
 | `archdoc .` — or `archdoc <path>` | Documents that folder and opens it in the browser, free and offline: a repository — from anywhere inside it — or each one in a folder of them, read together as one system. Writes only `.archdoc/`; the first time, it creates `.archdoc/rules.yaml` for corrections and says once what `.archdoc/` is. It runs in that terminal, like Expo: a panel with the address, `o` opens the browser, `q` or Ctrl-C quits. A second terminal joins the archdoc already running |
 | `archdoc` | Opens **Projects**: every project this machine has documented, and what changed in each since you last opened it. *+ Add a project* chooses a folder with archdoc's own picker; each card has Update, Show in folder, Share with your team and Remove from the list |
-| `archdoc restart` | Runs this machine's archdoc from the terminal you are in — after setting `ANTHROPIC_API_KEY`, say. It asks first if something is running in the app |
+| `archdoc restart` | Runs this machine's archdoc from the terminal you are in — after setting an API key, say. It asks first if something is running in the app |
 | The app | The diagrams drawn interactively from context down to components and data, features and their flows, every value's citation, what changed between versions, the documents, what archdoc could not see. Its status menu updates the documentation — free. **Enhance with AI**, the one button for AI, last in the top bar, writes descriptions, what each part does, and the whole system explained (its features, key scenarios and a review), each saying what it would send and cost first — online with Claude, or with a model on this machine |
 | `archdoc mcp` | The same answers for a coding agent, over MCP: Claude Code, Cursor or any client asks what the system is, one thing with its proof, what a change to a part or a class touches, what changed, whether the documentation is current. Read-only and offline. Registered once for every project: `claude mcp add --scope user archdoc -- archdoc mcp` |
 | `archdoc generate <path>` | In CI. C4 context and container diagrams; inside each container whose code it reads, its components and its tables; every route, page, command and background job; what each route or job sets off; the packages each container depends on and where it uses them; twelve arc42 sections and a coverage report — every element cited at its line. A folder of scripts or a single page is documented from its files; a project of one application and a few files gets one page instead of twelve chapters |
@@ -265,7 +265,7 @@ $ archdoc .
 Reading immich … 7 containers, 304 routes, 68 tables · version 2, new (2.1s)
 
   archdoc is running — http://localhost:7474/at/590d8efec7/
-  1 project · AI: key set in this terminal
+  1 project · AI: key for Claude in this terminal
 
   o  open in the browser
   q  quit (or Ctrl-C)

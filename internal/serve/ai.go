@@ -307,7 +307,7 @@ func (s *Server) logRun(h *store.Store, mode string, rec *semantic.Recorder, rep
 	}
 	usd, known := rep.Cost, rep.CostKnown
 	run := store.Run{StartedAt: started, FinishedAt: time.Now(), Status: status, Commit: render.Commit(s.root), EgressMode: mode,
-		Model: rep.Model, BytesSent: rec.Bytes(), TokensIn: rep.InputTokens, TokensOut: rep.OutputTokens, CostUSD: usd, CostKnown: known}
+		Model: rep.Model, Provider: semantic.AnsweredBy(), BytesSent: rec.Bytes(), TokensIn: rep.InputTokens, TokensOut: rep.OutputTokens, CostUSD: usd, CostKnown: known}
 	for _, ex := range rec.Exchanges() {
 		run.Exchanges = append(run.Exchanges, store.Exchange{Method: ex.Method, URL: ex.URL, Status: ex.Status, Body: string(ex.Body), Response: string(ex.Response)})
 	}
