@@ -27,6 +27,9 @@ func pythonFacts(src []byte, file string) (out facts, partial bool) {
 		// Module-level decorated functions — FastAPI's @router.get — gather under a class with no name.
 		module := core.Class{Prov: core.Provenance{File: file, Line: 1}}
 		walk(root, func(n *ts.Node) {
+			if name, ok := pythonEnv(n, l, src); ok {
+				out.env = append(out.env, core.Literal{Value: name, Prov: at(n)})
+			}
 			switch n.Type(l) {
 			case "import_statement":
 				for i := 0; i < n.NamedChildCount(); i++ {

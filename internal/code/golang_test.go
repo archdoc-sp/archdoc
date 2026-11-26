@@ -441,3 +441,34 @@ func main() {
 		t.Errorf("got\n  %s\nwant\n  %s", strings.Join(got, " "), want)
 	}
 }
+
+// F-62: the environment variables TypeScript and Python name, read the way each reads them — and a
+// literal shaped like one handed to a call — each once, where first named.
+func TestScriptsAndPythonNameTheirEnvironmentVariables(t *testing.T) {
+	names := func(ls []core.Literal) string {
+		var out []string
+		for _, l := range firstOfEach(ls) {
+			out = append(out, l.Value)
+		}
+		return strings.Join(out, " ")
+	}
+	ts, _ := scriptFacts([]byte(`const db = process.env.DATABASE_URL
+const key = process.env['STRIPE_SECRET_KEY']
+const api = import.meta.env.VITE_API_URL
+const port = env('PORT')
+const again = process.env.DATABASE_URL
+console.log('NOT A NAME', { label: 'STATUS_OK' })
+`), "server/config.ts", "TypeScript", 0)
+	if got := names(ts.env); got != "DATABASE_URL STRIPE_SECRET_KEY VITE_API_URL PORT" {
+		t.Errorf("TypeScript: %q", got)
+	}
+	py, _ := pythonFacts([]byte(`import os
+db = os.environ["DATABASE_URL"]
+key = os.getenv("OPENAI_API_KEY", "")
+mail = os.environ.get("MAIL_SMTP")
+label = {"STATUS": "STATUS_OK"}
+`), "app/config.py")
+	if got := names(py.env); got != "DATABASE_URL OPENAI_API_KEY MAIL_SMTP" {
+		t.Errorf("Python: %q", got)
+	}
+}

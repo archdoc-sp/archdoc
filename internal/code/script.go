@@ -15,6 +15,7 @@ type facts struct {
 	imports []rawImport
 	classes []core.Class
 	hosts   []core.HostRef
+	env     []core.Literal // the environment variables it names (F-62)
 	calls   []core.Call
 	prefix  *core.Literal
 	consts  []core.Constant
@@ -37,6 +38,7 @@ func (f *facts) add(g facts) {
 	f.imports = append(f.imports, g.imports...)
 	f.classes = append(f.classes, g.classes...)
 	f.hosts = append(f.hosts, g.hosts...)
+	f.env = append(f.env, g.env...)
 	f.calls = append(f.calls, g.calls...)
 	f.consts = append(f.consts, g.consts...)
 	f.routers = append(f.routers, g.routers...)
@@ -89,6 +91,9 @@ func scriptFacts(src []byte, file, lang string, offset int) (out facts, partial 
 	partial = parse(lang, src, func(root *ts.Node, l *ts.Language) {
 		text := func(n *ts.Node) string { return n.Text(src) }
 		walk(root, func(n *ts.Node) {
+			if name, ok := scriptEnv(n, l, src); ok {
+				out.env = append(out.env, core.Literal{Value: name, Prov: at(n)})
+			}
 			switch n.Type(l) {
 			case "import_statement", "export_statement":
 				for i := 0; i < n.ChildCount(); i++ {

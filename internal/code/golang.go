@@ -2,6 +2,7 @@ package code
 
 import (
 	"fmt"
+	ts "github.com/odvcencio/gotreesitter"
 	"go/ast"
 	"go/parser"
 	"go/printer"
@@ -1313,4 +1314,69 @@ func docSentence(text string) string {
 		s = s[:197] + "…"
 	}
 	return s
+}
+
+// The environment variables TypeScript, JavaScript and Python code names (F-62): read the way their
+// code reads them — process.env.DATABASE_URL, import.meta.env.VITE_API_URL, process.env['KEY'],
+// os.environ['KEY'], os.getenv('KEY') — or, as in Go, a literal shaped like one handed to a call:
+// env('DATABASE_URL'), config('MAIL_SMTP'). A name is a candidate; configuration makes it a variable.
+var (
+	scriptEnvMember = regexp.MustCompile(`^(?:process\.env|import\.meta\.env)\.([A-Za-z_][A-Za-z0-9_]*)$`)
+	scriptEnvIndex  = regexp.MustCompile(`^process\.env\[\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]\s*\]$`)
+)
+
+func scriptEnv(n *ts.Node, l *ts.Language, src []byte) (string, bool) {
+	switch n.Type(l) {
+	case "member_expression":
+		if m := scriptEnvMember.FindStringSubmatch(n.Text(src)); m != nil {
+			return m[1], true
+		}
+	case "subscript_expression":
+		if m := scriptEnvIndex.FindStringSubmatch(n.Text(src)); m != nil {
+			return m[1], true
+		}
+	case "string":
+		if p := n.Parent(); p != nil && p.Type(l) == "arguments" {
+			if v, ok := literal(n, l, src); ok && (envShape.MatchString(v) || envWords[v]) {
+				return v, true
+			}
+		}
+	}
+	return "", false
+}
+
+func pythonEnv(n *ts.Node, l *ts.Language, src []byte) (string, bool) {
+	if n.Type(l) != "string" {
+		return "", false
+	}
+	p := n.Parent()
+	if p == nil {
+		return "", false
+	}
+	v, ok := pyString(n, l, src)
+	if !ok || !(envShape.MatchString(v) || envWords[v]) {
+		return "", false
+	}
+	switch p.Type(l) {
+	case "argument_list": // os.getenv('KEY'), os.environ.get('KEY'), config('KEY')
+		return v, true
+	case "subscript": // os.environ['KEY']
+		if strings.HasPrefix(p.Text(src), "os.environ[") {
+			return v, true
+		}
+	}
+	return "", false
+}
+
+// firstOfEach keeps each name once, where it is first named.
+func firstOfEach(ls []core.Literal) []core.Literal {
+	seen := map[string]bool{}
+	var out []core.Literal
+	for _, l := range ls {
+		if !seen[l.Value] {
+			seen[l.Value] = true
+			out = append(out, l)
+		}
+	}
+	return out
 }
