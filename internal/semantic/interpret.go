@@ -302,7 +302,7 @@ const maxProcesses = 15
 // answer should come to. Those after the grouping depend on its answer, so they are sized with every
 // seed a group of its own: the writing request an upper bound; a feature's for each of the largest
 // chains worth telling, as many as the grouping is asked for at most; a scenario's for the first of
-// those; and the check for a sentence or three about each.
+// those; and the check for each one's overview.
 func InterpretPlans(m core.Model) []Sized {
 	s := seed(m)
 	u := s.ungrouped()
@@ -318,12 +318,10 @@ func InterpretPlans(m core.Model) []Sized {
 		prompt, _ := s.featureInput(t.n, t.f, t.flow)
 		out = append(out, Sized{Planned{Element: core.SystemID, System: featureSystem, Prompt: prompt}, "feature", featureAnswer})
 		members := s.expand("processes", t.f.Seeds)
-		for range 3 {
-			cs = append(cs, sentence{what: "a feature", claim: &Claim{Text: t.f.Name, Cites: members[:min(4, len(members))]}})
-		}
+		cs = append(cs, sentence{what: "a feature", claim: &Claim{Text: t.f.Name, Cites: members[:min(4, len(members))]}})
 	}
-	for _, t := range tell[:min(examples, len(tell))] {
-		prompt, _ := s.scenarioInput(t.n, t.f, nil, t.flow)
+	for i, t := range tell[:min(examples, len(tell))] {
+		prompt, _ := s.scenarioInput(i, t.n, t.f, nil, t.flow)
 		out = append(out, Sized{Planned{Element: core.SystemID, System: scenarioSystem, Prompt: prompt}, "scenario", scenarioAnswer})
 	}
 	for i := range cs {
@@ -461,7 +459,7 @@ func Interpret(ctx context.Context, group Completer, groupModel string, write Co
 		picks := tell[:min(examples, len(tell))]
 		results, answers, given := make([]sent, len(picks)), make([]scenarioAnswerJSON, len(picks)), make([][]givenStep, len(picks))
 		fanOut(ctx, len(picks), d.Parallel, func(ctx context.Context, i int) {
-			prompt, steps := s.scenarioInput(picks[i].n, picks[i].f, procs[picks[i].n-1], picks[i].flow)
+			prompt, steps := s.scenarioInput(i, picks[i].n, picks[i].f, procs[picks[i].n-1], picks[i].flow)
 			given[i] = steps
 			results[i] = ask(ctx, "scenario", writeModel, d.Scenario, scenarioSystem, prompt, &answers[i])
 		})

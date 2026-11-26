@@ -74,8 +74,8 @@ const scenarioSystem = `You are telling one example of a process of a software r
 Below is the process — what starts it, what it ends in, how it was explained — and the flow to walk along, step ` +
 	`by step, as archdoc read it from the code. Tell one walk through it, as it happens to one person:
 
-- title: one sentence: a made-up first name, and what they do in this process — what this repository's ` +
-	`users do, in its own words.
+- title: a short sentence, at most twelve words: the person's first name, given below, and what they do in ` +
+	`this process — what this repository's users do, in its own words. Not who they are: what they do.
 - moment: when and where they do it, made up, in a few words.
 - steps: 3 to 8 steps in plain words, through what happens later in the background where the flow sets that ` +
 	`off. Each step's text is one sentence of your own — never the flow's lines copied, never a "Step" label. ` +
@@ -110,7 +110,7 @@ var (
 	FeatureSchema = objectSchema([]string{"overview", "steps", "fails", "background"},
 		`{"overview":`+claimJSON+`,"steps":`+stepsJSON+`,"fails":`+claimJSON+`,"background":`+claimJSON+`}`)
 	ScenarioSchema = objectSchema([]string{"title", "moment", "steps"}, `{`+
-		`"title":{"type":"string","description":"One sentence: a made-up first name and what they do in this process"},`+
+		`"title":{"type":"string","description":"A short sentence, at most twelve words: the person's first name and what they do"},`+
 		`"moment":{"type":"string","description":"When and where they do it, made up, in a few words"},`+
 		`"steps":`+stepsJSON+`}`)
 	CheckSchema = objectSchema([]string{"verdicts"}, `{"verdicts":{"type":"array","items":{"type":"object","additionalProperties":false,`+
@@ -285,9 +285,13 @@ func (s *seeding) touchedIDs(members []string) []string {
 	return out
 }
 
-// scenarioInput is one scenario's request: the process as told, and the flow to walk along.
-func (s *seeding) scenarioInput(n int, f rawGroup, p *Process, flow string) (string, []givenStep) {
-	out := []string{"# " + s.m.Name, "", "## The process"}
+// people are the first names the scenarios are told with, one each in turn: each scenario is asked
+// apart, and a model asked apart reaches for the same name every time.
+var people = []string{"Maya", "Tom", "Priya", "Lucas", "Amara", "Kenji", "Sofia", "Omar"}
+
+// scenarioInput is one scenario's request: the person, the process as told, and the flow to walk along.
+func (s *seeding) scenarioInput(i, n int, f rawGroup, p *Process, flow string) (string, []givenStep) {
+	out := []string{"# " + s.m.Name, "", "The person: " + people[i%len(people)], "", "## The process"}
 	out = append(out, s.processLine(n, f)...)
 	if p != nil && p.Overview.Text != "" {
 		out = append(out, p.Overview.Text)

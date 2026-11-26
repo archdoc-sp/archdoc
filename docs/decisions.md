@@ -2018,7 +2018,9 @@ request lists the IDs of what its flows touch, since the model invented componen
 and 11 of 32 accounts numbered their sentences 1, 2, 3 instead of the flow's lines, which would put each
 on the wrong step — the instruction now says which numbers, and an account whose last sentence would
 stand for more than half the flow has its steps set aside. How a process fails and what it sets off are
-not checked: told from the flow, which the check is not shown, true sentences were cut.
+not checked: told from the flow, which the check is not shown, true sentences were cut. Haiku's first
+answer on archdoc then wrote run-on titles, and four of seven people were Maya — each scenario is asked
+apart: a title is now a short sentence, and each request is given its own first name.
 → `internal/semantic/interpret_depth.go`; `interpret.go`; `interpret_fix.go` (`walk`, `newCiter`); the app's
 `process.ts` (`saysOn`)
 

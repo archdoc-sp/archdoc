@@ -103,7 +103,8 @@ func TestDepthTellsEachFeatureThenItsScenarioThenChecks(t *testing.T) {
 	if sc.Flow != p.Flow || sc.Feature != "feature:1" || sc.Moment == "" || len(sc.Steps) != 3 || !sc.Steps[2].Background || sc.Steps[0].Text != "Maya uploads a photo." {
 		t.Errorf("the scenario %+v: along its feature's flow, its moment, its later steps in the background", sc)
 	}
-	if !strings.Contains(d.by["scenario"][0], "## The flow to walk along") || !strings.Contains(d.by["scenario"][0], "An upload is kept, then") {
+	if !strings.Contains(d.by["scenario"][0], "## The flow to walk along") || !strings.Contains(d.by["scenario"][0], "An upload is kept, then") ||
+		!strings.Contains(d.by["scenario"][0], "The person: Maya") {
 		t.Errorf("a scenario's request:\n%s", d.by["scenario"][0])
 	}
 
