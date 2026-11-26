@@ -543,7 +543,8 @@ func goEntries(src core.Source, container string, componentOf map[string]string)
 		}
 		for _, j := range f.Jobs {
 			add(core.Entry{ID: "job:" + local + " " + j.Name, Kind: "job", Method: "JOB", Path: j.Name, Handler: j.Handler,
-				PathNote: "named by its Kind() at " + j.NameProv.String(), Prov: j.Prov, Func: j.Func})
+				PathNote: "named by its Kind() at " + j.NameProv.String(), Schedule: j.Schedule, ScheduleProv: j.ScheduleProv,
+				Prov: j.Prov, Func: j.Func})
 		}
 	}
 	return out
@@ -613,7 +614,7 @@ func commandsAndJobs(src core.Source, container string, componentOf map[string]s
 							when = d.ArgExpr
 						}
 						add(core.Entry{Kind: "job", Method: strings.ToUpper(d.Name), Path: meth.Name, Handler: handler,
-							PathNote: "scheduled: " + when, Prov: d.Prov})
+							PathNote: "scheduled: " + when, Schedule: when, ScheduleProv: d.Prov, Prov: d.Prov})
 					case strings.HasSuffix(d.Name, ".command") && strings.HasSuffix(f.Path, ".py"):
 						e := core.Entry{Kind: "command", Method: "CMD", Path: strings.ReplaceAll(meth.Name, "_", "-"), Handler: handler, Prov: d.Prov}
 						if d.Arg != "" {

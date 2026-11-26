@@ -3,6 +3,7 @@ package code
 import (
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	ts "github.com/odvcencio/gotreesitter"
 
@@ -22,6 +23,7 @@ type facts struct {
 	exports []core.Literal
 	pages   []core.Literal
 	cmds    []core.Command
+	reqs    []core.Request
 	main    *core.Provenance // where a Python file says it is run directly
 	// registry is where a file's export lists what it imports, when that is all the file does.
 	registry *core.Provenance
@@ -42,6 +44,7 @@ func (f *facts) add(g facts) {
 	f.exports = append(f.exports, g.exports...)
 	f.pages = append(f.pages, g.pages...)
 	f.cmds = append(f.cmds, g.cmds...)
+	f.reqs = append(f.reqs, g.reqs...)
 	if f.prefix == nil {
 		f.prefix = g.prefix
 	}
@@ -135,11 +138,21 @@ func scriptFacts(src []byte, file, lang string, offset int) (out facts, partial 
 						}
 					}
 				}
+			case "binary_expression":
+				// await request<T>({ url }), read by the parser as a comparison: the request it makes.
+				if fn := misreadGenericCall(n, l); fn != nil {
+					if r, ok := requestOf(n, fn, n.Child(2), l, src, at); ok {
+						out.reqs = append(out.reqs, r)
+					}
+				}
 			case "call_expression":
 				if n.ChildCount() < 2 {
 					return
 				}
 				fn, args := n.Child(0), n.Child(1)
+				if a := n.ChildByFieldName("arguments", l); a != nil {
+					args = a // past a call's type arguments: request<T>(…)
+				}
 				if args.Type(l) != "arguments" {
 					return
 				}
@@ -148,6 +161,9 @@ func scriptFacts(src []byte, file, lang string, offset int) (out facts, partial 
 					first = args.NamedChild(0)
 				}
 				callee := text(fn)
+				if r, ok := requestOf(n, fn, args, l, src, at); ok {
+					out.reqs = append(out.reqs, r)
+				}
 				switch {
 				case fn.Type(l) == "import" || callee == "require":
 					if first != nil && first.Type(l) == "string" {
@@ -279,7 +295,7 @@ func scriptFacts(src []byte, file, lang string, offset int) (out facts, partial 
 				}
 				// const mapAsset = (…) => { … } at the top of a module is a function of the module.
 				if decl := n.Parent(); n.Type(l) == "variable_declarator" && decl != nil && topLevel(decl, l) {
-					if v := n.NamedChild(n.NamedChildCount() - 1); v.Type(l) == "arrow_function" || v.Type(l) == "function_expression" {
+					if declaredFunction(n, l, src) != nil {
 						module.Methods = append(module.Methods, functionOf(n.NamedChild(0).Text(src), n, l, src, at))
 					}
 				}
@@ -387,6 +403,7 @@ func classOf(n *ts.Node, l *ts.Language, src []byte, at func(*ts.Node) core.Prov
 					} else {
 						meth := core.Method{Name: name, Decorators: pending, Prov: at(m), EndLine: at(m).Line + int(m.EndPoint().Row-m.StartPoint().Row)}
 						meth.Invokes, meth.Queries, meth.Named = body(m, l, src, at)
+						meth.Branches, meth.Exits = forks(m, l, src, at)
 						c.Methods = append(c.Methods, meth)
 					}
 					pending = nil
@@ -491,6 +508,8 @@ func topLevel(n *ts.Node, l *ts.Language) bool {
 func functionOf(name string, n *ts.Node, l *ts.Language, src []byte, at func(*ts.Node) core.Provenance) core.Method {
 	m := core.Method{Name: name, Prov: at(n), EndLine: at(n).Line + int(n.EndPoint().Row-n.StartPoint().Row)}
 	m.Invokes, m.Queries, m.Named = body(n, l, src, at)
+	m.Branches, m.Exits = forks(n, l, src, at)
+	m.Sends = sends(n, l, src)
 	return m
 }
 
@@ -809,6 +828,26 @@ func misreadGenericCall(n *ts.Node, l *ts.Language) *ts.Node {
 	return fn
 }
 
+// declaredFunction is the function a declarator gives its name: const f = (…) => …, or one the parser
+// misreads — const f = async <T>(…) => …, read as async < T > ((…) => …) — the arrow on the right.
+func declaredFunction(n *ts.Node, l *ts.Language, src []byte) *ts.Node {
+	if n.NamedChildCount() < 2 {
+		return nil
+	}
+	v := n.NamedChild(n.NamedChildCount() - 1)
+	switch v.Type(l) {
+	case "arrow_function", "function_expression":
+		return v
+	case "binary_expression":
+		right := v.NamedChild(v.NamedChildCount() - 1)
+		if t := strings.TrimSpace(v.Text(src)); right != nil && right.Type(l) == "arrow_function" &&
+			(strings.HasPrefix(t, "async <") || strings.HasPrefix(t, "<")) {
+			return right
+		}
+	}
+	return nil
+}
+
 // decoratorOf reads @Name, @Name('arg'), @Name({ path: 'arg', summary: '…' }).
 func decoratorOf(d *ts.Node, l *ts.Language, src []byte, at func(*ts.Node) core.Provenance) core.Decorator {
 	out := core.Decorator{Prov: at(d)}
@@ -958,7 +997,11 @@ func unquote(s string) string {
 func shorten(s string) string {
 	s = strings.Join(strings.Fields(s), " ")
 	if len(s) > 80 {
-		return s[:77] + "…"
+		cut := 77
+		for cut > 0 && !utf8.RuneStart(s[cut]) {
+			cut-- // never inside a character
+		}
+		return s[:cut] + "…"
 	}
 	return s
 }

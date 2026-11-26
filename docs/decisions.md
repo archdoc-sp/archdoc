@@ -1893,3 +1893,28 @@ its container only when its own section repeats it. **The deployment view** open
 sentences: built and pulled, what the outside reaches, what an internal network cuts off, what waits for
 what. Checked on archdoc-platform and Immich; Immich's uploading now reads as the process it is.
 → `internal/render/runtime.go`, `glossary.go`, `deploystory.go`; `runtime_test.go`
+
+**2026-11-25 — Forks and failures read from the code**
+A flow followed calls in order and never read an `if`; how a process forks and fails is its most important
+part, so it is read as a fact, never written by the model (rule 4). TypeScript and Go first. **A branch**
+is the body of an if (its condition as written), an else (negated: `a <= 1`, `!ready`), a switch case, a
+catch, a function given a name (`in reject(…)`): each step carries the conditions it is made under,
+joined with `&&`. **A stop** is a throw — a rethrow of a bare name is none — or a return under a branch or
+a loop; a callback's return is the callback's. It **fails** only where the code shows it: a throw, a
+panic, an error the function makes, an HTTP status of 400 or more, given or carried in a value made in
+place, an error made in place for a call. **An error only handed on is no stop** — under `err != nil`,
+returning the error, or, returning nothing, giving it to every call — since every call can fail. A helper
+that leads nowhere is no step, but its failures stay as the caller's. With it, three gaps the documents
+step found: a Go flow cut at forty steps goes on and keeps, up to twenty more, the steps that lead
+somewhere — a table changed, a job queued, a request out — so a job a long flow queues near its end is
+no longer queued by nobody; River's periodic jobs are schedules, in the call or through a helper (`every hour`); and an
+application's own calls are callers of the route they reach — a client's function outside the pages, a
+request a helper sends to a path, its method the helper's `options.method || 'POST'`; one that could be
+several routes is none. The runtime view draws a condition as an `opt` box and a stop as a note (✕ where
+it fails), and lists them. Conditions and stops are short code excerpts in the record (format 2, 80
+characters). Not yet: Python, Java, C# (a straight flow), a TypeScript flow's steps past its cut, requests
+where no API document says the app calls the server. Checked on archdoc, archdoc-platform and Immich —
+Immich's upload ends as a duplicate when the checksum is already there; byte-identical runs.
+→ `internal/code/forks.go`, `golang_forks.go`, `golang_river.go`, `requests.go`; `internal/model/flows.go`,
+`flows_go.go`, `api.go` (`requests`); `internal/render/runtime.go`, `arc42.go` (`FlowMermaid`); `record.go`;
+tests in `forks_test.go` of each

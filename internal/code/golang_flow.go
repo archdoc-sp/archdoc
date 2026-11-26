@@ -309,7 +309,7 @@ func (idx *goIndex) funcsOf(g *goFile) []core.Func {
 			}
 		}
 		idx.params(g, fd.Type, env)
-		out = append(out, idx.walkFunc(g, fd.Body, env, name, fd.Pos(), fd.End())...)
+		out = append(out, idx.walkFunc(g, fd.Body, fd.Type, env, name, fd.Pos(), fd.End())...)
 	}
 	return out
 }
@@ -328,12 +328,13 @@ func (idx *goIndex) params(g *goFile, ft *ast.FuncType, env map[string]goType) {
 
 // walkFunc reads one function's body in order: what it calls, queries and queues, and the types
 // its locals take. The first Func returned is this one; the rest are those written inside it.
-func (idx *goIndex) walkFunc(g *goFile, body *ast.BlockStmt, env map[string]goType, name string, pos, end token.Pos) []core.Func {
+func (idx *goIndex) walkFunc(g *goFile, body *ast.BlockStmt, ft *ast.FuncType, env map[string]goType, name string, pos, end token.Pos) []core.Func {
 	at := func(p token.Pos) core.Provenance {
 		ps := g.fset.Position(p)
 		return core.Provenance{File: g.path, Line: ps.Line, Column: ps.Column}
 	}
 	fn := core.Func{Key: g.dir + "#" + name, Prov: at(pos), EndLine: g.fset.Position(end).Line}
+	fn.Branches, fn.Exits = goForks(g.fset, body, ft, at)
 	var nested []core.Func
 	sels := map[*ast.Ident]bool{} // a selector's name, which is not a name of this package
 	query := func(sql string, p token.Pos) {
@@ -354,10 +355,12 @@ func (idx *goIndex) walkFunc(g *goFile, body *ast.BlockStmt, env map[string]goTy
 				inner[k] = v
 			}
 			idx.params(g, x.Type, inner)
-			lits := idx.walkFunc(g, x.Body, inner, name+".func@"+strconv.Itoa(at(x.Pos()).Line), x.Pos(), x.End())
+			lits := idx.walkFunc(g, x.Body, x.Type, inner, name+".func@"+strconv.Itoa(at(x.Pos()).Line), x.Pos(), x.End())
 			fn.Calls = append(fn.Calls, lits[0].Calls...)
 			fn.Queries = append(fn.Queries, lits[0].Queries...)
 			fn.Queues = append(fn.Queues, lits[0].Queues...)
+			// What it does runs under its own conditions too; how it stops is its own.
+			fn.Branches = append(fn.Branches, lits[0].Branches...)
 			nested = append(nested, lits...)
 			return false
 		case *ast.AssignStmt:

@@ -46,7 +46,8 @@ type goFile struct {
 	handles        []goHandle
 	kinds          map[string]core.Literal // a type → what its Kind() returns: a River job's kind
 	works          []goWork
-	workers        []goName // the workers it registers: river.AddWorker(workers, &build.Worker{…})
+	workers        []goName     // the workers it registers: river.AddWorker(workers, &build.Worker{…})
+	periodic       []goPeriodic // the jobs it schedules: river.NewPeriodicJob(…)
 
 	// For following calls (golang_flow.go): the tree itself, and what its declarations state.
 	ast       *ast.File
@@ -262,6 +263,28 @@ func readGo(repo string, app core.App) (core.Source, bool) {
 		}
 	}
 
+	// Schedules: the jobs the program declares periodic, by their kind.
+	schedules := map[string]goPeriodic{}
+	for dir := range reached {
+		for _, f := range byDir[dir] {
+			for _, p := range f.periodic {
+				at := dir
+				if p.args.pkg != "" {
+					d, ok := importDir(f, p.args.pkg)
+					if !ok {
+						continue
+					}
+					at = d
+				}
+				if k, ok := kinds[goName{at, p.args.name}]; ok {
+					if old, seen := schedules[k.Value]; !seen || p.prov.String() < old.prov.String() {
+						schedules[k.Value] = p
+					}
+				}
+			}
+		}
+	}
+
 	idx := newGoIndex(byDir, reached, pkgOf, dirOf, kinds)
 	var dirs []string
 	for dir := range reached {
@@ -291,8 +314,12 @@ func readGo(repo string, app core.App) (core.Source, bool) {
 				if !ok || len(registered) > 0 && !registered[goName{dir, w.recv}] {
 					continue // not a job this program takes: another program registers its worker
 				}
-				f.Jobs = append(f.Jobs, core.Job{Name: kind.Value, Handler: g.pkg + "." + w.recv + ".Work",
-					Func: dir + "#" + w.recv + ".Work", NameProv: kind.Prov, Prov: w.prov})
+				job := core.Job{Name: kind.Value, Handler: g.pkg + "." + w.recv + ".Work",
+					Func: dir + "#" + w.recv + ".Work", NameProv: kind.Prov, Prov: w.prov}
+				if p, ok := schedules[kind.Value]; ok {
+					job.Schedule, job.ScheduleProv = p.when, p.prov
+				}
+				f.Jobs = append(f.Jobs, job)
 			}
 			for i, c := range f.Commands {
 				f.Commands[i].Func = idx.runnerKey(g, c.Func)
@@ -711,6 +738,10 @@ func parseGo(content []byte, rel string) goFile {
 		stack = append(stack, n)
 		return true
 	})
+
+	if usesRiver {
+		g.periodic = riverPeriodic(f, fset, riverName, at)
+	}
 
 	if muxes {
 		r := &routeScan{g: &g, at: at, isImport: isImport, httpish: usesHTTP || routers, routers: routers, done: map[*ast.CallExpr]bool{}}

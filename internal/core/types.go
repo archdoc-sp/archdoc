@@ -1,6 +1,9 @@
 package core
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // Provenance is where a fact came from: the file that proves it, and the line within that
 // file. Every fact carries exactly one — the file that won the merge.
@@ -285,6 +288,9 @@ type SourceFile struct {
 	Hosts []HostRef `json:"hosts,omitempty"`
 	// Calls are outbound HTTP calls whose target is computed at run time — kept, unresolved (D-6).
 	Calls []Call `json:"calls,omitempty"`
+	// Requests are the requests it sends to a path — fetch('/api/albums'), a helper given { url: base +
+	// '/assets' } — for the route of its own server each reaches (internal/code/requests.go).
+	Requests []Request `json:"requests,omitempty"`
 	// Prefix is a global route prefix the file sets — NestJS's app.setGlobalPrefix('api').
 	Prefix *Literal `json:"prefix,omitempty"`
 	// Constants are string enum members the file declares, by qualified name — RouteKey.Asset is
@@ -331,9 +337,51 @@ type Func struct {
 	Calls   []FuncCall `json:"calls,omitempty"`
 	Queries []Query    `json:"queries,omitempty"`
 	// Queues are the jobs it puts on a queue, by their kind: a River job's arguments made in place.
-	Queues  []Literal  `json:"queues,omitempty"`
-	EndLine int        `json:"end_line,omitempty"`
-	Prov    Provenance `json:"provenance"`
+	Queues   []Literal  `json:"queues,omitempty"`
+	EndLine  int        `json:"end_line,omitempty"`
+	Branches []Branch   `json:"branches,omitempty"`
+	Exits    []Stop     `json:"exits,omitempty"`
+	Prov     Provenance `json:"provenance"`
+}
+
+// Branch is a stretch of a function's code that runs only under a condition: the body of an if
+// (When its condition), of an else (its condition negated), of a switch case, of a catch. From and
+// To are its first and last positions, line and column.
+type Branch struct {
+	When string     `json:"when"`
+	From Provenance `json:"from"`
+	To   Provenance `json:"to"`
+}
+
+// Stop is where a function stops early: a throw anywhere in it, or a return before its end.
+type Stop struct {
+	Fails bool       `json:"fails,omitempty"`
+	What  string     `json:"what"`
+	Prov  Provenance `json:"provenance"`
+}
+
+// Within reports whether a position lies inside the branch.
+func (b Branch) Within(p Provenance) bool {
+	before := func(a, c Provenance) bool { return a.Line < c.Line || a.Line == c.Line && a.Column <= c.Column }
+	return before(b.From, p) && before(p, b.To)
+}
+
+// WhenAt is the conditions a position is under, outermost first, joined with &&.
+func WhenAt(bs []Branch, p Provenance) string {
+	var conds []string
+	for _, b := range bs {
+		if b.Within(p) {
+			conds = append(conds, b.When)
+		}
+	}
+	if len(conds) > 1 {
+		for i, c := range conds {
+			if strings.Contains(c, " || ") {
+				conds[i] = "(" + c + ")" // && binds tighter: an or joined to another stays whole
+			}
+		}
+	}
+	return strings.Join(conds, " && ")
 }
 
 // FuncCall is a call to a function or method of the program, tied by the types the code states:
@@ -365,7 +413,10 @@ type Job struct {
 	Handler  string     `json:"handler"` // "build.Worker.Work"
 	Func     string     `json:"func,omitempty"`
 	NameProv Provenance `json:"name_provenance,omitzero"`
-	Prov     Provenance `json:"provenance"` // the handler
+	// Schedule is when it runs by itself, where the program declares it periodic: "every hour".
+	Schedule     string     `json:"schedule,omitempty"`
+	ScheduleProv Provenance `json:"schedule_provenance,omitzero"`
+	Prov         Provenance `json:"provenance"` // the handler
 }
 
 // Resolution is how an import was tied to what it names (vision D-4: the provenance of a link
@@ -472,6 +523,12 @@ type Method struct {
 	// way a job is put on a queue.
 	Named   []Mention `json:"named,omitempty"`
 	EndLine int       `json:"end_line,omitempty"`
+	// Branches and Exits are its forks: where its code runs only under a condition, and where it
+	// stops early (internal/model/flows.go reads them into a flow).
+	Branches []Branch `json:"branches,omitempty"`
+	Exits    []Stop   `json:"exits,omitempty"`
+	// Sends is the HTTP method a request helper sends when it is not told: options.method || 'POST'.
+	Sends string `json:"sends,omitempty"`
 	// Doc is the first line of a Python function's docstring: the code describing itself.
 	Doc     string     `json:"doc,omitempty"`
 	DocProv Provenance `json:"doc_provenance,omitzero"`
@@ -573,6 +630,15 @@ type HostRef struct {
 type Call struct {
 	Callee string     `json:"callee"` // "fetch", "axios.post", "requests.get"
 	Target string     `json:"target"` // the expression, as written, shortened
+	Prov   Provenance `json:"provenance"`
+}
+
+// Request is a request a call sends to a path: the path as the code writes it, a value computed in it
+// a parameter ({}); the method when the call says it.
+type Request struct {
+	Callee string     `json:"callee"` // "fetch", "uploadRequest"
+	Path   string     `json:"path"`   // "/assets", "/albums/{}"
+	Method string     `json:"method,omitempty"`
 	Prov   Provenance `json:"provenance"`
 }
 

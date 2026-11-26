@@ -230,6 +230,23 @@ func pageCalls(m *core.Model, f *core.FactSet, componentOf map[string]string) {
 		step  core.Step
 	}
 	byPage := map[string][]call{}
+	// Outside the pages: the other files of an application that calls the API, each call a caller of
+	// the route it reaches.
+	containerOf := map[string]string{}
+	for _, n := range m.Nodes {
+		if n.Dir != "" && n.Kind == core.Application {
+			containerOf[n.Dir] = n.ID
+		}
+	}
+	pageOwn := map[string]bool{}
+	for _, e := range m.Entries {
+		if e.Kind == "page" {
+			for _, file := range own(e.Prov.File) {
+				pageOwn[file] = true
+			}
+		}
+	}
+	callers := map[string][]core.Caller{} // a route → where an application's code outside its pages calls it
 	seen := map[string]bool{}
 	for _, api := range f.APIs {
 		prov, matched := provider(m, api)
@@ -263,6 +280,34 @@ func pageCalls(m *core.Model, f *core.FactSet, componentOf map[string]string) {
 			via := holder.Name
 			if via == "" {
 				via = c.Dir
+			}
+			for _, src := range f.Sources {
+				caller := containerOf[src.App]
+				if caller == "" || !calls[caller+"\x00"+prov] {
+					continue
+				}
+				for _, file := range src.Files {
+					if pageOwn[file.Path] || strings.HasPrefix(file.Path, c.Dir+"/") {
+						continue
+					}
+					for _, imp := range file.Imports {
+						fromClient := imp.How == core.ByPackage && holder.Name != "" && imp.Package == holder.Name ||
+							imp.Target != "" && strings.HasPrefix(imp.Target, c.Dir+"/")
+						if !fromClient {
+							continue
+						}
+						for _, name := range imp.Names {
+							r, ok := route[key(name)]
+							if !ok {
+								continue
+							}
+							if at, called := callAt(file.Path, name); called {
+								callers[r.ID] = append(callers[r.ID], core.Caller{Container: caller, Call: name,
+									Note: "operation " + op[key(name)].ID + ", called through " + via, Prov: at})
+							}
+						}
+					}
+				}
 			}
 			for _, e := range m.Entries {
 				if e.Kind != "page" || !calls[e.Container+"\x00"+prov] {
@@ -327,6 +372,128 @@ func pageCalls(m *core.Model, f *core.FactSet, componentOf map[string]string) {
 		m.Flows = append(m.Flows, flow)
 	}
 	sort.SliceStable(m.Flows, func(i, j int) bool { return m.Flows[i].Entry < m.Flows[j].Entry })
+	for id, cs := range requests(m, f, files, containerOf, calls) {
+		callers[id] = append(callers[id], cs...)
+	}
+	for i, e := range m.Entries {
+		cs := callers[e.ID]
+		if len(cs) == 0 {
+			continue
+		}
+		sort.SliceStable(cs, func(i, j int) bool {
+			a, b := cs[i].Prov, cs[j].Prov
+			if a.File != b.File {
+				return a.File < b.File
+			}
+			return a.Line < b.Line
+		})
+		var kept []core.Caller
+		for _, c := range cs {
+			if len(kept) > 0 && kept[len(kept)-1].Prov == c.Prov {
+				continue
+			}
+			kept = append(kept, c)
+		}
+		if len(kept) > maxCallers {
+			kept = kept[:maxCallers]
+		}
+		m.Entries[i].Callers = kept
+	}
+}
+
+// maxCallers is how many of a route's callers outside the pages are kept, in file order.
+const maxCallers = 10
+
+// requests ties the requests an application's code sends to a path (internal/code/requests.go) to the
+// route of the server whose API it calls that the path and method are: of the routes that end with the
+// path, the shortest. A request whose method is not said is the helper's — options.method || 'POST' —
+// or, when the helper says none, tied only where one route has the path.
+func requests(m *core.Model, f *core.FactSet, files map[string]core.SourceFile, containerOf map[string]string, calls map[string]bool) map[string][]core.Caller {
+	out := map[string][]core.Caller{}
+	routes := map[string][]core.Entry{} // a container → its routes
+	for _, e := range m.Entries {
+		if e.Kind == "http" {
+			routes[e.Container] = append(routes[e.Container], e)
+		}
+	}
+	// sends is the method a helper a file calls by name sends unasked: its own, or one it imports.
+	sends := func(file, name string) string {
+		look := func(path string) string {
+			for _, c := range files[path].Classes {
+				if c.Name != "" {
+					continue
+				}
+				for _, meth := range c.Methods {
+					if meth.Name == name {
+						return meth.Sends
+					}
+				}
+			}
+			return ""
+		}
+		if s := look(file); s != "" {
+			return s
+		}
+		for _, imp := range files[file].Imports {
+			for _, n := range imp.Names {
+				if n == name && imp.Target != "" {
+					return look(imp.Target)
+				}
+			}
+		}
+		return ""
+	}
+	for _, src := range f.Sources {
+		caller := containerOf[src.App]
+		if caller == "" {
+			continue
+		}
+		var providers []string
+		for _, p := range sortedKeys(routes) {
+			if calls[caller+"\x00"+p] {
+				providers = append(providers, p)
+			}
+		}
+		if len(providers) == 0 {
+			continue
+		}
+		for _, file := range src.Files {
+			for _, req := range file.Requests {
+				method, how := req.Method, "its method stated"
+				if method == "" {
+					if method = sends(file.Path, req.Callee); method != "" {
+						how = req.Callee + " sends " + method + " when not told"
+					}
+				}
+				var best []core.Entry
+				for _, p := range providers {
+					for _, e := range routes[p] {
+						if method != "" && e.Method != method {
+							continue
+						}
+						if !routeMatches(e.Method+" "+samePath(e.Path), core.Operation{Method: e.Method, Path: req.Path}) {
+							continue
+						}
+						switch {
+						case len(best) == 0 || len(e.Path) < len(best[0].Path):
+							best = []core.Entry{e}
+						case len(e.Path) == len(best[0].Path):
+							best = append(best, e)
+						}
+					}
+				}
+				if len(best) != 1 {
+					continue // no route, or several it could be
+				}
+				if method == "" {
+					how = "the only route with its path"
+				}
+				out[best[0].ID] = append(out[best[0].ID], core.Caller{Container: caller, Call: req.Callee,
+					Note: "a request to " + req.Path + ", " + how, Prov: req.Prov})
+			}
+		}
+	}
+	return out
 }
 
 // firstPage is where a container's code first declares a page, in entry order.

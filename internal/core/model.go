@@ -334,6 +334,35 @@ type Flow struct {
 	Participants []Participant `json:"participants"`
 	Steps        []Step        `json:"steps"`
 	Cut          bool          `json:"cut,omitempty"`
+	// Exits are where the flow stops early: a thrown error, a return before a method's end — read
+	// from the code, in the methods the flow follows, each at its line. A fact, never the model's.
+	Exits []Exit `json:"exits,omitempty"`
+}
+
+// Caller is one place an application's code calls a route.
+type Caller struct {
+	Container string     `json:"container"`
+	Call      string     `json:"call"` // "uploadRequest", "getAllAlbums"
+	Note      string     `json:"note,omitempty"`
+	Prov      Provenance `json:"provenance"`
+}
+
+// Exit is one way a flow stops early: in a method it follows, a throw, or a return before the
+// method's end, under the conditions the code states around it.
+type Exit struct {
+	// Before is the step it comes before: the number of the flow's steps drawn when it is met.
+	Before int    `json:"before"`
+	At     string `json:"at"` // the participant whose code it is in
+	Depth  int    `json:"depth"`
+	// Fails is set when it ends in an error — a throw, an error returned that the code makes, an
+	// HTTP status of 400 or more — and not when it only returns early.
+	Fails bool `json:"fails,omitempty"`
+	// When is the conditions it is under, as written, joined with &&: !asset, err != nil.
+	When string `json:"when,omitempty"`
+	// What is what it does, as written and shortened: BadRequestException('Not found'),
+	// reject(declined()).
+	What string     `json:"what"`
+	Prov Provenance `json:"provenance"`
 }
 
 // Participant is a lifeline in a flow: a class, a table, a job put on a queue, or a call whose
@@ -348,12 +377,15 @@ type Participant struct {
 
 // Step is one call in a flow, at the line that makes it.
 type Step struct {
-	From  string     `json:"from"`
-	To    string     `json:"to"`
-	Call  string     `json:"call"` // "getAll", "reads"
-	Depth int        `json:"depth"`
-	Note  string     `json:"note,omitempty"`
-	Prov  Provenance `json:"provenance"`
+	From  string `json:"from"`
+	To    string `json:"to"`
+	Call  string `json:"call"` // "getAll", "reads"
+	Depth int    `json:"depth"`
+	Note  string `json:"note,omitempty"`
+	// When is the conditions the call is made under, as the code states them, joined with &&: an
+	// if around it, an else (its condition negated), a switch case, a catch.
+	When string     `json:"when,omitempty"`
+	Prov Provenance `json:"provenance"`
 }
 
 // Access is one component's queries of one table that do one thing: AlbumRepository's that write
@@ -393,8 +425,16 @@ type Entry struct {
 	PrefixProv Provenance `json:"prefix_provenance,omitzero"`
 	// PathNote says how a part of the path was resolved when it was not written out: a constant
 	// resolved by name, or an expression archdoc could not resolve, kept in braces.
-	PathNote string     `json:"path_note,omitempty"`
-	Prov     Provenance `json:"provenance"`
+	PathNote string `json:"path_note,omitempty"`
+	// Callers are where an application's own code calls the route outside its pages — a client's function
+	// in a component, a request a helper sends — each the container, the call and the line; the first
+	// few, in file order.
+	Callers []Caller `json:"callers,omitempty"`
+	// Schedule is when a job runs by itself, as the code declares it: @Cron's expression, River's
+	// periodic interval ("every hour"). Cited at the declaration.
+	Schedule     string     `json:"schedule,omitempty"`
+	ScheduleProv Provenance `json:"schedule_provenance,omitzero"`
+	Prov         Provenance `json:"provenance"`
 	// Func is a Go handler's function, for its flow to start from while the model is derived. Not
 	// part of the model: a flow is what is kept of it.
 	Func string `json:"-"`

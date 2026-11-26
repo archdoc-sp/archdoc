@@ -165,3 +165,44 @@ func TestRuntimeViewSetsAsideWhatEveryFlowTouches(t *testing.T) {
 		t.Errorf("a shared table is not left out of the lines, or a core table one flow writes is:\n%s", out)
 	}
 }
+
+// A flow's forks, told: the steps made under a condition in an opt box, where it stops early as a note
+// over whose code it is — ✕ where it fails — and listed under the flow, failures first. A route no page
+// calls but an application's own code does is started by a person in that application.
+func TestRuntimeViewTellsHowAFlowForks(t *testing.T) {
+	m := shop()
+	for i, e := range m.Entries {
+		if e.ID == "route:api POST /orders" {
+			m.Entries[i].Callers = []core.Caller{{Container: "svc:cli", Call: "fetch", Prov: code("cli/order.ts", 4)}}
+		}
+		if e.ID == "route:api GET /report" {
+			m.Entries[i].Callers = []core.Caller{
+				{Container: "svc:cli", Call: "fetch", Prov: code("cli/report.ts", 3)},
+				{Container: "svc:api", Call: "getReport", Prov: code("web/report.tsx", 7)},
+				{Container: "svc:api", Call: "uploadRequest", Prov: code("web/upload.ts", 9)},
+			}
+		}
+	}
+	for i, f := range m.Flows {
+		if f.Entry != "route:api POST /orders" {
+			continue
+		}
+		m.Flows[i].Steps[2].When = "order.ship"
+		m.Flows[i].Exits = []core.Exit{
+			{Before: 0, At: "Orders", Fails: true, When: "!cart", What: "BadRequestException(`no cart`)", Prov: code("api/orders.ts", 4)},
+			{Before: 2, At: "Orders", When: "order.free", What: "return order", Prov: code("api/orders.ts", 6)},
+		}
+	}
+	out := Arc42(m, fixtureFacts(), Sections(), meta())["06-runtime-view.generated.md"]
+	for _, want := range []string{
+		"- **It fails** — 1 way, read from the code:\n  - when `!cart`: `` BadRequestException(`no cart`) `` — `api/orders.ts:4`",
+		"- **It ends early** — 1 way, read from the code:\n  - when `order.free`: `return order` — `api/orders.ts:6`",
+		"    opt !cart\n    Note over p0: ✕ BadRequestException('no cart')\n    end\n    p0->>p2: reads",
+		"    opt order.ship\n    p0->>p3: queues\n    end",
+		"| GET /report | a person, in `api` — `getReport` (web/report.tsx:7), `uploadRequest` (web/upload.ts:9), and 1 more call |",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("the runtime view does not say %q:\n%s", want, out)
+		}
+	}
+}

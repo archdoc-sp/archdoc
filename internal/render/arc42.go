@@ -380,8 +380,45 @@ func FlowMermaid(f core.Flow) string {
 		}
 		fmt.Fprintf(&b, "    participant %s as %s\n", key, strings.NewReplacer(";", ",", "#", "").Replace(name))
 	}
-	for _, s := range f.Steps {
-		fmt.Fprintf(&b, "    %s->>%s: %s\n", id[s.From], id[s.To], strings.NewReplacer(";", ",", "#", "", ":", " ").Replace(s.Call))
+	// Steps under the same condition share an opt box; where the code stops early, a note over whose
+	// code it is: ✕ when it fails.
+	clean := strings.NewReplacer(";", ",", "#", "", ":", " ", "%%", "%", "`", "'")
+	open := ""
+	under := func(when string) {
+		if when == open {
+			return
+		}
+		if open != "" {
+			b.WriteString("    end\n")
+		}
+		if when != "" {
+			fmt.Fprintf(&b, "    opt %s\n", clean.Replace(when))
+		}
+		open = when
 	}
+	exits := f.Exits
+	stops := func(before int) {
+		for len(exits) > 0 && exits[0].Before <= before {
+			x := exits[0]
+			exits = exits[1:]
+			at, ok := id[x.At]
+			if !ok {
+				continue
+			}
+			under(x.When)
+			mark := "↩ "
+			if x.Fails {
+				mark = "✕ "
+			}
+			fmt.Fprintf(&b, "    Note over %s: %s%s\n", at, mark, clean.Replace(x.What))
+		}
+	}
+	for i, s := range f.Steps {
+		stops(i)
+		under(s.When)
+		fmt.Fprintf(&b, "    %s->>%s: %s\n", id[s.From], id[s.To], clean.Replace(s.Call))
+	}
+	stops(len(f.Steps) + len(f.Exits))
+	under("")
 	return b.String()
 }

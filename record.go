@@ -28,14 +28,16 @@ import (
 // is built from it anywhere else, by any archdoc that reads its format, with no checkout.
 //
 // What it carries of the code itself is names, paths and line numbers, and short excerpts the
-// model cites as written — a docstring's first line, an option's value, a manifest's description —
-// each bounded to MaxExcerpt characters. No file's contents, and no function's body.
+// model cites as written — a docstring's first line, an option's value, a manifest's description;
+// and a flow's forks, shortened to 80 characters: the condition a call is made under, what is thrown
+// or returned where it stops early (format 2) — each bounded to MaxExcerpt characters. No file's
+// contents, and no function's body.
 
 // RecordFormat is the shape of a record this archdoc writes. It changes whenever the model's JSON
 // does (TestModelShapeIsPinned); MinRecordFormat is the oldest this archdoc still reads. A change
 // that only adds fields keeps the minimum; one that renames or removes raises it.
 const (
-	RecordFormat    = 1
+	RecordFormat    = 2
 	MinRecordFormat = 1
 )
 

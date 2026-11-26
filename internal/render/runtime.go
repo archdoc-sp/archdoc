@@ -41,6 +41,7 @@ type runtimeIndex struct {
 	flowOf   map[string]core.Flow
 	queuedBy map[string][]string // a job's entry → the entries whose own flow queues it
 	pagesOf  map[string][]string // a route's entry → the pages that call it
+	uis      map[string]bool     // the containers with pages: what a person uses
 	// sharedW and sharedR are the tables nearly every flow writes, or reads — a session kept fresh on
 	// each request, a permission checked on each — and how many flows do: a quarter of the flows that
 	// start something, and at least sharedFrom. Each is left out of that half of each flow's lines and
@@ -54,9 +55,12 @@ type runtimeIndex struct {
 const sharedFrom = 4
 
 func indexRuntime(m core.Model) runtimeIndex {
-	x := runtimeIndex{entries: map[string]core.Entry{}, flowOf: map[string]core.Flow{}, queuedBy: map[string][]string{}, pagesOf: map[string][]string{}}
+	x := runtimeIndex{entries: map[string]core.Entry{}, flowOf: map[string]core.Flow{}, queuedBy: map[string][]string{}, pagesOf: map[string][]string{}, uis: map[string]bool{}}
 	for _, e := range m.Entries {
 		x.entries[e.ID] = e
+		if e.Kind == "page" {
+			x.uis[e.Container] = true
+		}
 	}
 	for _, f := range m.Flows {
 		x.flowOf[f.Entry] = f
@@ -225,8 +229,11 @@ func (x runtimeIndex) start(e core.Entry) (string, int) {
 	case "command":
 		return "someone at a terminal", 0
 	case "job":
+		if e.Schedule != "" {
+			return "a schedule — " + e.Schedule, 2
+		}
 		if when, ok := strings.CutPrefix(e.PathNote, "scheduled: "); ok {
-			return "a schedule — " + when, 2
+			return "a schedule — " + when, 2 // a record of format 1, before entries carried it
 		}
 		if by := x.queuedBy[e.ID]; len(by) > 0 {
 			return "another flow, which queues it — " + x.names(by, 3), 2
@@ -235,6 +242,34 @@ func (x runtimeIndex) start(e core.Entry) (string, int) {
 	}
 	if pages := x.pagesOf[e.ID]; len(pages) > 0 {
 		return "a person, from " + x.names(pages, 3), 0
+	}
+	if len(e.Callers) > 0 {
+		// Called by an application's own code, outside its pages: a person in it, where it has pages.
+		// The application named is one with pages, where there is one; its own calls are listed.
+		callers := append([]core.Caller(nil), e.Callers...)
+		sort.SliceStable(callers, func(i, j int) bool { return x.uis[callers[i].Container] && !x.uis[callers[j].Container] })
+		app := callers[0].Container
+		var where []string
+		others := 0
+		for _, c := range callers {
+			switch {
+			case c.Container != app:
+				others++
+			case len(where) < 2:
+				where = append(where, fmt.Sprintf("`%s` (%s:%d)", c.Call, c.Prov.File, c.Prov.Line))
+			default:
+				others++
+			}
+		}
+		_, name, _ := strings.Cut(app, ":")
+		said := strings.Join(where, ", ")
+		if others > 0 {
+			said += fmt.Sprintf(", and %d more %s", others, plural(others, "call", "calls"))
+		}
+		if x.uis[app] {
+			return "a person, in `" + name + "` — " + said, 0
+		}
+		return "the code of `" + name + "` — " + said, 1
 	}
 	return "a request", 1
 }
@@ -396,7 +431,10 @@ func runtimeFromCode(m core.Model) string {
 		b.WriteString("table it only reads once. A flow that writes a table itself comes before one that only sets off\n")
 		b.WriteString("jobs, and one a person starts before one a request or a schedule starts, when they add the same.\n")
 		b.WriteString("Every flow is a line in [Every flow](#every-flow), at the end.\n")
-		b.WriteString("What a flow cannot see — how it fails, a call whose target only a run decides — is not drawn.\n")
+		b.WriteString("How a flow forks is read from the code too: a step made only under a condition sits in an `opt`\n")
+		b.WriteString("box with the condition as written, and where the code stops early a note says what it does — ✕\n")
+		b.WriteString("where it fails: a throw, an error it makes, an HTTP status of 400 or more. An error only handed on\n")
+		b.WriteString("is not a fork of its own. A call whose target only a run decides is not drawn.\n")
 	}
 	if len(x.sharedW)+len(x.sharedR) > 0 {
 		said := func(m map[string]int) string {
@@ -477,6 +515,7 @@ func (x runtimeIndex) tellFlow(b *strings.Builder, c candidate, drawn map[string
 	if len(all) > 1 || len(bg) > 0 {
 		fmt.Fprintf(b, "- **In all** it %s.\n", list(all))
 	}
+	stopsEarly(b, f)
 	b.WriteString("\n")
 
 	b.WriteString(fence(FlowMermaid(f)))
@@ -501,6 +540,49 @@ func (x runtimeIndex) tellFlow(b *strings.Builder, c candidate, drawn map[string
 	if len(already) > 0 {
 		fmt.Fprintf(b, "\nDrawn above: %s.\n", list(already))
 	}
+}
+
+// shownStops is how many of each kind of early stop a flow's lines list; the diagram draws them all.
+const shownStops = 6
+
+// stopsEarly lists where a flow stops early, read from the code: how it fails, then how it ends early.
+func stopsEarly(b *strings.Builder, f core.Flow) {
+	var fails, ends []core.Exit
+	for _, x := range f.Exits {
+		if x.Fails {
+			fails = append(fails, x)
+		} else {
+			ends = append(ends, x)
+		}
+	}
+	say := func(label string, xs []core.Exit) {
+		if len(xs) == 0 {
+			return
+		}
+		fmt.Fprintf(b, "- **%s** — %d %s, read from the code:\n", label, len(xs), plural(len(xs), "way", "ways"))
+		for i, x := range xs {
+			if i == shownStops {
+				fmt.Fprintf(b, "  - and %d more, in the diagram.\n", len(xs)-shownStops)
+				break
+			}
+			if x.When != "" {
+				fmt.Fprintf(b, "  - when %s: %s — `%s`\n", codeSpan(x.When), codeSpan(x.What), x.Prov)
+			} else {
+				fmt.Fprintf(b, "  - %s — `%s`\n", codeSpan(x.What), x.Prov)
+			}
+		}
+	}
+	say("It fails", fails)
+	say("It ends early", ends)
+}
+
+// codeSpan is code as Markdown shows it inline: in backticks, or in two with spaces when it holds one
+// itself — a template string's.
+func codeSpan(s string) string {
+	if strings.Contains(s, "`") {
+		return "`` " + s + " ``"
+	}
+	return "`" + s + "`"
 }
 
 // unfollowed are the jobs a flow queues that no program here handles.

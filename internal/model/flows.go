@@ -26,6 +26,10 @@ import (
 // It stops at a fixed depth and length, and says when it did. A command a class runs is followed the
 // same way, from its run method. A page has no handler method: its flow is what it calls through a
 // generated client (pageCalls, api.go).
+//
+// Its forks come with it (internal/code/forks.go): each step the conditions it is made under, and each
+// method it follows where it stops early — a throw, a return under a branch — as the flow's exits, at the
+// step they come before. A helper taken back for leading nowhere leaves its failures to the caller.
 
 const (
 	flowDepth = 4
@@ -235,6 +239,25 @@ func follow(e core.Entry, classes map[string]classAt, files map[string]core.Sour
 		flow.Steps = append(flow.Steps, s)
 		return true
 	}
+	// exit records where a method it follows stops early; met keeps each once.
+	met := map[core.Provenance]bool{}
+	exit := func(self string, m core.Method, st core.Stop, depth int) {
+		if met[st.Prov] {
+			return
+		}
+		met[st.Prov] = true
+		flow.Exits = append(flow.Exits, core.Exit{Before: len(flow.Steps), At: self, Depth: depth, Fails: st.Fails,
+			When: core.WhenAt(m.Branches, st.Prov), What: st.What, Prov: st.Prov})
+	}
+	// undo takes back the steps from mark, when what they reach leads nowhere: their exits that fail
+	// stay, as the caller's — how a helper fails is how the call fails — and the rest go.
+	undo := func(mark, exits int, was bool, self string, depth int) {
+		for _, s := range flow.Steps[mark:] {
+			delete(repeated, core.Step{From: s.From, To: s.To, Call: s.Call, Depth: s.Depth})
+		}
+		flow.Steps, flow.Cut = flow.Steps[:mark], was
+		flow.Exits = keepFailing(flow.Exits, exits, mark, self, depth)
+	}
 
 	// method finds a method in a class or the classes it extends, and the class that declares it.
 	var method func(cls, name string, depth int) (classAt, core.Method, bool)
@@ -359,6 +382,7 @@ func follow(e core.Entry, classes map[string]classAt, files map[string]core.Sour
 			return true
 		}
 		visited[key] = true
+		when := func(p core.Provenance) string { return core.WhenAt(m.Branches, p) }
 
 		type act struct {
 			line int
@@ -378,9 +402,9 @@ func follow(e core.Entry, classes map[string]classAt, files map[string]core.Sour
 					if !ok || depth+1 >= flowDepth {
 						return true
 					}
-					mark, was := len(flow.Steps), flow.Cut
+					mark, exits, was := len(flow.Steps), len(flow.Exits), flow.Cut
 					meet(module(target))
-					if !step(core.Step{From: self, To: target, Call: inv.Method, Depth: depth, Prov: inv.Prov}) {
+					if !step(core.Step{From: self, To: target, Call: inv.Method, Depth: depth, When: when(inv.Prov), Prov: inv.Prov}) {
 						return false
 					}
 					if len(flow.Steps) == mark {
@@ -388,10 +412,7 @@ func follow(e core.Entry, classes map[string]classAt, files map[string]core.Sour
 					}
 					more := visit(target, "", target, next, depth+1)
 					if !leads(flow.Steps[mark+1:], known) {
-						for _, s := range flow.Steps[mark:] {
-							delete(repeated, core.Step{From: s.From, To: s.To, Call: s.Call, Depth: s.Depth})
-						}
-						flow.Steps, flow.Cut = flow.Steps[:mark], was
+						undo(mark, exits, was, self, depth)
 						return true
 					}
 					return more
@@ -408,7 +429,7 @@ func follow(e core.Entry, classes map[string]classAt, files map[string]core.Sour
 						}
 						meet(class(h.class))
 						if !step(core.Step{From: self, To: h.class, Call: h.method, Depth: depth,
-							Note: "on the event " + h.event + ", matched by name", Prov: inv.Prov}) {
+							Note: "on the event " + h.event + ", matched by name", When: when(inv.Prov), Prov: inv.Prov}) {
 							return false
 						}
 						if depth+1 >= flowDepth {
@@ -433,8 +454,8 @@ func follow(e core.Entry, classes map[string]classAt, files map[string]core.Sour
 					return true // a library's method, or a field whose type is not in this code
 				}
 				meet(class(target))
-				mark, was := len(flow.Steps), flow.Cut
-				if !step(core.Step{From: self, To: to, Call: inv.Method, Depth: depth, Prov: inv.Prov}) {
+				mark, exits, was := len(flow.Steps), len(flow.Exits), flow.Cut
+				if !step(core.Step{From: self, To: to, Call: inv.Method, Depth: depth, When: when(inv.Prov), Prov: inv.Prov}) {
 					return false
 				}
 				if depth+1 >= flowDepth {
@@ -450,10 +471,7 @@ func follow(e core.Entry, classes map[string]classAt, files map[string]core.Sour
 				more := visit(to, target, found.file, next, depth+1)
 				if more && inv.Object == "" && len(flow.Steps) > mark && !leadsOut(flow.Steps[mark+1:], to) {
 					// A call on itself that only shapes data — this.parseFloat(…) — is not a step.
-					for _, s := range flow.Steps[mark:] {
-						delete(repeated, core.Step{From: s.From, To: s.To, Call: s.Call, Depth: s.Depth})
-					}
-					flow.Steps, flow.Cut = flow.Steps[:mark], was
+					undo(mark, exits, was, self, depth)
 				}
 				return more
 			}})
@@ -463,7 +481,7 @@ func follow(e core.Entry, classes map[string]classAt, files map[string]core.Sour
 			acts = append(acts, act{q.Prov.Line, func() bool {
 				p := core.Participant{ID: "table:" + q.Table, Name: q.Table, Kind: "table", Element: table(q.Table)}
 				meet(p)
-				return step(core.Step{From: self, To: p.ID, Call: q.Op, Depth: depth, Prov: q.Prov})
+				return step(core.Step{From: self, To: p.ID, Call: q.Op, Depth: depth, When: when(q.Prov), Prov: q.Prov})
 			}})
 		}
 		for _, n := range m.Named {
@@ -480,7 +498,7 @@ func follow(e core.Entry, classes map[string]classAt, files map[string]core.Sour
 				p := core.Participant{ID: "job:" + name, Name: name, Kind: "job", Element: job.ID}
 				meet(p)
 				return step(core.Step{From: self, To: p.ID, Call: "queues", Depth: depth,
-					Note: "handled later by " + job.Handler + ", a flow of its own", Prov: n.Prov})
+					Note: "handled later by " + job.Handler + ", a flow of its own", When: when(n.Prov), Prov: n.Prov})
 			}})
 		}
 		for _, c := range files[file].Calls {
@@ -491,7 +509,14 @@ func follow(e core.Entry, classes map[string]classAt, files map[string]core.Sour
 			acts = append(acts, act{c.Prov.Line, func() bool {
 				meet(core.Participant{ID: "unresolved", Name: "an address computed at run time", Kind: "unresolved"})
 				return step(core.Step{From: self, To: "unresolved", Call: c.Callee, Depth: depth,
-					Note: c.Callee + "(" + c.Target + ")", Prov: c.Prov})
+					Note: c.Callee + "(" + c.Target + ")", When: when(c.Prov), Prov: c.Prov})
+			}})
+		}
+		for _, st := range m.Exits {
+			st := st
+			acts = append(acts, act{st.Prov.Line, func() bool {
+				exit(self, m, st, depth)
+				return true
 			}})
 		}
 		sort.SliceStable(acts, func(i, j int) bool { return acts[i].line < acts[j].line })
@@ -563,6 +588,10 @@ func follow(e core.Entry, classes map[string]classAt, files map[string]core.Sour
 	visit(handlerClass, handlerClass, at.file, m, 0)
 	if flow.Cut {
 		handOffs(handlerClass, m)
+		// How the handler itself stops, past the cut: what a person meets first.
+		for _, st := range m.Exits {
+			exit(handlerClass, m, st, 0)
+		}
 	}
 
 	// The lifelines are the participants the kept steps name, in the order they first appear.
@@ -579,6 +608,19 @@ func follow(e core.Entry, classes map[string]classAt, files map[string]core.Sour
 		add(s.To)
 	}
 	return flow
+}
+
+// keepFailing takes back the exits from the index from, met under steps taken back to mark: those that
+// fail stay, as the exits of the caller self at depth.
+func keepFailing(exits []core.Exit, from, mark int, self string, depth int) []core.Exit {
+	kept := exits[:from]
+	for _, x := range exits[from:] {
+		if x.Fails {
+			x.At, x.Depth, x.Before = self, depth, mark
+			kept = append(kept, x)
+		}
+	}
+	return kept
 }
 
 // leads reports whether steps reach beyond helper functions: a table, a call that leaves, a class,

@@ -17,7 +17,20 @@ import (
 // another part is a step. A call within a part — a helper of the same package — is kept only if it
 // leads somewhere beyond it: a table, a job, a request, another part. A table is kept where the container declares it, when it
 // declares any: SQL names columns and functions in places a table could stand. A job another
-// program works is still a step, and says which.
+// program works is still a step, and says which. Past the forty-step cut the walk goes on,
+// keeping only what leads somewhere — a table changed, a job queued, a request out — up to flowPast more.
+// Forks and exits are read as TypeScript's are (flows.go).
+
+// What a step does to the flow: drawn; again, the same step already drawn; over, past the cut and not
+// kept.
+const (
+	drawn = iota
+	again
+	over
+)
+
+// flowPast is how many steps that lead somewhere a Go flow keeps past its cut.
+const flowPast = 20
 
 func goFlows(m *core.Model, src core.Source, container string, componentOf map[string]string, hasTables bool, table func(string) string) []core.Flow {
 	componentOf = componentsFor(src, container, componentOf) // a shared package is a part of each program
@@ -115,26 +128,45 @@ func (g goFollower) follow(e core.Entry) core.Flow {
 	repeated := map[stepKey]bool{}
 	parents := map[int]int{} // a step → the step it is made under, -1 at the top
 	meet := func(p core.Participant) { known[p.ID] = p }
-	step := func(s core.Step, parent int) bool {
+	// Past the cut the walk goes on, keeping only what leads somewhere — a table changed, a job queued, a
+	// request that leaves — up to flowPast more: where a flow leads matters more than the reads on the way.
+	past := 0
+	step := func(s core.Step, parent int) int {
 		key := stepKey{core.Step{From: s.From, To: s.To, Call: s.Call, Depth: s.Depth}, parent}
 		if repeated[key] {
-			return true
+			return again
+		}
+		if len(flow.Steps) >= flowSteps+past {
+			flow.Cut = true
+			leads := s.Call == "writes" || s.Call == "updates" || s.Call == "deletes" || s.Call == "queues" || s.To == "unresolved"
+			if !leads || past == flowPast {
+				return over
+			}
+			past++
+			s.Note = strings.TrimPrefix(s.Note+"; kept past the cut", "; ")
 		}
 		repeated[key] = true
-		if len(flow.Steps) == flowSteps {
-			flow.Cut = true
-			return false
-		}
 		parents[len(flow.Steps)] = parent
 		flow.Steps = append(flow.Steps, s)
-		return true
+		return drawn
 	}
-	drop := func(mark int, was bool) {
+	// exit records where a function it follows stops early, each once; past the cut, only the entry's own.
+	met := map[core.Provenance]bool{}
+	exit := func(self string, fn core.Func, st core.Stop, depth int) {
+		if met[st.Prov] || flow.Cut && depth > 0 {
+			return
+		}
+		met[st.Prov] = true
+		flow.Exits = append(flow.Exits, core.Exit{Before: len(flow.Steps), At: self, Depth: depth, Fails: st.Fails,
+			When: core.WhenAt(fn.Branches, st.Prov), What: st.What, Prov: st.Prov})
+	}
+	drop := func(mark, exits int, was bool, self string, depth int) {
 		for i, s := range flow.Steps[mark:] {
 			delete(repeated, stepKey{core.Step{From: s.From, To: s.To, Call: s.Call, Depth: s.Depth}, parents[mark+i]})
 			delete(parents, mark+i)
 		}
 		flow.Steps, flow.Cut = flow.Steps[:mark], was
+		flow.Exits = keepFailing(flow.Exits, exits, mark, self, depth)
 	}
 
 	var visit func(key string, depth, parent int) bool
@@ -146,6 +178,7 @@ func (g goFollower) follow(e core.Entry) core.Flow {
 		visited[key] = true
 		self := g.lifeline(key)
 		meet(self)
+		when := func(p core.Provenance) string { return core.WhenAt(fn.Branches, p) }
 
 		type act struct {
 			line int
@@ -160,24 +193,27 @@ func (g goFollower) follow(e core.Entry) core.Flow {
 			acts = append(acts, act{c.Prov.Line, func() bool {
 				to := g.lifeline(c.To)
 				meet(to)
-				mark, was := len(flow.Steps), flow.Cut
-				if !step(core.Step{From: self.ID, To: to.ID, Call: callName(c.To), Depth: depth, Prov: c.Prov}, parent) {
-					return false
-				}
-				if len(flow.Steps) == mark {
+				mark, exits, was := len(flow.Steps), len(flow.Exits), flow.Cut
+				switch step(core.Step{From: self.ID, To: to.ID, Call: callName(c.To), Depth: depth, When: when(c.Prov), Prov: c.Prov}, parent) {
+				case again:
 					return true // the same call, already drawn from here
+				case over:
+					if depth+1 < flowDepth {
+						visit(c.To, depth+1, parent) // not drawn; what it leads to may be
+					}
+					return true
 				}
 				if depth+1 >= flowDepth {
 					if to.Component == self.Component {
-						drop(mark, was) // a helper of its own part, too deep to follow: not a step
+						drop(mark, exits, was, self.ID, depth) // a helper of its own part, too deep to follow: not a step
 					} else {
 						flow.Cut = true
 					}
 					return true
 				}
 				more := visit(c.To, depth+1, mark)
-				if more && to.Component == self.Component && !g.beyond(flow.Steps[mark+1:], self.Component, known) {
-					drop(mark, was) // a helper of its own part that leads nowhere beyond it
+				if more && len(flow.Steps) > mark && to.Component == self.Component && !g.beyond(flow.Steps[mark+1:], self.Component, known) {
+					drop(mark, exits, was, self.ID, depth) // a helper of its own part that leads nowhere beyond it
 				}
 				return more
 			}})
@@ -190,7 +226,8 @@ func (g goFollower) follow(e core.Entry) core.Flow {
 			acts = append(acts, act{q.Prov.Line, func() bool {
 				p := core.Participant{ID: "table:" + q.Table, Name: q.Table, Kind: "table", Element: g.table(q.Table)}
 				meet(p)
-				return step(core.Step{From: self.ID, To: p.ID, Call: q.Op, Depth: depth, Prov: q.Prov}, parent)
+				step(core.Step{From: self.ID, To: p.ID, Call: q.Op, Depth: depth, When: when(q.Prov), Prov: q.Prov}, parent)
+				return true
 			}})
 		}
 		for _, q := range fn.Queues {
@@ -207,7 +244,8 @@ func (g goFollower) follow(e core.Entry) core.Flow {
 					}
 				}
 				meet(p)
-				return step(core.Step{From: self.ID, To: p.ID, Call: "queues", Depth: depth, Note: note, Prov: q.Prov}, parent)
+				step(core.Step{From: self.ID, To: p.ID, Call: "queues", Depth: depth, Note: note, When: when(q.Prov), Prov: q.Prov}, parent)
+				return true
 			}})
 		}
 		for _, c := range g.calls[fn.Prov.File] {
@@ -217,8 +255,16 @@ func (g goFollower) follow(e core.Entry) core.Flow {
 			}
 			acts = append(acts, act{c.Prov.Line, func() bool {
 				meet(core.Participant{ID: "unresolved", Name: "an address computed at run time", Kind: "unresolved"})
-				return step(core.Step{From: self.ID, To: "unresolved", Call: c.Callee, Depth: depth,
-					Note: c.Callee + "(" + c.Target + ")", Prov: c.Prov}, parent)
+				step(core.Step{From: self.ID, To: "unresolved", Call: c.Callee, Depth: depth,
+					Note: c.Callee + "(" + c.Target + ")", When: when(c.Prov), Prov: c.Prov}, parent)
+				return true
+			}})
+		}
+		for _, st := range fn.Exits {
+			st := st
+			acts = append(acts, act{st.Prov.Line, func() bool {
+				exit(self.ID, fn, st, depth)
+				return true
 			}})
 		}
 		sort.SliceStable(acts, func(i, j int) bool { return acts[i].line < acts[j].line })
