@@ -21,6 +21,7 @@ import { Usage } from './screens/usage/Usage'
 import { OneChange } from './screens/change/OneChange'
 import { useSeen } from './shell/seen'
 import { Overview } from './screens/Overview'
+import { Whole } from './screens/overview/Whole'
 import { Features } from './screens/Features'
 import { Component } from './screens/Component'
 import { Dependencies } from './screens/Dependencies'
@@ -158,7 +159,7 @@ function Shell() {
           {navOpen && <div className="nav-scrim" onClick={() => setNavOpen(false)} />}
           <div className="main-col">
           <NoticeBand summary={s} />
-          <main className={`shell-main ${canvas || ['part', 'about', 'written', 'change'].includes(route.screen) ? 'full' : 'page'}`}>
+          <main className={`shell-main ${canvas || ['part', 'about', 'written', 'change', 'overview'].includes(route.screen) ? 'full' : 'page'}`}>
             {unknownPath ? (
               <Gone kind="page" address={unknownPath} go={go} />
             ) : versionGone ? (
@@ -172,6 +173,7 @@ function Shell() {
                     <Overview summary={s} versions={versions.data ?? []} version={version} go={go} coverage={coverage.data} seen={seen} />
                   ))}
                 {route.screen === 'review' && <Review it={it} missing={explained.missing} version={version} go={go} />}
+                {route.screen === 'overview' && <Whole version={version} go={go} />}
                 {canvas && route.level?.startsWith('dynamic:') && <Dynamic it={it} missing={explained.missing} route={route} summary={s} version={version} go={go} />}
                 {canvas && !route.level?.startsWith('dynamic:') && (
                   <Explorer version={version} versions={versions.data ?? []} route={route} go={go} editable={can.edit} views={views.data?.views ?? []} onViewsChanged={() => setViewsKey((k) => k + 1)} onNames={setPartNames} interpretation={it} />

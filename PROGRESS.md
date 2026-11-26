@@ -402,7 +402,7 @@ read; each gap is fixed here first, because the C4 views share it.
 | Step | What | Status |
 |---|---|---|
 | 1 | The engine draws it: `docs/architecture/overview.svg`. Zones are where things run — the Compose project, a network with no way out inside it (a proxy on it and another drawn across its border), this machine for what nothing else places; an application run in the Dev Container is on its service's networks, and a web app whose dev server forwards to this machine runs beside what it reaches. Placed by archdoc, callers left of what they call; Graphviz routes the arrows at right angles. Outside services one box per provider, one per family of several (Git, AI models, Email). Boxes: logos (Simple Icons, embedded), name, technology, host and port; arrows: a chip with the protocol and port; a call through a proxy drawn through it. Tools kept under docs/, examples/, tests/ and parts with no arrow left out | ✓ |
-| 2 | In the app: the overview as a view, drawn from the same layout | · |
+| 2 | In the app: **Overview**, first under How it's built (platform-surface §17.3) — not C4, so apart from Architecture. The app draws the engine's layout from `/api/overview` (with the logos it uses), on the paper-white canvas, with its title, key and one sentence; Fit and 100%; Download as SVG and PNG; a box that is a part opens One part. Exported with the published site, so the hosted place has it too | ✓ |
 | 3 | What only a person can say: a part marked optional or temporary in `rules.yaml`, shown as a tag | · |
 
 ### Superseded — do not implement as written

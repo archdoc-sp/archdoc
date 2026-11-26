@@ -13,6 +13,9 @@ const read = (href: string) => {
 
 const views: [Route, string][] = [
   [{ screen: 'home' }, '/home'],
+  // The overview: the whole system by where it runs, a section of its own (26 Nov).
+  [{ screen: 'overview' }, '/overview'],
+  [{ screen: 'overview', v: 3 }, '/overview?v=3'],
   [{ screen: 'architecture', level: 'context' }, '/architecture/context'],
   [{ screen: 'architecture', level: 'deployment' }, '/architecture/deployment'],
   [{ screen: 'architecture', level: 'container', look: 'classic' }, '/architecture/containers?look=classic'],
@@ -82,7 +85,7 @@ test('the bare address is Home', () => {
 })
 
 test('an address no page lives at is none', () => {
-  for (const path of ['/map', '/overview', '/does', '/architecture/elsewhere', '/architecture/part/svc%3Aredis', '/architecture/part/svc%3Aredis/breaks', '/data/nothing', '/not-built-yet', '/usage/jobs/svc%3Ax', '/usage/api', '/changes/x/w0', '/changes/0/w0', '/architecture/deployment/x']) {
+  for (const path of ['/map', '/overview/x', '/does', '/architecture/elsewhere', '/architecture/part/svc%3Aredis', '/architecture/part/svc%3Aredis/breaks', '/data/nothing', '/not-built-yet', '/usage/jobs/svc%3Ax', '/usage/api', '/changes/x/w0', '/changes/0/w0', '/architecture/deployment/x']) {
     assert.equal(routeAt(path, {}), undefined, path)
   }
 })

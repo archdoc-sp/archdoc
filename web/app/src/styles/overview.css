@@ -1,0 +1,176 @@
+/*
+ * The overview (screens/overview/Whole.tsx): the engine's drawing, drawn by the app. A diagram, so its
+ * canvas stays paper-white in both themes and its colours are the diagram tokens, never the chrome's —
+ * the same picture as the file Download saves.
+ */
+
+.whole {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 20px 24px;
+  min-height: 0;
+}
+
+.whole-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.whole-canvas {
+  background: #ffffff;
+  border: 1px solid var(--rule-soft);
+  border-radius: var(--radius-box);
+  padding: 16px;
+  overflow: auto;
+}
+
+.whole-svg {
+  display: block;
+  margin: 0 auto;
+  height: auto;
+}
+
+/* Zones: where things run. */
+.whole-zone rect {
+  fill: #f7f9f8;
+  stroke: #b9c2bf;
+  stroke-width: 1.2;
+  stroke-dasharray: 6 4;
+}
+.whole-zone.closed rect {
+  fill: #eef2f1;
+  stroke: #9aa6a3;
+}
+.whole-zone-label {
+  font: 600 13px var(--font-sans);
+  fill: var(--canvas-muted);
+}
+.whole-zone-note {
+  font: 400 11px var(--font-mono);
+  fill: #7e8886;
+}
+.whole-glyph {
+  fill: none;
+  stroke: var(--canvas-muted);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Arrows and their chips. */
+.whole-arrow {
+  fill: none;
+  stroke: #6b7775;
+  stroke-width: 1.4;
+}
+.whole-head {
+  fill: #6b7775;
+}
+.whole-chip rect {
+  fill: #ffffff;
+  stroke: #c8cfcd;
+  stroke-width: 1;
+}
+.whole-chip text {
+  font: 500 11px var(--font-mono);
+  fill: var(--canvas-ink);
+}
+
+/* Boxes: kind is hue — a tinted fill, a cap in the stroke colour. */
+.whole-box > rect {
+  stroke-width: 1.2;
+}
+.whole-box.container > rect,
+.whole-box.proxy > rect {
+  fill: var(--k-slate-fill);
+  stroke: var(--k-slate);
+}
+.whole-box.store > rect {
+  fill: var(--k-teal-fill);
+  stroke: var(--k-teal);
+}
+.whole-box.external > rect {
+  fill: var(--k-violet-fill);
+  stroke: var(--k-violet);
+  stroke-dasharray: 5 3;
+}
+.whole-box.person > rect {
+  fill: var(--k-green-fill);
+  stroke: var(--k-green);
+}
+.whole-box.container .whole-cap,
+.whole-box.proxy .whole-cap {
+  fill: var(--k-slate);
+  stroke: none;
+}
+.whole-box.store .whole-cap {
+  fill: var(--k-teal);
+  stroke: none;
+}
+.whole-box.external .whole-cap {
+  fill: var(--k-violet);
+  stroke: none;
+  stroke-dasharray: none;
+}
+.whole-box.container .whole-glyph,
+.whole-box.proxy .whole-glyph {
+  stroke: var(--k-slate);
+}
+.whole-box.store .whole-glyph {
+  stroke: var(--k-teal);
+}
+.whole-box.external .whole-glyph {
+  stroke: var(--k-violet);
+}
+.whole-box.person .whole-glyph {
+  stroke: var(--k-green);
+}
+
+.whole-name {
+  font: 600 14px var(--font-sans);
+  fill: var(--k-slate-ink);
+}
+.whole-box.store .whole-name {
+  fill: var(--k-teal-ink);
+}
+.whole-box.external .whole-name {
+  fill: var(--k-violet-ink);
+}
+.whole-box.person .whole-name {
+  fill: var(--k-green-ink);
+}
+.whole-tech {
+  font: 400 12px var(--font-sans);
+  fill: var(--canvas-muted);
+}
+.whole-host {
+  font: 400 11px var(--font-mono);
+  fill: #5a6664;
+}
+
+/* A box that is a part opens it: the hand, and the outline selection uses. */
+.whole-box.opens {
+  cursor: pointer;
+}
+.whole-box.opens:hover > rect:first-of-type,
+.whole-box.opens:focus-visible > rect:first-of-type {
+  stroke: var(--canvas-accent);
+  stroke-width: 2;
+}
+.whole-box.opens:focus {
+  outline: none;
+}
+
+/* The key's chip, as the drawing shows one. */
+.whole-chip-key {
+  margin-left: 6px;
+  padding: 1px 8px;
+  border: 1px solid #c8cfcd;
+  border-radius: 10px;
+  background: #ffffff;
+  font: 500 11px var(--font-mono);
+  color: var(--canvas-ink);
+}

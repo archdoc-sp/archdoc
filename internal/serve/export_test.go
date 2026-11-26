@@ -17,6 +17,8 @@ func TestStaticNames(t *testing.T) {
 		"/api/scene?view=container&version=3": "data/scene@version=3,view=container.json",
 		"/api/scene?version=3&view=container": "data/scene@version=3,view=container.json",
 		"/api/svg?view=context":               "data/svg@view=context.svg",
+		"/api/overview":                       "data/overview.json",
+		"/api/overview?format=svg":            "data/overview@format=svg.svg",
 		"/api/docs/index.generated.md":        "data/docs/index.generated.md",
 		"/api/diff?from=1&to=2":               "data/diff@from=1,to=2.json",
 		// A component view's name holds an element ID, escaped as the query carries it.

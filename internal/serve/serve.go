@@ -86,6 +86,7 @@ func newServer(root, history string, up Updater) *Server {
 	s.mux.HandleFunc("GET /api/versions", s.versions)
 	s.mux.HandleFunc("GET /api/model", s.model)
 	s.mux.HandleFunc("GET /api/svg", s.svg)
+	s.mux.HandleFunc("GET /api/overview", s.overview)
 	s.mux.HandleFunc("GET /api/export", s.export)
 	s.mux.HandleFunc("GET /api/breaks", s.breaks)
 	s.mux.HandleFunc("GET /api/scene", s.scene)
@@ -327,6 +328,7 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 	out["counts"], out["kinds"] = counts, orEmpty(kinds)
 	out["dataflow"] = render.HasDataFlow(latest.Model)
 	out["deployment"] = render.HasDeployment(latest.Model)
+	out["overview"] = render.HasOverview(latest.Model)
 	send(w, out)
 }
 
@@ -430,6 +432,32 @@ func (s *Server) scene(w http.ResponseWriter, r *http.Request) {
 		"arrangement": map[string]any{"file": arrange.Dir + "/" + arrange.LayoutFile, "hash": hash,
 			"placed": rep.Placed, "new": rep.New, "stale": rep.Stale},
 	})
+}
+
+// overview is the whole system in one picture (render.OverviewLayout), laid out for the app to draw —
+// with the logos its boxes carry, so the app holds none of its own — or, with format=svg, as the
+// figure a person keeps: the one generate commits.
+func (s *Server) overview(w http.ResponseWriter, r *http.Request) {
+	v, err := s.version(r, "version")
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if !render.HasOverview(v.Model) {
+		notFound(w, "no overview: nothing in this version runs")
+		return
+	}
+	d, err := render.OverviewLayout(r.Context(), v.Model)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if r.URL.Query().Get("format") == "svg" {
+		w.Header().Set("Content-Type", "image/svg+xml; charset=utf-8")
+		w.Write([]byte(render.OverviewSVG(v.Model, d)))
+		return
+	}
+	send(w, map[string]any{"version": v.ID, "title": "Overview of " + v.Model.Name, "drawing": d, "marks": render.MarksOf(d)})
 }
 
 // svg draws a view exactly as the committed SVG draws it — the export of the same scene.

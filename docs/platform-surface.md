@@ -1627,13 +1627,14 @@ Three consequences for the design:
 
 ### 17.3 Navigation
 
-**The side menu: nine entries in four groups.** Single words, an icon each; hovering an entry gives its
+**The side menu: ten entries in four groups.** Single words, an icon each; hovering an entry gives its
 question. The menu narrows to its icons, and the group labels become separators.
 
 | Group | Entry | Its question | Holds |
 |---|---|---|---|
 | — | **Home** | What is this, and what is new? | The story on a first visit; what changed on a return visit |
-| How it's built | **Architecture** | How is it put together? | The C4 diagrams, and nothing else (§17.4) |
+| How it's built | **Overview** | Where does it run, and what talks to what? | The whole system in one picture, by where it runs, each arrow's protocol and port (26 Nov). Not C4, so kept apart (§17.4). Absent when nothing runs |
+| | **Architecture** | How is it put together? | The C4 diagrams, and nothing else (§17.4) |
 | | **Data** | What does it store, and how does data move? | What it stores; how data moves. Not C4, so kept apart |
 | What it does | **Features** | What is it for? | All the features; each opens its own view |
 | | **Scenarios** | What happens when…? | The chosen stories; each read three ways |
@@ -1678,6 +1679,10 @@ keeps that entry lit.
   scenario picker. In Scenarios it is played.
 - **Data is neither.** What it stores and how data moves use their own notations — a conceptual ERD, a
   data-flow picture — with a title and a key, and no Classic C4 look.
+- **The overview is neither either** (26 Nov). Its zones are where things run, outside services stand at
+  the edge by provider, boxes carry their technology's logo and host and port, arrows a chip with the
+  protocol and port. A title and a key, no Classic look; Download as SVG and PNG; a box that is a part
+  opens One part.
 
 ### 17.5 Two mechanisms
 

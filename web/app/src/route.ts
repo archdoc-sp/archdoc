@@ -14,6 +14,7 @@ import { componentLevel, componentOf, dataLevel, dataOf, mainOf, structureLevel,
 export const screens = [
   'home',
   'review',
+  'overview',
   'architecture',
   'part',
   'data',
@@ -180,6 +181,7 @@ export function hrefOf(r: Route): string {
 const paths: Record<Exclude<Screen, 'architecture' | 'part' | 'data' | 'usage' | 'component' | 'change' | 'feature' | 'scenario'>, string> = {
   home: '/home',
   review: '/home/review',
+  overview: '/overview',
   features: '/features',
   scenarios: '/scenarios',
   changes: '/changes',
@@ -332,6 +334,7 @@ export function useRoute(): [Route, Go] {
 export const titles: Record<Screen, string> = {
   home: 'Home',
   review: 'What an architect would point out',
+  overview: 'Overview',
   architecture: 'Architecture',
   part: 'One part',
   data: 'Data',

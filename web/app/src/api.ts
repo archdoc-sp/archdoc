@@ -177,6 +177,31 @@ export interface Summary {
   kinds?: string[]
   /** The system has a data-flow view: its containers by stage, from who puts data in to where it is kept. */
   dataflow?: boolean
+  /** The system has an overview: something that runs. */
+  overview?: boolean
+}
+
+/** A rectangle on a drawing, its top-left corner and size, in points. */
+export interface Rect {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+/** The overview laid out by the engine (render.OverviewLayout): zones, boxes and routed arrows, in points. */
+export interface OverviewResponse {
+  version: number
+  title: string
+  drawing: {
+    width: number
+    height: number
+    zones: { id: string; label: string; note?: string; kind: 'compose' | 'closed' | 'machine'; parent?: string; rect: Rect }[]
+    boxes: { id: string; name: string; tech?: string; host?: string; style: 'person' | 'container' | 'store' | 'proxy' | 'external'; marks?: string[]; zone?: string; rect: Rect }[]
+    arrows: { from: string; to: string; chip?: string; points: { x: number; y: number }[]; chip_at: { x: number; y: number } }[]
+  }
+  /** The logos its boxes carry, by Simple Icons' slug. */
+  marks: Record<string, { title: string; hex: string; path: string }>
 }
 
 export interface Version {

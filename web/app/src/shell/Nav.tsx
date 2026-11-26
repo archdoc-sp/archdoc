@@ -21,6 +21,7 @@ interface Group {
 // One icon per section, 16 by 16, drawn in a single stroke (the design, `Nav F - Sections`).
 const icons: Partial<Record<Screen, string>> = {
   home: 'M2.5 7.5L8 2.5l5.5 5v6H10v-4H6v4H2.5z',
+  overview: 'M1.5 2.5h13v11h-13zM3.5 5h4v3h-4zM9.5 9h3v2.5h-3zM7.5 6.5h2v3.5',
   architecture: 'M1.5 2.5h5v4h-5zM9.5 9.5h5v4h-5zM4 6.5v5h5.5',
   data: 'M3 4.2c0-1 2.2-1.7 5-1.7s5 .7 5 1.7v7.6c0 1-2.2 1.7-5 1.7s-5-.7-5-1.7zM3 4.2c0 1 2.2 1.7 5 1.7s5-.7 5-1.7M3 8c0 1 2.2 1.7 5 1.7s5-.7 5-1.7',
   features: 'M2.5 2.5H7V7H2.5zM9 2.5h4.5V7H9zM2.5 9H7v4.5H2.5zM9 9h4.5v4.5H9z',
@@ -68,6 +69,7 @@ export function Nav(props: { summary: Summary; route: Route; go: (r: Partial<Rou
     {
       label: 'How it’s built',
       entries: [
+        ...(props.summary.overview ? [{ screen: 'overview' as const, q: 'Where does it run, and what talks to what?' }] : []),
         { screen: 'architecture', q: 'How is it put together? The C4 diagrams' },
         ...(cov?.tables ? [{ screen: 'data' as const, q: 'What does it store?' }] : []),
       ],

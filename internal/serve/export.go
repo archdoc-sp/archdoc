@@ -40,11 +40,13 @@ func StaticName(apiPath string) string {
 		return "data/" + p
 	}
 	ext := ".json"
-	if p == "svg" {
+	q, qerr := url.ParseQuery(rawQuery)
+	// A drawing is kept as what it is: /api/svg, and any answer asked for as format=svg.
+	if p == "svg" || (qerr == nil && q.Get("format") == "svg") {
 		ext = ".svg"
 	}
 	name := strings.ReplaceAll(p, "/", "_")
-	if q, err := url.ParseQuery(rawQuery); err == nil && len(q) > 0 {
+	if qerr == nil && len(q) > 0 {
 		keys := make([]string, 0, len(q))
 		for k := range q {
 			keys = append(keys, k)
@@ -139,6 +141,10 @@ func ExportFrom(root string, since int64, fixed *Fixed) (map[string][]byte, erro
 		if render.HasText(view) {
 			paths = append(paths, "/api/export?view="+q+"&format=structurizr", "/api/export?view="+q+"&format=plantuml")
 		}
+	}
+	// The overview, to draw and to download.
+	if render.HasOverview(latest.Model) {
+		paths = append(paths, "/api/overview", "/api/overview?format=svg")
 	}
 	// What breaks without each part of Apps and services, for One part.
 	for _, n := range latest.Model.Container().Nodes {

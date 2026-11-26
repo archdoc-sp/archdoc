@@ -422,3 +422,41 @@ func TestTheExplanationIsServedOnlyForItsArchitecture(t *testing.T) {
 		t.Errorf("an explanation of another architecture: %d, want 404", code)
 	}
 }
+
+// The overview is served laid out for the app to draw — its boxes placed, its arrows routed, and the
+// logos it carries — and as the figure generate commits; the summary says there is one.
+func TestTheOverviewIsServedToDrawAndToKeep(t *testing.T) {
+	ts, _ := server(t)
+	code, b := get(t, ts, "/api/overview")
+	if code != 200 {
+		t.Fatalf("overview: %d %s", code, b)
+	}
+	var got struct {
+		Title   string
+		Drawing struct {
+			Boxes  []struct{ ID string }
+			Arrows []struct{ Points []any }
+		}
+		Marks map[string]struct{ Path string }
+	}
+	if err := json.Unmarshal(b, &got); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(got.Title, "Overview of ") || len(got.Drawing.Boxes) == 0 {
+		t.Errorf("overview: %s", b)
+	}
+	for _, a := range got.Drawing.Arrows {
+		if len(a.Points) < 2 {
+			t.Errorf("an arrow with no route: %s", b)
+		}
+	}
+	if code, b := get(t, ts, "/api/overview?format=svg"); code != 200 || !strings.HasPrefix(string(b), "<svg") || !strings.Contains(string(b), "Overview of ") {
+		t.Errorf("overview as svg: %d %.80s", code, b)
+	}
+	if _, b := get(t, ts, "/api/summary"); !strings.Contains(string(b), `"overview": true`) {
+		t.Errorf("the summary does not say there is an overview: %s", b)
+	}
+	if code, _ := get(t, ts, "/api/overview?version=999"); code == 200 {
+		t.Error("a version that does not exist has an overview")
+	}
+}

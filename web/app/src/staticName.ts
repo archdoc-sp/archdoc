@@ -5,8 +5,9 @@
 export function staticName(apiPath: string): string {
   const [p, query = ''] = apiPath.replace(/#.*$/, '').replace(/^\/api\//, '').split('?')
   if (p.startsWith('docs/')) return `data/${p}`
-  const ext = p === 'svg' ? '.svg' : '.json'
   const q = new URLSearchParams(query)
+  // A drawing is kept as what it is: /api/svg, and any answer asked for as format=svg.
+  const ext = p === 'svg' || q.get('format') === 'svg' ? '.svg' : '.json'
   const keys = [...new Set([...q.keys()])].sort()
   // A view name may hold an element ID ("component:app:packages/cli"): no slash or colon in a file name.
   const safe = (v: string | null) => (v ?? '').replace(/\//g, '_').replace(/:/g, '~')

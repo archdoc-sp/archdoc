@@ -239,3 +239,31 @@ func ovKey(b *strings.Builder, d OverviewDrawing, x, y float64) {
 		ovChip(b, x+32+float64(len(words))*5.5+12+(float64(len(chip))*6.7+16)/2, y, chip)
 	}
 }
+
+// Mark is a logo as the app draws it: its title, its colour and its path on a 24-unit square.
+type Mark struct {
+	Title string `json:"title"`
+	Hex   string `json:"hex"`
+	Path  string `json:"path"`
+}
+
+// MarksOf are the logos a drawing's boxes carry, by slug: what the app needs to draw it, and no more.
+func MarksOf(d OverviewDrawing) map[string]Mark {
+	out := map[string]Mark{}
+	add := func(slug string) {
+		if m, ok := marks[slug]; ok {
+			out[slug] = Mark{m.title, m.hex, m.path}
+		}
+	}
+	for _, b := range d.Boxes {
+		for _, slug := range b.Marks {
+			add(slug)
+		}
+	}
+	for _, z := range d.Zones {
+		if z.Kind == "compose" {
+			add("docker")
+		}
+	}
+	return out
+}
