@@ -2020,7 +2020,9 @@ on the wrong step — the instruction now says which numbers, and an account who
 stand for more than half the flow has its steps set aside. How a process fails and what it sets off are
 not checked: told from the flow, which the check is not shown, true sentences were cut. Haiku's first
 answer on archdoc then wrote run-on titles, and four of seven people were Maya — each scenario is asked
-apart: a title is now a short sentence, and each request is given its own first name.
+apart: a title is now a short sentence, and each request is given its own first name. Measured on
+Haiku: features found level (65%), stories found 10% to 23%, scenarios 6 to 21 over three repositories,
+13.7¢ against 9.1¢. Kept.
 → `internal/semantic/interpret_depth.go`; `interpret.go`; `interpret_fix.go` (`walk`, `newCiter`); the app's
 `process.ts` (`saysOn`)
 
