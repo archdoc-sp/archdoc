@@ -2125,3 +2125,15 @@ told one. A Haiku grouping answer once named every chain by an ID the engine did
 named for its chain, or a chain's ID with its line after it, is now read as that chain.
 → `internal/render/explained.go`; `explained.go`; `generate.go`; `internal/serve/serve.go` (`docs`); the app's
 `screens/Documents.tsx`, `pdf.ts`; `internal/semantic/interpret_depth.go`, `local.go`, `interpret_fix.go`
+
+
+**2026-11-26 — Chains: told from what a person starts; commands apart; the table a path names last**
+Three changes to how entry points join and which one names a chain, found on Box office, whose feature
+"Buyers buy and refund tickets" was walked through its refund and whose organisers' feature through its
+seed. (1) A route a page or the app's code calls ranks first as a chain's main, before what reaches
+most. (2) A command keeps to its own side: it joins commands by the tables they write and read, and the
+jobs it queues; a route never joins a command's chain. A developer's terminal and a person in the app
+are different processes. (3) Of the tables a route writes that its path names, the key is the one named
+last. Immich: 199 of 202 chains the same; nine told from another member, each one the web app calls;
+its three admin commands apart.
+→ `internal/model/chains.go`, test `TestChainsByLastNameAPersonsStartAndCommandsApart`

@@ -134,3 +134,45 @@ func TestATableTheSchemaHangsFromJoinsNothing(t *testing.T) {
 		t.Errorf("a review is keyed by reviews, not users: %v", of)
 	}
 }
+
+// The box office's chains: a refund under an order's path is the refund's, by the table its path names
+// last; buying is told from the hold a page asks for, not the payment webhook that writes more; and the
+// seed command, which writes what the organisers' list reads, keeps to itself.
+func TestChainsByLastNameAPersonsStartAndCommandsApart(t *testing.T) {
+	m := core.Model{}
+	add := func(id, kind, path string, steps ...touch) {
+		m.Entries = append(m.Entries, core.Entry{ID: id, Kind: kind, Path: path})
+		if steps != nil {
+			m.Flows = append(m.Flows, flowOf(id, steps...))
+		}
+	}
+	add("route:POST /orders", "http", "/orders", touch{"table", "orders", "writes"})
+	add("route:POST /payments/webhook", "http", "/payments/webhook", touch{"table", "orders", "updates"}, touch{"job", "job:issue", "queues"})
+	add("job:issue", "job", "issue", touch{"table", "tickets", "writes"})
+	add("route:POST /orders/:id/refund", "http", "/orders/:id/refund",
+		touch{"table", "refunds", "writes"}, touch{"table", "orders", "updates"}, touch{"job", "job:refunded", "queues"})
+	add("job:refunded", "job", "refunded", touch{"class", "Mailer", "send"})
+	add("page:/events/[id]", "page", "/events/[id]", touch{"route", "route:POST /orders", "POST"})
+	add("command:seed", "command", "seed", touch{"table", "organisers", "writes"}, touch{"table", "events", "writes"})
+	add("route:GET /organisers", "http", "/organisers", touch{"table", "organisers", "reads"})
+
+	chains(&m)
+	got := map[string]string{}
+	for _, c := range m.Chains {
+		got[c.Main] = strings.Join(c.Members[1:], ", ")
+	}
+	want := map[string]string{
+		"route:POST /orders":            "job:issue, page:/events/[id], route:POST /payments/webhook",
+		"route:POST /orders/:id/refund": "job:refunded",
+		"command:seed":                  "",
+		"route:GET /organisers":         "",
+	}
+	if len(got) != len(want) {
+		t.Errorf("chains %v, want %v", got, want)
+	}
+	for main, ms := range want {
+		if g, ok := got[main]; !ok || g != ms {
+			t.Errorf("chain told from %s: %q (present %v), want %q", main, g, ok, ms)
+		}
+	}
+}

@@ -6,6 +6,15 @@ what is different for a user.
 
 ## Unreleased
 
+- **Features are told from what a person starts.** A chain of entry points is now told from the route a
+  page or the app's own code calls — buying from the hold a buyer asks for, not the payment webhook that
+  writes more. A route under another thing's path, `/orders/:id/refund`, is the refund's process when it
+  writes a table of its own, so buying and refunding are no longer one feature. And a command — a seed,
+  an import, an admin tool — is kept apart from what people do in the app: it joins other commands and
+  the jobs it queues, never a route's chain, so a seed command is no longer the walk-through of the
+  feature it fills the tables for. On Immich, 199 of 202 chains are unchanged; its three admin commands
+  now stand apart.
+
 - **A web app's pages reach the API even when Compose already joins them.** A front end that holds a
   client of the API's OpenAPI document calls that API — but where the Compose file also gives it the
   API's address (`API_URL: http://api:3000`), the arrow it drew stopped archdoc from knowing so: pages had

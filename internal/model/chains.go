@@ -20,6 +20,11 @@ import (
 //     chain is background work alone; a job queued from several is a chain of its own, which each of
 //     them sets off. A place that queues many jobs dispatches them, and joins none of them.
 //   - A page joins the chain most of the routes it calls are in.
+//   - A command keeps to its own side: what a developer runs at a terminal — a seed, an import — and
+//     what a person does in the app are different processes, so a command joins only commands, by the
+//     tables they write and read, and the jobs it queues. A route never joins a command's chain.
+//   - Where a route writes several tables its path names, the key is the one it names last:
+//     /orders/:id/refund is the refund's, not the order's.
 //
 // Two keyed chains never join each other through a reader or a page, so a chain cannot grow by
 // chaining joins into one that holds most of the system. What joins nothing is a chain of its own. A
@@ -159,7 +164,14 @@ func chains(m *core.Model) {
 		}
 		why[c][r] = true
 	}
-	writers, keyed := map[string]bool{}, map[string]bool{}
+	writers, keyed := map[string]bool{}, map[string]bool{} // writers: a side's key, as side(id)+table
+	// side keeps commands apart from what a person reaches in the app: "c:" or "t:".
+	side := func(id string) string {
+		if entry[id].Kind == "command" {
+			return "c:"
+		}
+		return "t:"
+	}
 	for _, id := range ids {
 		if entry[id].Kind == "page" {
 			continue
@@ -173,16 +185,16 @@ func chains(m *core.Model) {
 		if len(own) == 0 {
 			continue
 		}
-		key := own[0]
+		key, at := own[0], -1
 		named := pathNames(entry[id].Path)
 		for _, w := range own {
-			if named[singular(w)] {
-				key = w
+			if i, ok := named[singular(w)]; ok && i > at {
+				key, at = w, i
 			}
 		}
-		chainOf[id] = "t:" + key
-		writers[key], keyed[id] = true, true
-		reason("t:"+key, "writes "+key)
+		chainOf[id] = side(id) + key
+		writers[side(id)+key], keyed[id] = true, true
+		reason(side(id)+key, "writes "+key)
 	}
 
 	setters := map[string][]string{}
@@ -228,9 +240,9 @@ func chains(m *core.Model) {
 				continue
 			}
 			for _, r := range tc[id].reads {
-				if !shared(r) && writers[r] {
-					chainOf[id] = "t:" + r
-					reason("t:"+r, "reads "+r+", which they write")
+				if !shared(r) && writers[side(id)+r] {
+					chainOf[id] = side(id) + r
+					reason(side(id)+r, "reads "+r+", which they write")
 					break
 				}
 			}
@@ -299,10 +311,21 @@ func chains(m *core.Model) {
 	for _, id := range ids {
 		members[chainOf[id]] = append(members[chainOf[id]], id)
 	}
+	// What a person asks for: the routes a page calls, or the app's own code outside its pages.
+	asked := map[string]bool{}
+	for _, id := range ids {
+		if entry[id].Kind == "page" {
+			for _, r := range tc[id].routes {
+				asked[r] = true
+			}
+		} else if len(entry[id].Callers) > 0 {
+			asked[id] = true
+		}
+	}
 	var out []core.Chain
 	for _, key := range sortedKeys(members) {
 		ms := members[key]
-		main := mainOf(ms, entry, tc)
+		main := mainOf(ms, entry, tc, asked)
 		c := core.Chain{Main: main, Members: []string{main}}
 		c.ID = "chain:" + main
 		for _, x := range ms {
@@ -357,12 +380,16 @@ func chains(m *core.Model) {
 	m.Chains = out
 }
 
-// mainOf is the member a chain is named by: a way in a person or a schedule starts — a route, a page,
-// a command, before a job — that reaches most: jobs it queues and tables it writes, then its steps.
-func mainOf(ms []string, entry map[string]core.Entry, tc map[string]*touches) string {
+// mainOf is the member a chain is named by: what a person asks for in the app first — a route a page
+// or the app's code calls — then a way in a person or a schedule starts — a route, a page, a command,
+// before a job — that reaches most: jobs it queues and tables it writes, then its steps.
+func mainOf(ms []string, entry map[string]core.Entry, tc map[string]*touches, asked map[string]bool) string {
 	rank := func(id string) [3]int {
 		start := 1
-		if entry[id].Kind == "job" && entry[id].Schedule == "" {
+		switch {
+		case asked[id]:
+			start = 2 // a person starts it: the chain is told from there, not from a webhook it waits on
+		case entry[id].Kind == "job" && entry[id].Schedule == "":
 			start = 0
 		}
 		t := tc[id]
@@ -410,13 +437,15 @@ func lastOf(main string, entry map[string]core.Entry, tc map[string]*touches) st
 }
 
 // pathNames are the words of a route's path, each singular, its parameters left out.
-func pathNames(p string) map[string]bool {
-	out := map[string]bool{}
-	for _, s := range strings.Split(strings.ToLower(p), "/") {
+// pathNames are the words a path names, each at the place of its last segment: /orders/:id/refund
+// names order at 1 and refund at 3.
+func pathNames(p string) map[string]int {
+	out := map[string]int{}
+	for i, s := range strings.Split(strings.ToLower(p), "/") {
 		if s == "" || strings.ContainsAny(s[:1], ":{[(*<") {
 			continue
 		}
-		out[singular(strings.ReplaceAll(s, "-", "_"))] = true
+		out[singular(strings.ReplaceAll(s, "-", "_"))] = i
 	}
 	return out
 }
