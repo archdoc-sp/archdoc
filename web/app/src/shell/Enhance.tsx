@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import type { AIWhere, Enhanced, Interpretation, UpdateAsk, UpdatePreview } from '../api'
+import type { AIProvider, AIWhere, Enhanced, Interpretation, UpdateAsk, UpdatePreview } from '../api'
 import { anthropic, shortModel } from '../api'
+import { keyRefused, online, providerName, whereOf } from '../ai'
 import type { Route } from '../route'
 import { dollars } from '../screens/Ask'
 import type { Source } from '../source'
@@ -23,14 +24,11 @@ import { lookNow, useUpdating } from './updating'
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '')
 
-/** Where a model ran, in the words the button uses. */
-export const whereOf = (m?: string) => (m?.startsWith('claude-') ? 'online' : 'on this machine')
-
-/** The hint on a ◇ a model wrote: "Written by AI · gpt-oss:20b, on this machine · 24 Nov". */
+/** The hint on a ◇ a model wrote: "Written by AI · gpt-oss:20b, on this machine · 24 Nov"; "gpt-5.4-mini, online with OpenAI". */
 export function aiHint(model?: string, history?: Enhanced['history']): string {
   if (!model) return 'Written by AI'
   const when = history?.find((e) => e.models.includes(model))?.at
-  return `Written by AI · ${shortModel(model)}, ${whereOf(model)}${when ? ` · ${day(when)}` : ''}`
+  return `Written by AI · ${shortModel(model)}, ${whereOf(model, history)}${when ? ` · ${day(when)}` : ''}`
 }
 
 /** Did AI write anything of the latest version? */
@@ -282,10 +280,24 @@ function Pop(props: { title: string; sign: 'spk' | 'dia' | 'none'; onClose: () =
 /** A failure in one plain sentence: what happened, and that it cost nothing where it didn't. */
 function failure(error?: string): string {
   if (!error) return 'Enhancing stopped.'
-  if (/no valid Anthropic credentials|refused the key/.test(error)) return 'Anthropic refused the key. This try cost nothing.'
+  const refused = keyRefused(error)
+  if (refused) return `${refused.company} refused the key. This try cost nothing.`
   // The engine's own lead-ins say which step failed; the cause after them is what to act on.
   const cause = error.replace(/^(labelling failed, nothing written|explaining failed, nothing written|the explanation failed; the documentation is written): /, '')
   return cause[0].toUpperCase() + cause.slice(1) + (cause.endsWith('.') ? '' : '.')
+}
+
+/** The provider AI runs on, as this machine has it; Claude's from the older found when the engine lists none. */
+function chosenProvider(where: AIWhere) {
+  const id = where.choice?.provider || 'anthropic'
+  return where.found?.providers?.find((p) => p.id === id) ?? (id === 'anthropic' ? { id, name: 'Claude', key: !!where.found?.key, models: [] as { name: string }[] } : undefined)
+}
+
+/** The model a provider other than Claude answers as: the one chosen, else its default. Claude's is chosen request by request. */
+function providerModel(where: AIWhere): string | undefined {
+  const p = chosenProvider(where)
+  if (!p || p.id === 'anthropic') return undefined
+  return where.choice?.model || p.models[0]?.name
 }
 
 /** Where AI runs, in one line, with Change. */
@@ -293,11 +305,13 @@ function WhereLine(props: { where: AIWhere; onChange: () => void }) {
   const c = props.where.choice
   const local = c?.where === 'local'
   const server = props.where.found?.servers.find((s) => c?.url && s.url === c.url)?.name ?? 'a server'
+  const p = chosenProvider(props.where)
+  const model = providerModel(props.where)
   return (
     <div className="enh-where">
       <span className="enh-muted">Where AI runs</span>
-      <strong>{local ? 'On this machine' : 'Online — Claude'}</strong>
-      <span className="enh-ok">{local ? `✓ ${server} · ${c?.model}` : props.where.found?.key ? '✓ Key found' : ''}</span>
+      <strong>{local ? 'On this machine' : `Online — ${providerName(c?.provider)}`}</strong>
+      <span className="enh-ok">{local ? `✓ ${server} · ${c?.model}` : p?.key ? `✓ Key found${model ? ` · ${model}` : ''}` : ''}</span>
       {c?.by === 'environment' ? (
         <span className="enh-muted">set in the terminal</span>
       ) : (
@@ -381,8 +395,9 @@ function Form(props: {
   const total = { usd: chosen.reduce((n, a) => n + a.usd, 0), known: chosen.every((a) => a.known) }
   const local = choice?.where === 'local'
   const before = mainModel(props.enhanced)
-  const now = local ? choice?.model : undefined
-  const replacing = props.again && before && (local ? now !== before : !before.startsWith('claude-'))
+  // The model the engine says each ask goes to: the one that writes now.
+  const now = asks[0]?.model
+  const replacing = props.again && before && now && now !== before
 
   const send = async () => {
     setStart({ asking: true })
@@ -400,7 +415,7 @@ function Form(props: {
     <Pop onClose={props.close} title={title} sign="spk">
       {replacing ? (
         <p className="enh-box">
-          {title} with {local ? `${now}, on this machine` : 'Claude, online'} — it replaces what {shortModel(before)} wrote. {shortModel(before)}’s answers stay in the run log.
+          {title} with {shortModel(now)}, {local ? 'on this machine' : online(choice?.provider)} — it replaces what {shortModel(before)} wrote. {shortModel(before)}’s answers stay in the run log.
         </p>
       ) : (
         !props.again && <p className="enh-sub">Writes what the code can’t say. Nothing is sent until you press Enhance.</p>
@@ -468,7 +483,7 @@ function Done(props: { enhanced?: Enhanced; where: AIWhere; onChange: () => void
   return (
     <Pop onClose={props.close} title="Enhanced with AI" sign="dia">
       <p className="enh-strong">
-        Enhanced with AI by {shortModel(by)}, {whereOf(by)}
+        Enhanced with AI by {shortModel(by)}, {whereOf(by, e?.history)}
         {last ? ` · ${day(last.at)}` : ''}
         {last && last.where === 'online' && last.cost_known ? ` · $${last.cost.toFixed(3)}` : ''}.
       </p>
@@ -550,7 +565,7 @@ function Running(props: { updating?: Updating; where: AIWhere; onClose: () => vo
         <span style={{ width: p ? `${Math.round((100 * p.n) / p.of)}%` : '30%' }} className={p ? '' : 'enh-ind'} />
       </span>
       <p className="enh-sub">
-        {took} so far · {local ? `on this machine, with ${props.where.choice?.model}: nothing leaves it` : 'online, with Claude'}. Closing this doesn’t stop it: the band under the bar follows it.
+        {took} so far · {local ? `on this machine, with ${props.where.choice?.model}: nothing leaves it` : `online, with ${providerName(props.where.choice?.provider)}`}. Closing this doesn’t stop it: the band under the bar follows it.
       </p>
       <div className="pop-actions enh-actions">
         <span className="enh-spacer" />
@@ -599,7 +614,20 @@ function Command(props: { text: string; copy?: boolean }) {
 
 const gb = (bytes?: number) => (bytes ? `${Math.round(bytes / 1e9)} GB` : '')
 
-/** Where AI runs: online or on this machine, each with what was found and its next step. */
+/** Online with Claude when nothing else lists them: an engine from before there were providers. */
+const claudeOnly = (key: boolean): AIProvider[] => [{ id: 'anthropic', name: 'Claude', company: 'Anthropic', key_var: 'ANTHROPIC_API_KEY', key, models: [] }]
+
+/** What a provider's choice says under it: what it costs, where names and paths go, how good, how fast. */
+function providerSub(p: AIProvider): string {
+  if (p.id === 'anthropic') return 'About 1¢ · names and paths go to Anthropic · the best quality · seconds'
+  return `Priced before anything is sent · names and paths go to ${p.company} · not yet measured against Claude · seconds`
+}
+
+/**
+ * Where AI runs (the platform's docs/local-version.md §14.4, §18.3): online with Claude, OpenAI or
+ * Gemini, or on this machine — each with what was found and its next step. A key is only ever said to be
+ * found, by its variable; its value never reaches the app.
+ */
 function WhereAIRuns(props: { where: AIWhere; ready: boolean; onChosen: (w: AIWhere) => void; onLook: () => Promise<void>; onDone: () => void; doneLabel: string }) {
   const source = useSource()
   const [error, setError] = useState<string | undefined>()
@@ -608,11 +636,13 @@ function WhereAIRuns(props: { where: AIWhere; ready: boolean; onChosen: (w: AIWh
   const env = c?.by === 'environment'
   const servers = found?.servers ?? []
   const local = c?.where === 'local'
+  const providers = found?.providers?.length ? found.providers : claudeOnly(!!found?.key)
+  const chosen = local ? undefined : c?.provider || 'anthropic'
 
-  const choose = async (where: 'online' | 'local', url?: string, model?: string) => {
+  const choose = async (where: 'online' | 'local', o: { provider?: string; url?: string; model?: string } = {}) => {
     setError(undefined)
     try {
-      const r = await source.act<{ choice: AIWhere['choice']; ready: boolean }>('/api/ai/where', { where, url, model })
+      const r = await source.act<{ choice: AIWhere['choice']; ready: boolean }>('/api/ai/where', { where, ...o })
       props.onChosen({ ...props.where, choice: r.choice, ready: r.ready })
     } catch (e) {
       setError(message(e))
@@ -626,25 +656,52 @@ function WhereAIRuns(props: { where: AIWhere; ready: boolean; onChosen: (w: AIWh
       <div className="pop-q">Where AI runs</div>
       {env && (
         <p className="enh-box">
-          Set in the terminal by {c?.url ? 'ARCHDOC_MODEL_URL' : 'ARCHDOC_MODEL'}: {c?.model} at {c?.url}. Unset it there, then run archdoc restart, to choose here.
+          {c?.var === 'ARCHDOC_PROVIDER'
+            ? `Set in the terminal by ARCHDOC_PROVIDER: online with ${providerName(c.provider)}.`
+            : `Set in the terminal by ${c?.url ? 'ARCHDOC_MODEL_URL' : 'ARCHDOC_MODEL'}: ${c?.model} at ${c?.url}.`}{' '}
+          Unset it there, then run archdoc restart, to choose here.
         </p>
       )}
-      <div className={`enh-choice ${!local ? 'on' : ''}`}>
-        <label className="enh-radio">
-          <input type="radio" name="enh-where" checked={!local} disabled={env} onChange={() => void choose('online')} />
-          <strong>Online — Claude</strong> <span className="enh-tag">recommended</span>
-        </label>
-        {found?.key ? (
-          <p className="enh-ok">✓ Key found</p>
-        ) : (
-          <>
-            <p className="enh-sub">No key. Set ANTHROPIC_API_KEY in a terminal, then run archdoc restart there.</p>
-            <Command text="export ANTHROPIC_API_KEY=…" copy={false} />
-            <Command text="archdoc restart" />
-          </>
-        )}
-        <p className="enh-sub">About 1¢ · names and paths go to Anthropic · the best quality · seconds</p>
-      </div>
+      {providers.map((p) => {
+        const on = chosen === p.id
+        const claude = p.id === 'anthropic'
+        return (
+          <div key={p.id} className={`enh-choice ${on ? 'on' : ''}`}>
+            <label className="enh-radio">
+              <input type="radio" name="enh-where" checked={on} disabled={env} onChange={() => void choose('online', { provider: p.id })} />
+              <strong>Online — {p.name}</strong> {claude && <span className="enh-tag">recommended</span>}
+            </label>
+            {p.key ? (
+              <p className="enh-ok">✓ {p.key_var} found</p>
+            ) : on ? (
+              <>
+                <p className="enh-sub">No key. Set {p.key_var} in a terminal, then run archdoc restart there.</p>
+                <Command text={`export ${p.key_var}=…`} copy={false} />
+                <Command text="archdoc restart" />
+              </>
+            ) : (
+              <p className="enh-sub">No key — set {p.key_var} in a terminal, then archdoc restart.</p>
+            )}
+            {on &&
+              !claude &&
+              p.models.map((m, i) => (
+                <label key={m.name} className="enh-radio enh-model-row">
+                  <input
+                    type="radio"
+                    name={`enh-model-${p.id}`}
+                    checked={(c?.model || p.models[0]?.name) === m.name}
+                    disabled={env}
+                    onChange={() => void choose('online', { provider: p.id, model: i === 0 ? '' : m.name })}
+                  />
+                  <span className="mono">{m.name}</span>
+                  <span className="enh-muted">{[i === 0 ? 'default' : 'stronger', m.note].filter(Boolean).join(' · ')}</span>
+                </label>
+              ))}
+            <p className="enh-sub">{providerSub(p)}</p>
+            {on && p.id === 'gemini' && <p className="enh-sub">On Gemini’s free tier Google may use what it’s sent to improve its products; with billing on, it doesn’t.</p>}
+          </div>
+        )
+      })}
       <div className={`enh-choice ${local ? 'on' : ''}`}>
         <label className="enh-radio">
           <input
@@ -652,7 +709,7 @@ function WhereAIRuns(props: { where: AIWhere; ready: boolean; onChosen: (w: AIWh
             name="enh-where"
             checked={local}
             disabled={env || !firstModel}
-            onChange={() => firstModel && void choose('local', firstModel.s.url, firstModel.m.name)}
+            onChange={() => firstModel && void choose('local', { url: firstModel.s.url, model: firstModel.m.name })}
           />
           <strong>On this machine</strong>
         </label>
@@ -678,7 +735,7 @@ function WhereAIRuns(props: { where: AIWhere; ready: boolean; onChosen: (w: AIWh
                   name="enh-model"
                   checked={local && c?.url === s.url && c?.model === m.name}
                   disabled={env}
-                  onChange={() => void choose('local', s.url, m.name)}
+                  onChange={() => void choose('local', { url: s.url, model: m.name })}
                 />
                 <span className="mono">{m.name}</span>
                 <span className="enh-muted">{[m.note, gb(m.bytes)].filter(Boolean).join(' · ')}</span>
@@ -688,7 +745,7 @@ function WhereAIRuns(props: { where: AIWhere; ready: boolean; onChosen: (w: AIWh
         ))}
         <p className="enh-sub">Free · nothing leaves · rougher: plainer writing, more claims the facts don’t support, weak on a large project · 1–7 minutes</p>
       </div>
-      <p className="enh-sub">Ollama and LM Studio are found the same way. Your choice is remembered for this machine.</p>
+      <p className="enh-sub">Keys are read from the terminal archdoc started in, never from a file; Ollama and LM Studio are found on their usual ports. Your choice is remembered for this machine.</p>
       {error && (
         <p className="pop-note" role="alert">
           {error}

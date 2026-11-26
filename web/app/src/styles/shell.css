@@ -1007,6 +1007,10 @@ button.crumb:hover {
 .enh-model-row {
   margin-left: 22px;
 }
+/* A model's name stays whole — gemini-3.5-flash-lite — and its note wraps instead. */
+.enh-model-row .mono {
+  white-space: nowrap;
+}
 .enh-tag {
   padding: 0 5px;
   border: 1px solid var(--rule);

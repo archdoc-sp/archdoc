@@ -354,12 +354,22 @@ A bare `archdoc` opens **Projects**: every repository and system this machine ha
 changed in each since you last opened it here. The list is a file in your user configuration folder —
 never in the repository.
 
-With `ANTHROPIC_API_KEY` set where archdoc starts, the app also **asks**: a question typed
+With an API key set where archdoc starts, the app also **asks**: a question typed
 into the search box is answered from what archdoc read, each sentence cited, and **Did it build what
 I asked?** reads the plan files you name against the code. Each says what it sends and what it
 costs before sending; every request is in *What was sent to AI*.
 
-**A local model instead of Claude.** Choose a model running on your machine and every AI request
+**Claude, OpenAI or Gemini, on your own key.** archdoc reads a key from the terminal it starts in —
+`ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY` — and never from a file: not its own, and never
+your project's `.env`. Set one, run `archdoc restart` in that terminal, and **Enhance with AI › Where AI
+runs** shows each key found — only that it was found, never the key — and lets you choose. With nothing
+chosen, the first key found answers, Claude first. Claude is measured and recommended; OpenAI's
+`gpt-5.4-mini` and Gemini's `gemini-3.5-flash-lite`, each with a stronger model as a choice, are not yet
+measured against it. Every request still says what it sends, where, and what it should cost before it
+goes. On Gemini's free tier Google may use what it is sent to improve its products; with billing on, it
+doesn't. For CI and scripts, `ARCHDOC_PROVIDER=openai` (or `anthropic`, `gemini`) decides instead.
+
+**A local model instead.** Choose a model running on your machine and every AI request
 goes there — Enhance with AI, Ask, and the plan check — at no cost, with nothing leaving the machine.
 In the app, **Enhance with AI › Where AI runs** finds [Ollama](https://ollama.com) and LM Studio on
 their usual ports, lists their models — the measured ones first — and remembers your choice for the
@@ -387,7 +397,7 @@ whole system takes 1–7 minutes. A 30B model was too large for that machine.
 Ollama is asked through its own API, and archdoc gives it the context window each request needs — up
 to what the model holds — so it needs no setting of its own. Another server keeps its own window: a
 prompt it cut to fit is caught, and says how to give it a larger one. `ARCHDOC_MODEL_KEY` is sent as a bearer token, for a server
-that wants one. Unset `ARCHDOC_MODEL_URL` to go back to Claude.
+that wants one. Unset `ARCHDOC_MODEL_URL` to go back online.
 
 | Page | What it answers |
 |---|---|

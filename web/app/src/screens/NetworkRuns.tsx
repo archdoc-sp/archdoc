@@ -1,4 +1,5 @@
 import type { Exchange, Run } from '../api'
+import { companyOf, whereRan } from '../ai'
 import { bytes, useApi, when } from '../api'
 import { useCapabilities } from '../source'
 import type { Route } from '../route'
@@ -8,7 +9,8 @@ import { Eyebrow, Failure, Loading } from '../ui/marks'
  * What was sent to AI (surface-spec §5.14; named "What left this machine" until 25 Nov). Every time
  * archdoc asked a model — Enhance with AI, a question — and each request exactly as it was sent:
  * unformatted on purpose, because a prettier version would no longer be the thing that was sent.
- * Online, that is what went to Anthropic; on this machine, to the local model, and nothing left it.
+ * Online, that is what went to the provider — Anthropic, OpenAI or Google; on this machine, to the local
+ * model, and nothing left it.
  * The empty state is a feature, and says so.
  */
 export function NetworkRuns(props: { route: Route; go: (r: Partial<Route>, o?: { replace?: boolean }) => void }) {
@@ -45,7 +47,7 @@ export function NetworkRuns(props: { route: Route; go: (r: Partial<Route>, o?: {
       <p className="lede-quiet">
         Each time archdoc asked a model — Enhance with AI, or a question — with the model, where it ran and what it cost: $
         {cost.toFixed(4)} in all, where the model’s price is known. Open one to read each request word for word, as the model
-        received it. Online, that is what went to Anthropic; with a model on this machine, nothing left it.
+        received it. Online, that is what went to the provider each run names; with a model on this machine, nothing left it.
       </p>
 
       <div className="runs-table">
@@ -62,7 +64,10 @@ export function NetworkRuns(props: { route: Route; go: (r: Partial<Route>, o?: {
         {list.map((r) => (
           <button key={r.id} className={`runs-row ${r.id === open ? 'on' : ''}`} onClick={() => props.go({ screen: 'runs', run: r.id }, { replace: true })}>
             <span>{when(r.started_at)}</span>
-            <span>{r.model || '—'}</span>
+            <span>
+              {r.model || '—'}
+              {whereRan(r.provider) && <span className="enh-muted"> · {whereRan(r.provider)}</span>}
+            </span>
             <span>{r.egress_mode}</span>
             <span>{r.requests}</span>
             <span>{bytes(r.bytes_sent)}</span>
@@ -110,7 +115,8 @@ function RunDetail({ id, go }: { id: number; go: (r: Partial<Route>) => void }) 
       <div className="run-plain">
         <Eyebrow>In plain words · run of {when(r.started_at)}</Eyebrow>
         <p className="run-plain-text">
-          {r.requests} {r.requests === 1 ? 'request' : 'requests'} to {r.model || 'the model'}, {bytes(r.bytes_sent)} in all:{' '}
+          {r.requests} {r.requests === 1 ? 'request' : 'requests'} to {r.model || 'the model'}
+          {r.provider === 'local' ? ', on this machine' : r.provider ? ` at ${companyOf(r.provider)}` : ''}, {bytes(r.bytes_sent)} in all:{' '}
           {modes[r.egress_mode] ?? r.egress_mode}. {r.status === 'ok' ? 'It completed.' : `It ended ${r.status}.`}
         </p>
       </div>

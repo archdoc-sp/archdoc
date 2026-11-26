@@ -2072,3 +2072,21 @@ move. Logos are allowed on diagrams: a reader knows a stack at a glance (Simple 
 never fetched; a technology without one keeps its kind's icon). Left out: tools under docs/, examples/,
 tests/, and parts with no arrow — the C4 diagrams still draw them.
 → `internal/render/overview.go`, `overview_svg.go`, `marks.go`; `PROGRESS.md`, "The overview"
+
+**2026-11-26 — Where AI runs, in the app, with OpenAI and Gemini**
+The card the plan sketched (the platform's `docs/local-version.md` §18.3), built without a design round,
+from the blocks the box already had. Online with Claude (recommended), OpenAI or Gemini, then this
+machine: each provider says its key was found, by its variable — never more — or, when chosen, the two
+lines to set it; OpenAI and Gemini, chosen, list their two models (default, stronger, *not yet measured*);
+Gemini adds that its free tier lets Google use what it is sent, its paid tier doesn't (its terms, read the
+same day). No sentence about training for Claude or OpenAI: that waits on the trust page's decision.
+- **Who answered comes from the records**, not the model's name (`web/app/src/ai.ts`): the enhancement
+  that lists the model, else its name, and only where a name can't be a local model's — `gpt-oss:20b`,
+  the local model archdoc recommends, starts like OpenAI's. Claude stays "online", as it always was;
+  another provider is "online with OpenAI". The run log names it beside the model.
+- **Enhancing again** compares the model each ask now goes to (the preview says) with the one that wrote:
+  Haiku to Sonnet now says it replaces, as it should have.
+- A refused key, in the box and in Ask, is said in the provider's name with its variable.
+- Checked in Chrome on a fixture, with only a fake `OPENAI_API_KEY`: OpenAI chosen by default, the
+  estimate at its price, Gemini's steps, OpenAI's stronger model remembered; nothing sent.
+→ `web/app/src/ai.ts`, `api.ts`, `shell/Enhance.tsx`, `screens/Ask.tsx`, `NetworkRuns.tsx`, `styles/shell.css`; `README.md`, `CHANGELOG.md`, `docs/how-it-works.md`; `web/app/test/ai.test.ts`

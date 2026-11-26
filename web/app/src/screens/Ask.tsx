@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AskAnswer, AskEarlier, AskPreview, Claim, Estimate, Provenance } from '../api'
 import { anthropic, shortModel, useApi } from '../api'
+import { keyRefused } from '../ai'
 import type { Route } from '../route'
 import { useSource } from '../source'
 import { Cite } from '../ui/Cite'
@@ -11,10 +12,12 @@ import { Failure, TruthMark } from '../ui/marks'
  * is the person's to fix, where archdoc serve was started; anything else, as the API said it.
  */
 export function aiFailure(error: string, what: string): string {
-  if (/credentials|401|x-api-key/i.test(error)) {
-    return `${what} couldn’t be written: Anthropic refused the key. Check ANTHROPIC_API_KEY, run archdoc restart in the terminal where it is set, then try again. This try cost nothing.`
+  const refused = keyRefused(error)
+  if (refused) {
+    return `${what} couldn’t be written: ${refused.company} refused the key. Check ${refused.keyVar}, run archdoc restart in the terminal where it is set, then try again. This try cost nothing.`
   }
-  if (/credit|billing|402/i.test(error)) return `${what} couldn’t be written: the Anthropic account has no credit left. Add credit in the Anthropic console, then try again.`
+  if (/credit|billing|402/i.test(error) && !/OpenAI|Google/.test(error))
+    return `${what} couldn’t be written: the Anthropic account has no credit left. Add credit in the Anthropic console, then try again.`
   return `${what} couldn’t be written: ${error.replace(/\.$/, '')}. Everything proven is still here; try again.`
 }
 

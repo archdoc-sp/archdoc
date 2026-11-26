@@ -423,6 +423,8 @@ export interface Run {
   commit: string
   egress_mode: string
   model: string
+  /** Who answered: "anthropic", "openai", "gemini", or "local" — empty on a run logged before it was kept. */
+  provider?: string
   requests: number
   bytes_sent: number
   tokens_in: number
@@ -698,7 +700,7 @@ export interface UpdateAsk {
 export interface UpdatePreview {
   asks: UpdateAsk[]
   key: boolean
-  /** Where the requests go: "Anthropic, on your key", or the local model and its address. */
+  /** Where the requests go: "Anthropic, on your key", "OpenAI, on your key", or the local model and its address. */
   to?: string
 }
 
@@ -715,18 +717,33 @@ export interface UpdateEnd {
   log?: string
 }
 
-/** Where AI runs (Enhance with AI): online, Claude on the person's key, or a model on this machine — and who decided. */
+/** Where AI runs (Enhance with AI): online — Claude, OpenAI or Gemini, on the person's key — or a model on this machine, and who decided. */
 export interface AIChoice {
   where: 'online' | 'local'
+  /** Online, whose API answers: "anthropic", "openai", "gemini". */
+  provider?: string
   url?: string
+  /** On this machine, the local model; online, the provider's model chosen, or none for archdoc's own choice. */
   model?: string
-  /** default: nothing chosen; settings: chosen in the app; environment: ARCHDOC_MODEL_URL, which the app can't change. */
+  /** default: nothing chosen; settings: chosen in the app; environment: set in the terminal, which the app can't change — var says by which variable. */
   by: 'default' | 'settings' | 'environment'
+  var?: string
 }
 
-/** What this machine has for AI: a key where archdoc started, and the local model servers with their models. */
+/** A provider as this machine has it: whether its key is set where archdoc started — never the key — and the models archdoc asks it. */
+export interface AIProvider {
+  id: string
+  name: string
+  company: string
+  key_var: string
+  key: boolean
+  models: { name: string; note?: string }[]
+}
+
+/** What this machine has for AI: each provider's key, found or not, and the local model servers with their models. key is Anthropic's, as before there were providers. */
 export interface AIFound {
   key: boolean
+  providers?: AIProvider[]
   servers: { kind: 'ollama' | 'lmstudio'; name: string; url: string; models: { name: string; bytes?: number; note?: string }[] }[]
 }
 
@@ -742,6 +759,8 @@ export interface AIWhere {
 export interface Enhancement {
   at: string
   where: 'online' | 'local'
+  /** Online, whose API answered; none on an entry written before there were providers, which was Anthropic's. */
+  provider?: string
   models: string[]
   cost: number
   cost_known: boolean

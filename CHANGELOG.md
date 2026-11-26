@@ -6,6 +6,15 @@ what is different for a user.
 
 ## Unreleased
 
+- **OpenAI and Gemini, beside Claude.** Enhance with AI, Ask and the plan check run online on whichever
+  key is set where archdoc starts — `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY`, read from
+  the terminal, never from a file. **Where AI runs** lists the three, says which keys it found (never a
+  key itself), and remembers your choice, and for OpenAI and Gemini which of their two models; with
+  nothing chosen the first key found answers, Claude first. Claude stays recommended: OpenAI's and
+  Gemini's models are not yet measured against it. What it sends, where, and what it should cost is said
+  before anything is sent, priced at each provider's rates; each enhancement and each run in *What was
+  sent to AI* says who answered. The terminal says which keys it has — "keys for Claude and OpenAI in this
+  terminal" — and which one the running archdoc lacks. `ARCHDOC_PROVIDER` decides for CI and scripts.
 - **The documentation as a PDF.** Documentation › *Download* › *PDF* puts the whole arc42 documentation
   on one page, ready for the browser's *Save as PDF*: a cover with the commit and the dates, the contents,
   each chapter on its own page with its diagrams, and what archdoc could not see. On your machine it holds
