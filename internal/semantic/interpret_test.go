@@ -150,8 +150,8 @@ func (a *answers) completer(stage string) Completer {
 
 // canned answers both stages for photos: a grouping with an id normalised, one unknown, a table and
 // an area left out, a chain called supporting by its chain's ID and one called supporting that is in a
-// process too; and a write-up with a bare job name, a citation that resolves nowhere, a review point that
-// cites only that, and a scenario whose steps go backwards.
+// process too; and a write-up with a bare job name, a citation that resolves nowhere, and a review point
+// that cites only that.
 func canned(t *testing.T) *answers {
 	s := seed(photos())
 	var areas []string
@@ -171,9 +171,6 @@ func canned(t *testing.T) *answers {
 		"supporting":[{"chain":"chain:route:server GET /api/users","what":"Who is signed in","who":"The web app, on every page"},
 			{"chain":` + chains[0] + `,"what":"Not this one","who":"nobody"}]}`
 	write := `{"thesis":{"text":"A NestJS server keeps photos in PostgreSQL and hands thumbnails to jobs.","cites":["svc:server","AssetThumbnail","svc:nowhere"]},
-		"scenarios":[
-			{"title":"Maya uploads a photo","moment":"Saturday evening, on the web","flow":"route:server POST /api/assets, then background jobs","steps":[{"text":"The upload arrives.","from":1},{"text":"It is written.","from":1},{"text":"Thumbnails, then faces, in the background.","from":4}]},
-			{"title":"Backwards","flow":"route:server POST /api/assets","steps":[{"text":"b","from":2},{"text":"a","from":1}]}],
 		"review":[{"text":"Upload queues the thumbnail job.","kind":"observation","cites":["route:server POST /api/assets","job:server AssetThumbnail"]},
 			{"text":"Unfounded.","kind":"question","cites":["nothing:here"]},
 			{"text":"Shortened.","kind":"observation","cites":["route:POST /api/assets","job:FaceDetect","server/asset","web>server","area:library"]},
@@ -191,7 +188,7 @@ func canned(t *testing.T) *answers {
 
 func TestInterpretChecksEveryClaimAndPlacesEverySeed(t *testing.T) {
 	a := canned(t)
-	got, err := Interpret(context.Background(), a.completer("group"), GroupModel, a.completer("write"), Sonnet, photos())
+	got, err := Interpret(context.Background(), a.completer("group"), GroupModel, a.completer("write"), Sonnet, Depth{}, photos())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,19 +203,6 @@ func TestInterpretChecksEveryClaimAndPlacesEverySeed(t *testing.T) {
 	}
 	if cites := strings.Join(got.Review[1].Cites, ","); cites != "route:server POST /api/assets,job:server FaceDetect,cmp:server/asset,app:web>svc:server" {
 		t.Errorf("shortened IDs made whole, an area's name dropped: %s", cites)
-	}
-	if len(got.Scenarios) != 1 {
-		t.Fatalf("%d scenarios: the one going backwards is dropped", len(got.Scenarios))
-	}
-	steps := got.Scenarios[0].Steps
-	if steps[0].From != 1 || steps[0].To != 3 || steps[0].Background || !steps[1].Background || steps[1].To != 4 {
-		t.Errorf("scenario steps %+v: three steps of its own, then one in the background", steps)
-	}
-	if steps[0].Text != "The upload arrives. It is written." {
-		t.Errorf("two sentences starting at one step are merged: %q", steps[0].Text)
-	}
-	if !contains(steps[1].Crosses, "job:server FaceDetect") {
-		t.Errorf("the background step crosses %v", steps[1].Crosses)
 	}
 	var other, album *Group
 	for i := range got.Areas {
@@ -241,8 +225,8 @@ func TestInterpretChecksEveryClaimAndPlacesEverySeed(t *testing.T) {
 	if len(got.Supporting) != 1 || got.Supporting[0].Chain != "chain:route:server GET /api/users" || got.Supporting[0].Who == "" || got.Supporting[0].Mark != WrittenByAI {
 		t.Errorf("supporting %+v: the one named by its chain, not the one in a process", got.Supporting)
 	}
-	if sc := got.Scenarios[0]; sc.Moment != "Saturday evening, on the web" || sc.Feature != "feature:1" {
-		t.Errorf("scenario %+v: its moment, and the feature it is an example of", sc)
+	if len(got.Scenarios) != 0 || got.Features[0].Process != nil {
+		t.Errorf("with no requests after the writing, no scenario and no process: %+v", got.Scenarios)
 	}
 	everywhere := false
 	for _, ar := range got.Areas {
@@ -253,8 +237,7 @@ func TestInterpretChecksEveryClaimAndPlacesEverySeed(t *testing.T) {
 	}
 	for _, want := range []string{"processes: unknown id dropped", "supporting: in a process too, the process kept", "concepts: id normalised", "areas: left out, placed by the rule",
 		"thesis: a job's bare name made its ID", "thesis: unresolved citation dropped", "review: a shortened ID made whole", "review: a group's name made its ID", "review: point dropped, nothing it cites resolves",
-		"scenarios: dropped, its step numbers do not rise from 1 within the flow", "scenarios: steps starting at the same flow step merged",
-		"notes: a second for one diagram dropped", "notes: a diagram's title made its name", "scenarios: words after the flow's ID set aside", "notes: dropped, nothing it cites resolves", "notes: dropped, no such diagram"} {
+		"notes: a second for one diagram dropped", "notes: a diagram's title made its name", "notes: dropped, nothing it cites resolves", "notes: dropped, no such diagram"} {
 		if got.Fixes[want] == 0 {
 			t.Errorf("fixes %v lack %q", got.Fixes, want)
 		}
@@ -274,7 +257,7 @@ func TestInterpretChecksEveryClaimAndPlacesEverySeed(t *testing.T) {
 func TestInterpretIsDeterministicAndSendsWhatItPlanned(t *testing.T) {
 	run := func() ([]byte, []string) {
 		a := canned(t)
-		got, err := Interpret(context.Background(), a.completer("group"), GroupModel, a.completer("write"), Sonnet, photos())
+		got, err := Interpret(context.Background(), a.completer("group"), GroupModel, a.completer("write"), Sonnet, Depth{}, photos())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -287,7 +270,7 @@ func TestInterpretIsDeterministicAndSendsWhatItPlanned(t *testing.T) {
 			t.Fatal("two runs on the same answers differ")
 		}
 	}
-	group, _, _, _ := InterpretPlans(photos())
+	group := InterpretPlans(photos())[0]
 	if sent[0] != group.System+"\n=====\n"+group.Prompt {
 		t.Error("stage 1 sent something other than its plan")
 	}
@@ -303,7 +286,7 @@ func TestAFailedRequestIsStillAccountedFor(t *testing.T) {
 	refuse := func(context.Context, string, []Turn) (Reply, error) {
 		return Reply{Refused: true, InputTokens: 5000, OutputTokens: 10}, nil
 	}
-	got, err := Interpret(context.Background(), a.completer("group"), GroupModel, refuse, WriteModel, photos())
+	got, err := Interpret(context.Background(), a.completer("group"), GroupModel, refuse, WriteModel, Depth{}, photos())
 	if err == nil || !strings.Contains(err.Error(), "declined") {
 		t.Errorf("a refusal: %v", err)
 	}
@@ -313,7 +296,7 @@ func TestAFailedRequestIsStillAccountedFor(t *testing.T) {
 	cut := func(context.Context, string, []Turn) (Reply, error) {
 		return Reply{Text: `{"concepts":[`, Stop: "max_tokens", InputTokens: 3000, OutputTokens: 16000}, nil
 	}
-	if _, err := Interpret(context.Background(), cut, GroupModel, a.completer("write"), WriteModel, photos()); err == nil || !strings.Contains(err.Error(), "cut off") {
+	if _, err := Interpret(context.Background(), cut, GroupModel, a.completer("write"), WriteModel, Depth{}, photos()); err == nil || !strings.Contains(err.Error(), "cut off") {
 		t.Errorf("an answer cut off: %v", err)
 	}
 }
@@ -334,9 +317,14 @@ func TestTheSchemasKeepTheirOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	w := string(b)
-	if strings.Index(w, `"thesis"`) > strings.Index(w, `"scenarios"`) || strings.Index(w, `"scenarios"`) > strings.Index(w, `"notes"`) ||
+	if strings.Index(w, `"thesis"`) > strings.Index(w, `"review"`) || strings.Index(w, `"review"`) > strings.Index(w, `"notes"`) ||
 		strings.Index(w, `"text":{"type":"string"},"kind"`) < 0 {
 		t.Errorf("the writing schema's order: %s", w)
+	}
+	f, _ := json.Marshal(FeatureSchema)
+	if fs := string(f); strings.Index(fs, `"overview"`) > strings.Index(fs, `"steps"`) || strings.Index(fs, `"steps"`) > strings.Index(fs, `"fails"`) ||
+		strings.Index(fs, `"fails"`) > strings.Index(fs, `"background"`) {
+		t.Errorf("a feature's schema's order: %s", fs)
 	}
 	g, _ := json.Marshal(GroupSchema)
 	if gs := string(g); strings.Index(gs, `"concepts"`) > strings.Index(gs, `"areas"`) || strings.Index(gs, `"name":{"type":"string"},"meaning"`) < 0 {
@@ -356,68 +344,39 @@ func TestAnEmptyThesisIsAskedForAgain(t *testing.T) {
 		}
 		return Reply{Text: a.write, Stop: "end_turn", InputTokens: 5000, OutputTokens: 1200}, nil
 	}
-	got, err := Interpret(context.Background(), a.completer("group"), GroupModel, write, WriteModel, photos())
+	got, err := Interpret(context.Background(), a.completer("group"), GroupModel, write, WriteModel, Depth{}, photos())
 	if err != nil || got.Thesis.Text == "" || len(got.Calls) != 3 || got.Fixes["write: sent again, the thesis was empty"] != 1 {
 		t.Errorf("after an empty thesis: %v, %d calls, fixes %v", err, len(got.Calls), got.Fixes)
 	}
 	never := func(_ context.Context, _ string, _ []Turn) (Reply, error) {
 		return Reply{Text: empty, Stop: "end_turn", InputTokens: 5000, OutputTokens: 900}, nil
 	}
-	if _, err := Interpret(context.Background(), a.completer("group"), GroupModel, never, WriteModel, photos()); err != ErrNotUsable {
+	if _, err := Interpret(context.Background(), a.completer("group"), GroupModel, never, WriteModel, Depth{}, photos()); err != ErrNotUsable {
 		t.Errorf("twice empty: %v", err)
 	}
 }
 
 // A job's story happens in the background, every step of it: no one waits for a job, whatever the
-// answer's steps were numbered as. A route's own steps stay while you wait.
+// answer's steps were numbered as. A route's own steps stay while you wait; its later ones do not.
 func TestAJobsScenarioIsInTheBackground(t *testing.T) {
-	var a stage2Answer
-	if err := json.Unmarshal([]byte(`{"thesis": {"text": "x", "cites": ["svc:worker"]}, "scenarios": [
-		{"title": "A build", "flow": "job:worker build", "steps": [{"text": "It reads the run.", "from": 1}, {"text": "It stores the site.", "from": 2}]},
-		{"title": "An upload", "flow": "route:api POST /runs", "steps": [{"text": "It takes the run.", "from": 1}]}]}`), &a); err != nil {
-		t.Fatal(err)
+	fixes := map[string]int{}
+	build := []givenStep{{elements: []string{"cmp:worker/build"}}, {elements: []string{"cmp:worker/sites"}}}
+	steps, ok := walk([]rawStep{{"It reads the run.", 1}, {"It stores the site.", 2}}, build, true, true, "scenarios", fixes)
+	if !ok || len(steps) != 2 || !steps[0].Background || !steps[1].Background {
+		t.Errorf("a job's walk %+v", steps)
 	}
-	given := map[string][]givenStep{
-		"job:worker build":     {{elements: []string{"cmp:worker/build"}}, {elements: []string{"cmp:worker/sites"}}},
-		"route:api POST /runs": {{elements: []string{"cmp:api/runs"}}},
+	upload := []givenStep{{elements: []string{"cmp:api/runs"}}, {elements: []string{"job:worker build"}, background: true}}
+	steps, ok = walk([]rawStep{{"It takes the run.", 1}, {"It is built later.", 2}}, upload, false, true, "scenarios", fixes)
+	if !ok || steps[0].Background || !steps[1].Background || !contains(steps[1].Crosses, "job:worker build") {
+		t.Errorf("a route's walk %+v", steps)
 	}
-	ids := map[string]bool{"svc:worker": true, "job:worker build": true, "route:api POST /runs": true}
-	_, scenarios, _, _, _ := fixWriting(a, ids, given, nil, nil, nil)
-	if len(scenarios) != 2 {
-		t.Fatalf("scenarios %+v", scenarios)
+	// One walk must start at 1 and rise; a process's account keeps what rises and drops the rest.
+	back := []rawStep{{"b", 2}, {"a", 1}}
+	if _, ok := walk(back, upload, false, true, "scenarios", fixes); ok {
+		t.Error("a walk going backwards is shown")
 	}
-	for _, st := range scenarios[0].Steps {
-		if !st.Background {
-			t.Errorf("a job's step while you wait: %+v", st)
-		}
-	}
-	if scenarios[1].Steps[0].Background {
-		t.Errorf("a route's own step in the background: %+v", scenarios[1].Steps[0])
-	}
-}
-
-// A scenario that names the feature it is an example of where its flow belongs is that feature's flow,
-// the feature's name after it or not; a feature no flow was given for drops it, as before.
-func TestAScenarioNamingItsFeatureIsThatFeaturesFlow(t *testing.T) {
-	var a stage2Answer
-	if err := json.Unmarshal([]byte(`{"thesis": {"text": "x", "cites": ["svc:api"]}, "scenarios": [
-		{"title": "Maya uploads a run", "flow": "feature:1", "steps": [{"text": "She sends the run.", "from": 1}]},
-		{"title": "Tom builds a site", "flow": "[feature:2] Build the site", "steps": [{"text": "It builds.", "from": 1}]},
-		{"title": "Ana signs in", "flow": "feature:3", "steps": [{"text": "She signs in.", "from": 1}]}]}`), &a); err != nil {
-		t.Fatal(err)
-	}
-	given := map[string][]givenStep{
-		"route:api POST /runs": {{elements: []string{"cmp:api/runs"}}},
-		"job:worker build":     {{elements: []string{"cmp:worker/build"}}},
-	}
-	example := map[string]string{"feature:1": "route:api POST /runs", "feature:2": "job:worker build"}
-	ids := map[string]bool{"svc:api": true}
-	_, scenarios, _, _, fixes := fixWriting(a, ids, given, example, nil, nil)
-	if len(scenarios) != 2 || scenarios[0].Flow != "route:api POST /runs" || scenarios[1].Flow != "job:worker build" {
-		t.Fatalf("scenarios %+v", scenarios)
-	}
-	if fixes["scenarios: the feature's ID made its flow's"] != 2 || fixes["scenarios: dropped, its flow was not given"] != 1 {
-		t.Errorf("fixes %v", fixes)
+	if steps, ok := walk(back, upload, false, false, "features", fixes); !ok || len(steps) != 1 || steps[0].From != 2 || fixes["features: a step out of order or beyond the flow dropped"] != 1 {
+		t.Errorf("a process's steps going backwards: %+v, %v", steps, fixes)
 	}
 }
 

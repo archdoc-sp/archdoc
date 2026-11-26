@@ -4,7 +4,7 @@
 // engine stored. Nothing here is guessed: a start archdoc cannot link is "a request", a step the flow went
 // into and found nothing in is folded, and a process whose language is not read for forks is straight.
 
-import type { Chain, Entry, Flow, Interpretation, InterpretedGroup, Model, Provenance, Scenario } from './api'
+import type { Chain, Entry, Flow, Interpretation, InterpretedGroup, Model, Process, Provenance, Scenario } from './api'
 import { slug } from './explain'
 
 /** What a step does to data: writes or reads a table, queues a job, calls a route, or calls out. */
@@ -297,7 +297,30 @@ export function featureChains(f: InterpretedGroup, model: Model): Chain[] {
  * or a schedule starts that reaches most — or, for an explanation made before chains, its first member.
  */
 export function mainEntry(f: InterpretedGroup, model: Model): string | undefined {
-  return featureChains(f, model)[0]?.main ?? f.members[0]
+  return f.process?.flow ?? featureChains(f, model)[0]?.main ?? f.members[0]
+}
+
+/**
+ * What AI said of a rail's steps, where its process was told along this rail's flow: each sentence on
+ * the first step drawn in the run it stands for — or the next drawn, when every step of the run is
+ * folded — and the background's sentences apart, for the background drawn below.
+ */
+export function saysOn(rail: Rail, p: Process | undefined): { steps: Map<number, string>; later: string[] } {
+  const out = { steps: new Map<number, string>(), later: [] as string[] }
+  if (!p || p.flow !== rail.entry) return out
+  if (p.background?.text) out.later.push(p.background.text)
+  const drawn = rail.items.filter((x): x is RailStep => x.k === 'step')
+  for (const st of p.steps ?? []) {
+    if (st.background) {
+      out.later.push(st.text)
+      continue
+    }
+    const at = drawn.find((x) => x.index + 1 >= st.from)
+    if (!at) continue
+    const before = out.steps.get(at.n)
+    out.steps.set(at.n, before ? `${before} ${st.text}` : st.text)
+  }
+  return out
 }
 
 /** The scenarios that are examples of a feature, with their indexes. */

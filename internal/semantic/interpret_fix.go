@@ -2,6 +2,7 @@ package semantic
 
 import (
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -418,44 +419,18 @@ func featureID(c string) string {
 	return c
 }
 
-// flowAtStart is the given flow an answer named and then went on about — "route:server POST
-// /api/assets, then background jobs" — the longest whose ID the answer starts with, then a comma or a
-// space.
-func flowAtStart(said string, given map[string][]givenStep) string {
-	best := ""
-	for f := range given {
-		if rest, ok := strings.CutPrefix(said, f); ok && (rest == "" || rest[0] == ',' || rest[0] == ' ') && len(f) > len(best) {
-			best = f
-		}
-	}
-	return best
+// rawStep is one step of an answer's walk or process: its sentence, and the step number it starts at.
+type rawStep struct {
+	Text string `json:"text"`
+	From int    `json:"from"`
 }
 
-// leadingID is the ID an answer starts with, its brackets and any name after it set aside:
-// "[feature:1] Serve the app" is feature:1.
-func leadingID(said string) string {
-	said = strings.TrimLeft(strings.TrimSpace(said), "[")
-	if i := strings.IndexAny(said, "] ,"); i >= 0 {
-		said = said[:i]
-	}
-	return said
-}
-
-// stage2Answer is stage 2's answer as the schema has it.
+// stage2Answer is the writing request's answer as the schema has it.
 type stage2Answer struct {
 	Thesis struct {
 		Text  string   `json:"text"`
 		Cites []string `json:"cites"`
 	} `json:"thesis"`
-	Scenarios []struct {
-		Title  string `json:"title"`
-		Moment string `json:"moment"`
-		Flow   string `json:"flow"`
-		Steps  []struct {
-			Text string `json:"text"`
-			From int    `json:"from"`
-		} `json:"steps"`
-	} `json:"scenarios"`
 	Review []struct {
 		Text  string   `json:"text"`
 		Kind  string   `json:"kind"`
@@ -468,13 +443,11 @@ type stage2Answer struct {
 	} `json:"notes"`
 }
 
-// fixWriting checks stage 2's answer: a citation that does not resolve is dropped — a job's bare name
-// made its ID first — and a review point left citing nothing is dropped, since nothing is shown
-// unchecked; a scenario's steps must start at 1 and rise within the steps its flow was given. A
-// scenario whose flow is the feature it is an example of — the ID beside the flow's own in its
-// heading — is that feature's flow: one flow is given for each feature.
-func fixWriting(a stage2Answer, ids map[string]bool, given map[string][]givenStep, example, diagrams, groups map[string]string) (Claim, []Scenario, []Point, []Note, map[string]int) {
-	fixes := map[string]int{}
+// citer keeps an answer's citations that resolve, each as its ID: a job by its bare name, an ID
+// shortened, a group by its name made whole first. Each correction is counted under where.
+type citer func(cites []string, where string) []string
+
+func newCiter(ids map[string]bool, groups map[string]string, fixes map[string]int) citer {
 	jobID := map[string]string{}
 	for id := range ids {
 		if strings.HasPrefix(id, "job:") {
@@ -484,7 +457,7 @@ func fixWriting(a stage2Answer, ids map[string]bool, given map[string][]givenSte
 		}
 	}
 	whole := shortened(ids)
-	keep := func(cites []string, where string) []string {
+	return func(cites []string, where string) []string {
 		var good []string
 		for _, c := range cites {
 			c = featureID(strings.Trim(strings.TrimSpace(c), "[]")) // a feature by its old name: system:N
@@ -510,6 +483,11 @@ func fixWriting(a stage2Answer, ids map[string]bool, given map[string][]givenSte
 		}
 		return good
 	}
+}
+
+// fixWriting checks the writing request's answer: a citation that does not resolve is dropped, and a
+// review point or a note left citing nothing is dropped, since nothing is shown unchecked.
+func fixWriting(a stage2Answer, keep citer, diagrams map[string]string, fixes map[string]int) (Claim, []Point, []Note) {
 	thesis := Claim{Text: a.Thesis.Text, Cites: keep(a.Thesis.Cites, "thesis"), Mark: WrittenByAI}
 	var review []Point
 	for _, r := range a.Review {
@@ -523,71 +501,6 @@ func fixWriting(a stage2Answer, ids map[string]bool, given map[string][]givenSte
 			continue
 		}
 		review = append(review, Point{Text: r.Text, Kind: r.Kind, Cites: cs, Mark: WrittenByAI})
-	}
-	flowIDs := map[string]bool{}
-	for f := range given {
-		flowIDs[f] = true
-	}
-	wholeFlow := shortened(flowIDs)
-	var scenarios []Scenario
-	for _, sc := range a.Scenarios {
-		sc.Flow = strings.Trim(strings.TrimSpace(sc.Flow), "[]")
-		steps, ok := given[sc.Flow]
-		if !ok {
-			if f, found := wholeFlow(sc.Flow); found {
-				sc.Flow, steps, ok = f, given[f], true
-				fixes["scenarios: a shortened flow made whole"]++
-			} else if f := flowAtStart(sc.Flow, given); f != "" {
-				sc.Flow, steps, ok = f, given[f], true
-				fixes["scenarios: words after the flow's ID set aside"]++
-			} else if f := example[leadingID(sc.Flow)]; f != "" {
-				sc.Flow, steps, ok = f, given[f], true
-				fixes["scenarios: the feature's ID made its flow's"]++
-			}
-		}
-		if !ok {
-			fixes["scenarios: dropped, its flow was not given"]++
-			continue
-		}
-		n := len(steps)
-		// Two sentences that start at the same step are one step told twice: merged, in order.
-		merged := sc.Steps[:0:0]
-		for _, st := range sc.Steps {
-			if last := len(merged) - 1; last >= 0 && merged[last].From == st.From {
-				merged[last].Text += " " + st.Text
-				fixes["scenarios: steps starting at the same flow step merged"]++
-				continue
-			}
-			merged = append(merged, st)
-		}
-		sc.Steps = merged
-		rising := len(sc.Steps) > 0 && sc.Steps[0].From == 1 && sc.Steps[len(sc.Steps)-1].From <= n
-		for i := 1; i < len(sc.Steps) && rising; i++ {
-			rising = sc.Steps[i].From > sc.Steps[i-1].From
-		}
-		if !rising {
-			fixes["scenarios: dropped, its step numbers do not rise from 1 within the flow"]++
-			continue
-		}
-		out := Scenario{Title: sc.Title, Moment: sc.Moment, Flow: sc.Flow, Mark: WrittenByAI}
-		for i, st := range sc.Steps {
-			to := n
-			if i+1 < len(sc.Steps) {
-				to = sc.Steps[i+1].From - 1
-			}
-			// A job's story happens in the background, all of it: no one waits for a job.
-			later := steps[st.From-1].background || strings.HasPrefix(sc.Flow, "job:")
-			step := ScenarioStep{Text: st.Text, From: st.From, To: to, Background: later}
-			for _, g := range steps[st.From-1 : to] {
-				for _, x := range g.elements {
-					if !contains(step.Crosses, x) {
-						step.Crosses = append(step.Crosses, x)
-					}
-				}
-			}
-			out.Steps = append(out.Steps, step)
-		}
-		scenarios = append(scenarios, out)
 	}
 	// A note is for a diagram the app draws, one each, and rests on facts like any other claim.
 	var notes []Note
@@ -617,7 +530,73 @@ func fixWriting(a stage2Answer, ids map[string]bool, given map[string][]givenSte
 		noted[d] = true
 		notes = append(notes, Note{Diagram: d, Text: n.Text, Cites: cs, Mark: WrittenByAI})
 	}
-	return thesis, scenarios, review, notes, fixes
+	return thesis, review, notes
+}
+
+// stepLabel is a step's sentence opening with its own number: "Step 3: ", "3. ".
+var stepLabel = regexp.MustCompile(`^(?i:step\s*\d+\s*[:.)\-–—]?|\d+\s*[:.)])\s+`)
+
+// walk is an answer's steps along a flow as given, each standing for the flow's steps from where it
+// starts to where the next one does, with the elements they cross. Two sentences that start at one step
+// are one step told twice: merged, in order. strict is a scenario's: one walk, so its steps must start
+// at 1 and rise within the flow, or it is not shown; a process's account keeps the steps that rise and
+// drops the rest. A job's steps are all in the background: no one waits for a job.
+func walk(raw []rawStep, given []givenStep, job, strict bool, where string, fixes map[string]int) ([]ScenarioStep, bool) {
+	n := len(given)
+	var merged []rawStep
+	for _, st := range raw {
+		st.Text = strings.TrimSpace(st.Text)
+		if m := stepLabel.FindString(st.Text); m != "" {
+			st.Text = strings.TrimSpace(st.Text[len(m):])
+			fixes[where+": a step's label set aside"]++
+		}
+		if st.Text == "" {
+			fixes[where+": an empty step dropped"]++
+			continue
+		}
+		if last := len(merged) - 1; last >= 0 && merged[last].From == st.From {
+			merged[last].Text += " " + st.Text
+			fixes[where+": steps starting at the same flow step merged"]++
+			continue
+		}
+		merged = append(merged, st)
+	}
+	if strict {
+		rising := len(merged) > 0 && merged[0].From == 1 && merged[len(merged)-1].From <= n
+		for i := 1; i < len(merged) && rising; i++ {
+			rising = merged[i].From > merged[i-1].From
+		}
+		if !rising {
+			return nil, false
+		}
+	} else {
+		kept := merged[:0:0]
+		for _, st := range merged {
+			if st.From < 1 || st.From > n || (len(kept) > 0 && st.From <= kept[len(kept)-1].From) {
+				fixes[where+": a step out of order or beyond the flow dropped"]++
+				continue
+			}
+			kept = append(kept, st)
+		}
+		merged = kept
+	}
+	var out []ScenarioStep
+	for i, st := range merged {
+		to := n
+		if i+1 < len(merged) {
+			to = merged[i+1].From - 1
+		}
+		step := ScenarioStep{Text: st.Text, From: st.From, To: to, Background: given[st.From-1].background || job}
+		for _, g := range given[st.From-1 : to] {
+			for _, x := range g.elements {
+				if !contains(step.Crosses, x) {
+					step.Crosses = append(step.Crosses, x)
+				}
+			}
+		}
+		out = append(out, step)
+	}
+	return out, len(out) > 0
 }
 
 // nearest is, for each chain left out, the process it shares the most with — by the model's own

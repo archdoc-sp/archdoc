@@ -30,12 +30,19 @@ func photosWithEvidence() core.Model {
 }
 
 // Both requests carry the evidence its people wrote and how the flows fork: the grouping each seed's
-// doc comments and failures, the pages' words and the tests; the writing all of it cited by ID, and the
-// flows given step by step with their conditions and early stops, unnumbered so the steps keep their
-// numbers. A claim that cites evidence keeps the citation.
+// doc comments and failures, the pages' words and the tests; the writing all of it cited by ID; and a
+// feature's own request its main flow step by step with its conditions and early stops, unnumbered so
+// the steps keep their numbers. A claim that cites evidence keeps the citation.
 func TestTheRequestsCarryTheEvidence(t *testing.T) {
 	m := photosWithEvidence()
-	group, write, _, _ := InterpretPlans(m)
+	plans := InterpretPlans(m)
+	group, write := plans[0], plans[1]
+	var feature Sized
+	for _, p := range plans {
+		if p.Stage == "feature" && strings.Contains(p.Prompt, "steps of route:server POST /api/assets") {
+			feature = p
+		}
+	}
 	for _, want := range []string{
 		"## What its people wrote about it",
 		"- Photos keeps your photos and videos, backed up from your phone.",
@@ -55,10 +62,17 @@ func TestTheRequestsCarryTheEvidence(t *testing.T) {
 		"page:web /albums: [ui:1] Create album",
 		"[code:1] AssetService.upload: Keeps an upload and queues its thumbnails. (route:server POST /api/assets)",
 		"Fails with: BadRequestException('Quota has been exceeded!').",
-		"1. AssetController -> AssetService: upload\n     ✕ fails when user.quota < size: BadRequestException('Quota has been exceeded!')\n2.   AssetService -> asset: writes\n3.   AssetService -> AssetThumbnail: queues (only when !duplicate)",
 	} {
 		if !strings.Contains(write.Prompt, want) {
 			t.Errorf("the writing request does not carry %q:\n%s", want, write.Prompt)
+		}
+	}
+	for _, want := range []string{
+		"[code:1] AssetService.upload: Keeps an upload and queues its thumbnails. (route:server POST /api/assets)",
+		"1. AssetController -> AssetService: upload\n     ✕ fails when user.quota < size: BadRequestException('Quota has been exceeded!')\n2.   AssetService -> asset: writes\n3.   AssetService -> AssetThumbnail: queues (only when !duplicate)",
+	} {
+		if !strings.Contains(feature.Prompt, want) {
+			t.Errorf("the upload's own request does not carry %q:\n%s", want, feature.Prompt)
 		}
 	}
 	if !strings.Contains(writeSystem, "[readme:N]") || !strings.Contains(groupSystem, "its tests' names") {
@@ -67,7 +81,7 @@ func TestTheRequestsCarryTheEvidence(t *testing.T) {
 
 	a := canned(t)
 	a.write = strings.Replace(a.write, `"cites":["svc:server","AssetThumbnail","svc:nowhere"]`, `"cites":["svc:server","readme:1","test:1","test:99"]`, 1)
-	got, err := Interpret(context.Background(), a.completer("group"), GroupModel, a.completer("write"), Haiku, m)
+	got, err := Interpret(context.Background(), a.completer("group"), GroupModel, a.completer("write"), Haiku, Depth{}, m)
 	if err != nil {
 		t.Fatal(err)
 	}

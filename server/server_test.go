@@ -52,7 +52,7 @@ func TestTheAppsUpdateIsGenerate(t *testing.T) {
 	}
 	if len(asks) != 3 || asks[0].What != "label" || asks[1].What != "explain" || asks[1].Requests == 0 || asks[0].Model == "" || !asks[0].Known {
 		t.Errorf("asked %+v", asks)
-	} else if it := asks[2]; it.What != "interpret" || it.Requests != 2 || it.Bytes == 0 || !it.Known {
+	} else if it := asks[2]; it.What != "interpret" || it.Requests != 5 || it.Bytes == 0 || !it.Known {
 		t.Errorf("the whole system's explanation was asked as %+v", it)
 	}
 	if _, err := os.Stat(filepath.Join(dir, ".archdoc")); !os.IsNotExist(err) {

@@ -397,6 +397,21 @@
 .rail-folded {
   padding-left: 2px;
 }
+/* AI's sentence for a run of steps, above the call it starts at: the process told, the code beneath. */
+.rail-says {
+  margin: 0 0 4px;
+  padding-left: 2px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.band-told {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink);
+  max-width: 70ch;
+}
 .rail-step {
   display: grid;
   gap: 4px;

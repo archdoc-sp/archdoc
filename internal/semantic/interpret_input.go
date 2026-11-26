@@ -10,14 +10,15 @@ import (
 	"github.com/cruzambrociogl/archdoc/internal/render"
 )
 
-// What the two requests of Interpret carry: the seeds for the model to group (stage 1), and a summary
+// What the requests of Interpret carry — a feature's, a scenario's and the check's are in
+// interpret_depth.go: the seeds for the model to group (stage 1), and a summary
 // built from its groups for the model to explain (stage 2). Facts — names, paths, routes with the
 // summaries their code states, tables and columns, what each flow reaches and how it forks — and the
 // evidence its people wrote (interpret_evidence.go): README, documents, tests' names, the words pages
 // show, doc comments. Short excerpts, each cited; never a file whole, never a function's body.
 
 const (
-	stepped  = 5  // flows given step by step: one for each of the largest features, a person's or a schedule's
+	examples = 8  // scenarios told, each its own request: one for each of the largest features with a flow to walk
 	maxSteps = 60 // a stepped flow's own steps, at most
 	later    = 20 // background steps a stepped flow is given at most
 	trees    = 3  // job trees drawn whole: the deepest
@@ -306,14 +307,10 @@ type givenStep struct {
 	background bool
 }
 
-// summary is stage 2's request, from stage 1's groups; for each flow given step by step, its steps
-// as numbered there; and the flow given as each feature's example, by the feature's ID.
-func (s *seeding) summary(g grouping) (string, map[string][]givenStep, map[string]string) {
+// summary is the writing request, from the grouping's groups and each feature's process as its own
+// request wrote it (nil before they are written, or where none was).
+func (s *seeding) summary(g grouping, procs []*Process) string {
 	m := s.m
-	flows := map[string]core.Flow{}
-	for _, f := range m.Flows {
-		flows[f.Entry] = f
-	}
 	out := []string{"# " + m.Name, "", "## Containers and outside systems"}
 	for _, n := range m.Nodes {
 		if containerish(n.Kind) {
@@ -464,6 +461,15 @@ func (s *seeding) summary(g grouping) (string, map[string][]givenStep, map[strin
 		if fails := s.failsOf(es); len(fails) > 0 {
 			line += " Fails with: " + strings.Join(fails, "; ") + "."
 		}
+		if i < len(procs) && procs[i] != nil {
+			p := procs[i]
+			if p.Overview.Text != "" {
+				line += " As its own request told it: " + p.Overview.Text
+			}
+			if p.Fails != nil {
+				line += " How it fails: " + p.Fails.Text
+			}
+		}
 		out = append(out, line)
 	}
 	if len(g.Supporting) > 0 {
@@ -487,80 +493,59 @@ func (s *seeding) summary(g grouping) (string, map[string][]givenStep, map[strin
 
 	out = append(out, s.diagrams()...)
 
-	// the flows given step by step, each to tell an example of its feature: for each of the largest
-	// features, its widest flow that a person or a schedule starts — a job's own when there is no other
-	var picked []string
-	exampleOf := map[string]int{}
-	taken := map[string]bool{}
-	for i, f := range order {
-		var cands, jobs []string
-		for _, x := range s.expand("processes", f.Seeds) {
-			if _, ok := flows[x]; !ok || taken[x] || len(flows[x].Steps) < 3 {
-				continue
-			}
-			if e := s.entries[x]; e.Kind == "job" && e.Schedule == "" {
-				jobs = append(jobs, x)
-			} else {
-				cands = append(cands, x)
-			}
-		}
-		cands = append(s.widestFirst(cands), s.widestFirst(jobs)...)
-		if len(cands) > 0 {
-			picked = append(picked, cands[0])
-			taken[cands[0]] = true
-			exampleOf[cands[0]] = i + 1
-		}
-		if len(picked) == stepped {
+	return strings.Join(out, "\n")
+}
+
+// stepped is one flow given step by step, under its heading: its own steps numbered from 1, its early
+// stops and failures unnumbered beside them, then what it sets off later in the background numbered on —
+// the numbers an answer's steps start at — and those steps as given. Nothing when it has no flow.
+func (s *seeding) stepped(eid string) ([]string, []givenStep) {
+	var f core.Flow
+	found := false
+	for _, x := range s.m.Flows {
+		if x.Entry == eid {
+			f, found = x, true
 			break
 		}
 	}
-	given, example := map[string][]givenStep{}, map[string]string{}
-	for eid, n := range exampleOf {
-		example[fmt.Sprintf("feature:%d", n)] = eid
+	if !found || len(f.Steps) == 0 {
+		return nil, nil
 	}
-	if len(picked) > 0 {
-		out = append(out, "\n## Flows given step by step (step numbers are what a scenario's steps start at)")
+	parts := map[string]core.Participant{}
+	for _, p := range f.Participants {
+		parts[p.ID] = p
 	}
-	for _, eid := range picked {
-		f := flows[eid]
-		parts := map[string]core.Participant{}
-		for _, p := range f.Participants {
-			parts[p.ID] = p
+	name := func(id string) string {
+		if p, ok := parts[id]; ok {
+			return p.Name
 		}
-		name := func(id string) string {
-			if p, ok := parts[id]; ok {
-				return p.Name
-			}
-			return id
-		}
-		steps := f.Steps[:min(maxSteps, len(f.Steps))]
-		head := "### steps of " + eid
-		if n := exampleOf[eid]; n > 0 {
-			head += fmt.Sprintf(" — an example of [feature:%d] %s", n, order[n-1].Name)
-		}
-		if len(f.Steps) > maxSteps {
-			head += fmt.Sprintf(" (first %d of %d)", maxSteps, len(f.Steps))
-		}
-		out = append(out, head)
-		shown := 0
-		for i, st := range steps {
-			out = append(out, exitLines(f, i, &shown)...)
-			out = append(out, fmt.Sprintf("%d. %s%s -> %s: %s%s", i+1, strings.Repeat("  ", st.Depth), name(st.From), name(st.To), st.Call, forkNote(st)))
-			given[eid] = append(given[eid], givenStep{elements: touched(parts[st.From], parts[st.To])})
-		}
-		if len(f.Steps) <= maxSteps {
-			out = append(out, exitLines(f, len(steps), &shown)...)
-		}
-		bg, bgSteps := s.background(eid)
-		if len(bg) > 0 {
-			out = append(out, "then later, in the background (what its queued jobs queue, from their own flows):")
-			for i, line := range bg {
-				out = append(out, fmt.Sprintf("%d. %s", len(steps)+i+1, line))
-			}
-			given[eid] = append(given[eid], bgSteps...)
-		}
+		return id
 	}
-	return strings.Join(out, "\n"), given, example
+	steps := f.Steps[:min(maxSteps, len(f.Steps))]
+	head := "### steps of " + eid
+	if len(f.Steps) > maxSteps {
+		head += fmt.Sprintf(" (first %d of %d)", maxSteps, len(f.Steps))
+	}
+	out := []string{head}
+	var given []givenStep
+	shown := 0
+	for i, st := range steps {
+		out = append(out, exitLines(f, i, &shown)...)
+		out = append(out, fmt.Sprintf("%d. %s%s -> %s: %s%s", i+1, strings.Repeat("  ", st.Depth), name(st.From), name(st.To), st.Call, forkNote(st)))
+		given = append(given, givenStep{elements: touched(parts[st.From], parts[st.To])})
+	}
+	if len(f.Steps) <= maxSteps {
+		out = append(out, exitLines(f, len(steps), &shown)...)
+	}
+	bg, bgSteps := s.background(eid)
+	if len(bg) > 0 {
+		out = append(out, "then later, in the background (what its queued jobs queue, from their own flows):")
+		for i, line := range bg {
+			out = append(out, fmt.Sprintf("%d. %s", len(steps)+i+1, line))
+		}
+		given = append(given, bgSteps...)
+	}
+	return out, given
 }
 
 // diagrams lists the diagrams the app draws, each by its name, with what it holds: what a note on

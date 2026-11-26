@@ -13,20 +13,25 @@ import (
 // Interpret explains a model the way an architect would: what the system is and how it is organised
 // (the thesis), its features, concepts and areas, a few key scenarios told across flows and the
 // background work they set off, and a review. From facts — what the model already proves — and the
-// evidence its people wrote beside them, cited as facts are (interpret_evidence.go), in two requests:
+// evidence its people wrote beside them, cited as facts are (interpret_evidence.go):
 //
 //  1. The grouping request names and merges the seeds archdoc made by rule (interpret_seeds.go) into
 //     concepts, areas and features — each feature a process, from the chains the entry points make by
 //     how data moves — and says which chains are supporting, no process of the system's users. It never
 //     splits a seed, so whatever it answers, every group is a union of groups a rule made.
-//  2. The writing request writes the thesis, the scenarios — each an example of a feature, told with a
-//     person and a moment — and the review from a summary of those groups.
+//  2. One request for each feature tells its process along the flow its page draws (interpret_depth.go).
+//  3. The writing request writes the thesis, the review and the diagrams' notes from a summary of those
+//     groups and processes.
+//  4. One request for each scenario, an example of one of the largest features, walks its flow with a
+//     person and a moment; and the check reads every sentence that cites against what it cites.
 //
 // Nothing is sent back for repair: what the model gets wrong mechanically is fixed in code and
 // counted (interpret_fix.go), and every claim it makes cites facts that resolve, or is dropped.
-// Measured on Immich: about 1¢ for a first read with Haiku writing, 5¢ with Sonnet.
+// Before the requests of step 2 to 4, measured on Immich: about 1¢ for a first read with Haiku writing,
+// 5¢ with Sonnet.
 
-// The models the two requests go to. Both are Haiku by default: measured on three repositories, its
+// The models the requests go to: the grouping's, and the writing's, which the rest go to as well. Both
+// are Haiku by default: measured on three repositories, its
 // writing matched Sonnet's at a twentieth of the cost, once the slips it makes more often — shortened
 // IDs, steps given the same start, too many points — are repaired in code (interpret_fix.go). Sonnet
 // stays a choice of the caller's (decisions, 18 Nov 2026).
@@ -97,6 +102,8 @@ type Group struct {
 	Ends   string `json:"ends,omitempty"`
 	// Chains are the chains a feature is made of, its largest first.
 	Chains []string `json:"chains,omitempty"`
+	// Process is a feature's process as its own request told it; nil where none was.
+	Process *Process `json:"process,omitempty"`
 	// Parts are the components a feature's flows pass through; empty for the others.
 	Parts []string `json:"parts,omitempty"`
 	// Everywhere is the area that holds the plumbing: the parts nearly every other one uses.
@@ -201,19 +208,11 @@ Give each group a short name and one plain sentence.`
 const writeSystem = `You are writing ` + audience + ` Explain it the way a software architect would explain it to a colleague.
 
 Below are archdoc's facts about the repository, each with an id in square brackets and proven at a line, and ` +
-	`archdoc's grouping of them into concepts, areas and features — each feature a process, end to end. Write:
+	`archdoc's grouping of them into concepts, areas and features — each feature a process, end to end, most told ` +
+	`in a request of their own. Write:
 
 - thesis: two to four sentences: what the system is and how it is organised: its shape, its main path, what ` +
 	`sets it apart. The point of view an architect opens with, not an inventory. Cite the facts that show it.
-- scenarios: 3 to 5 examples of the features, from the flows given step by step: each one walk through the ` +
-	`feature its flow is an example of, told with a person and a moment. The title is a sentence with the person: ` +
-	`"Maya backs up a photo from her phone". The moment says who, when and where: "Saturday evening, on her phone, ` +
-	`at a café". Make up only the person and the moment: keep every value that sounds like data general — "she has ` +
-	`room in her quota", never "31 of her 100 GB". Tell each in 3 to 8 steps in plain ` +
-	`words, through what happens later in the background where the flow sets that off. Each step names the flow step ` +
-	`number it starts at: the first starts at 1, each later one after the one before. In each scenario, "flow" is ` +
-	`only the flow's id, copied from its heading after "steps of" — for example route:cmd/api POST /runs — and each ` +
-	`step's "text" is one sentence of your own: never the flow's lines copied, never the whole story in "flow".
 - review: 3 to 8 points an architect would raise about the code: risks, couplings, inconsistencies, decisions ` +
 	`worth knowing. Kind "observation" when the facts show it, "question" when they cannot settle it. Cite what each ` +
 	`rests on. The concepts, areas and features are archdoc's grouping, not the code's: use them to explain, never ` +
@@ -224,9 +223,8 @@ Below are archdoc's facts about the repository, each with an id in square bracke
 
 Beside the facts is what the repository's people wrote — its README and documents [readme:N] [doc:N], its ` +
 	`tests' names [test:N], the words its pages show [ui:N], its code's doc comments [code:N]. Use them to say what ` +
-	`things are for and how a person meets them, and cite them; prefer them to guessing from a name. A flow given ` +
-	`step by step shows where a step happens only under a condition, and where it stops early (✕ where it fails): ` +
-	`a scenario may follow one such path, and the review may name how a process fails.
+	`things are for and how a person meets them, and cite them; prefer them to guessing from a name. A feature told in its own request says how it fails: the ` +
+	`review may name how a process fails.
 
 Cite facts by their exact id, without the brackets — as svc:api, table:album, feature:2 or readme:3 are written — never a ` +
 	`number alone. Write plainly. Leave out what the facts do not support.`
@@ -264,15 +262,8 @@ func objectSchema(required []string, properties string) map[string]any {
 var (
 	GroupSchema = objectSchema([]string{"concepts", "areas", "processes", "supporting"},
 		`{"concepts":`+groupsJSON("meaning")+`,"areas":`+groupsJSON("responsibility")+`,"processes":`+processesJSON+`,"supporting":`+supportingJSON+`}`)
-	WriteSchema = objectSchema([]string{"thesis", "scenarios", "review", "notes"}, `{`+
+	WriteSchema = objectSchema([]string{"thesis", "review", "notes"}, `{`+
 		`"thesis":{"type":"object","additionalProperties":false,"required":["text","cites"],"properties":{"text":`+strJSON+`,"cites":`+arrJSON+`}},`+
-		`"scenarios":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["title","moment","flow","steps"],"properties":{`+
-		`"title":{"type":"string","description":"A sentence with its person: what they do, e.g. Maya backs up a photo from her phone"},`+
-		`"moment":{"type":"string","description":"Who, when and where, made up: e.g. Saturday evening, on her phone, at a café"},`+
-		`"flow":{"type":"string","description":"Only the flow's id, copied from its heading after 'steps of', e.g. route:cmd/api POST /runs"},`+
-		`"steps":{"type":"array","description":"3 to 8 steps, in order","items":{"type":"object","additionalProperties":false,"required":["text","from"],`+
-		`"properties":{"text":{"type":"string","description":"One plain sentence of your own: what happens here. Never the flow's lines copied"},`+
-		`"from":{"type":"integer","description":"The flow step number this step starts at: 1 for the first, rising"}}}}}}},`+
 		`"review":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["text","kind","cites"],"properties":{`+
 		`"text":`+strJSON+`,"kind":{"type":"string","enum":["observation","question"]},"cites":`+arrJSON+`}}},`+
 		`"notes":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["diagram","text","cites"],"properties":{`+
@@ -295,16 +286,55 @@ const (
 	WriteCap          = 16000
 )
 
-// InterpretPlans are the two requests Interpret would send for m, without sending them, and the
-// tokens each answer should come to. The second request depends on the first's answer, so it is
-// sized with every seed a group of its own: an upper bound.
-func InterpretPlans(m core.Model) (group, write Planned, groupAnswer, writeAnswer int64) {
+// Sized is one request Interpret would send: its stage — "group", "write", "feature", "scenario" or
+// "check" — and the tokens its answer should come to.
+type Sized struct {
+	Planned
+	Stage  string
+	Answer int64
+}
+
+// maxProcesses is the most processes the grouping request asks for: what the requests after it are
+// sized by, before it has answered.
+const maxProcesses = 15
+
+// InterpretPlans are the requests Interpret would send for m, without sending them, each with what its
+// answer should come to. Those after the grouping depend on its answer, so they are sized with every
+// seed a group of its own: the writing request an upper bound; a feature's for each of the largest
+// chains worth telling, as many as the grouping is asked for at most; a scenario's for the first of
+// those; and the check for a sentence or three about each.
+func InterpretPlans(m core.Model) []Sized {
 	s := seed(m)
-	group = Planned{Element: core.SystemID, System: groupSystem, Prompt: s.groupInput()}
-	bound, _, _ := s.summary(s.ungrouped())
-	write = Planned{Element: core.SystemID, System: writeSystem, Prompt: bound}
+	u := s.ungrouped()
 	seeds := len(s.tableIDs) + len(s.areaIDs) + len(s.seedIDs)
-	return group, write, min(answerCap, int64(300+50*seeds)), writeAnswerTokens
+	out := []Sized{
+		{Planned{Element: core.SystemID, System: groupSystem, Prompt: s.groupInput()}, "group", min(answerCap, int64(300+50*seeds))},
+		{Planned{Element: core.SystemID, System: writeSystem, Prompt: s.summary(u, nil)}, "write", writeAnswerTokens},
+	}
+	tell := s.toTell(u)
+	tell = tell[:min(maxProcesses, len(tell))]
+	var cs []sentence
+	for _, t := range tell {
+		prompt, _ := s.featureInput(t.n, t.f, t.flow)
+		out = append(out, Sized{Planned{Element: core.SystemID, System: featureSystem, Prompt: prompt}, "feature", featureAnswer})
+		members := s.expand("processes", t.f.Seeds)
+		for range 3 {
+			cs = append(cs, sentence{what: "a feature", claim: &Claim{Text: t.f.Name, Cites: members[:min(4, len(members))]}})
+		}
+	}
+	for _, t := range tell[:min(examples, len(tell))] {
+		prompt, _ := s.scenarioInput(t.n, t.f, nil, t.flow)
+		out = append(out, Sized{Planned{Element: core.SystemID, System: scenarioSystem, Prompt: prompt}, "scenario", scenarioAnswer})
+	}
+	for i := range cs {
+		cs[i].id = fmt.Sprintf("s%d", i+1)
+	}
+	facts := s.facts(nil)
+	for i := 0; i < len(cs); i += checkBatch {
+		batch := cs[i:min(i+checkBatch, len(cs))]
+		out = append(out, Sized{Planned{Element: core.SystemID, System: checkSystem, Prompt: s.checkInput(batch, facts)}, "check", int64(checkedSentence * len(batch))})
+	}
+	return out
 }
 
 // Tokens estimates the tokens a request of Interpret sends.
@@ -329,33 +359,43 @@ func (s *seeding) ungrouped() grouping {
 // unresolved citations are dropped.
 var ErrNotUsable = errors.New("the explanation cited nothing that resolves")
 
-// Interpret runs both requests: group answers stage 1 and write stage 2, each on the model named
-// beside it, which is what its cost is counted at. Whatever happened, the calls sent so far come back
-// with their cost, so a failure is still accounted for.
-func Interpret(ctx context.Context, group Completer, groupModel string, write Completer, writeModel string, m core.Model) (*Interpretation, error) {
+// Interpret sends the requests: group answers the grouping and write the writing, each on the model
+// named beside it, which is what its cost is counted at; d's the rest, on the writing's model, those of
+// one kind side by side as d allows. Whatever happened, the calls sent so far come back with their cost,
+// so a failure is still accounted for.
+func Interpret(ctx context.Context, group Completer, groupModel string, write Completer, writeModel string, d Depth, m core.Model) (*Interpretation, error) {
 	s := seed(m)
 	out := &Interpretation{CostKnown: true, Fixes: map[string]int{}}
-	call := func(stage, model string, complete Completer, system, prompt string, into any) error {
+	keepCall := func(r sent) {
+		if r.ok {
+			out.Calls = append(out.Calls, r.call)
+			out.Cost += r.call.Cost
+			out.CostKnown = out.CostKnown && r.call.CostKnown
+		}
+	}
+	ask := func(ctx context.Context, stage, model string, complete Completer, system, prompt string, into any) sent {
 		reply, err := complete(ctx, system, []Turn{{Role: "user", Text: prompt}})
 		c := Call{Stage: stage, Model: model, Stop: reply.Stop, InputTokens: reply.InputTokens, OutputTokens: reply.OutputTokens}
 		c.Cost, c.CostKnown = Cost(model, reply.InputTokens, reply.OutputTokens)
-		if err == nil || reply.InputTokens > 0 {
-			out.Calls = append(out.Calls, c)
-			out.Cost += c.Cost
-			out.CostKnown = out.CostKnown && c.CostKnown
-		}
+		r := sent{call: c, ok: err == nil || reply.InputTokens > 0}
 		switch {
 		case err != nil:
-			return err
+			r.err = err
 		case reply.Refused:
-			return fmt.Errorf("%s: the model declined to answer", stage)
+			r.err = fmt.Errorf("%s: the model declined to answer", stage)
 		case reply.Stop == "max_tokens":
-			return fmt.Errorf("%s: the answer was cut off at %d tokens", stage, reply.OutputTokens)
+			r.err = fmt.Errorf("%s: the answer was cut off at %d tokens", stage, reply.OutputTokens)
+		default:
+			if err := json.Unmarshal([]byte(reply.Text), into); err != nil {
+				r.err = fmt.Errorf("%s: the answer is not the schema's: %w", stage, err)
+			}
 		}
-		if err := json.Unmarshal([]byte(reply.Text), into); err != nil {
-			return fmt.Errorf("%s: the answer is not the schema's: %w", stage, err)
-		}
-		return nil
+		return r
+	}
+	call := func(stage, model string, complete Completer, system, prompt string, into any) error {
+		r := ask(ctx, stage, model, complete, system, prompt, into)
+		keepCall(r)
+		return r.err
 	}
 
 	var a1 stage1Answer
@@ -365,8 +405,40 @@ func Interpret(ctx context.Context, group Completer, groupModel string, write Co
 	g, fixes := s.fixGroups(a1)
 	merge(out.Fixes, fixes)
 	out.Flags = s.drawnByContainer(g)
+	out.Features, out.Concepts, out.Areas = s.features(g), s.concepts(g), s.areaGroups(g)
+	out.Supporting = s.supporting(g)
+	if len(out.Areas) > 0 {
+		out.AreasOf = s.areaOf
+	}
+	ids := citable(m)
+	names := s.groupNames(g, ids)
 
-	summary, given, example := s.summary(g)
+	// Each feature's process, told along the flow its page draws, in a request of its own.
+	tell := s.toTell(g)
+	procs := make([]*Process, len(out.Features))
+	if d.Feature != nil && len(tell) > 0 {
+		results, answers, given := make([]sent, len(tell)), make([]featureAnswerJSON, len(tell)), make([][]givenStep, len(tell))
+		fanOut(ctx, len(tell), d.Parallel, func(ctx context.Context, i int) {
+			prompt, steps := s.featureInput(tell[i].n, tell[i].f, tell[i].flow)
+			given[i] = steps
+			results[i] = ask(ctx, "feature", writeModel, d.Feature, featureSystem, prompt, &answers[i])
+		})
+		if err := ctx.Err(); err != nil {
+			return out, err
+		}
+		for i, t := range tell {
+			keepCall(results[i])
+			if results[i].err != nil {
+				out.Fixes["features: an answer not usable, its process left untold"]++
+				continue
+			}
+			p := fixProcess(answers[i], t.flow, given[i], newCiter(ids, names, out.Fixes), out.Fixes)
+			procs[t.n-1] = p
+			out.Features[t.n-1].Process = p
+		}
+	}
+
+	summary := s.summary(g, procs)
 	var a2 stage2Answer
 	if err := call("write", writeModel, write, writeSystem, summary, &a2); err != nil {
 		return out, err
@@ -382,31 +454,97 @@ func Interpret(ctx context.Context, group Completer, groupModel string, write Co
 			return out, ErrNotUsable
 		}
 	}
-	ids := citable(m)
-	names := s.groupNames(g, ids)
-	thesis, scenarios, review, notes, fixes2 := fixWriting(a2, ids, given, example, diagramNames(m), names)
-	// Each scenario is an example of the feature whose chains hold its flow.
-	for i, f := range g.largestFirst(s) {
-		for j := range scenarios {
-			if scenarios[j].Feature == "" && contains(s.expand("processes", f.Seeds), scenarios[j].Flow) {
-				scenarios[j].Feature = fmt.Sprintf("feature:%d", i+1)
+	out.Thesis, out.Review, out.Notes = fixWriting(a2, newCiter(ids, names, out.Fixes), diagramNames(m), out.Fixes)
+
+	// The scenarios: one for each of the largest features told, along the same flow, each its own request.
+	if d.Scenario != nil {
+		picks := tell[:min(examples, len(tell))]
+		results, answers, given := make([]sent, len(picks)), make([]scenarioAnswerJSON, len(picks)), make([][]givenStep, len(picks))
+		fanOut(ctx, len(picks), d.Parallel, func(ctx context.Context, i int) {
+			prompt, steps := s.scenarioInput(picks[i].n, picks[i].f, procs[picks[i].n-1], picks[i].flow)
+			given[i] = steps
+			results[i] = ask(ctx, "scenario", writeModel, d.Scenario, scenarioSystem, prompt, &answers[i])
+		})
+		if err := ctx.Err(); err != nil {
+			return out, err
+		}
+		for i, t := range picks {
+			keepCall(results[i])
+			a := answers[i]
+			switch {
+			case results[i].err != nil:
+				out.Fixes["scenarios: an answer not usable, left out"]++
+				continue
+			case strings.TrimSpace(a.Title) == "":
+				out.Fixes["scenarios: dropped, no title"]++
+				continue
 			}
+			steps, ok := walk(a.Steps, given[i], strings.HasPrefix(t.flow, "job:"), true, "scenarios", out.Fixes)
+			if !ok {
+				out.Fixes["scenarios: dropped, its step numbers do not rise from 1 within the flow"]++
+				continue
+			}
+			out.Scenarios = append(out.Scenarios, Scenario{Title: strings.TrimSpace(a.Title), Moment: strings.TrimSpace(a.Moment),
+				Feature: fmt.Sprintf("feature:%d", t.n), Flow: t.flow, Steps: steps, Mark: WrittenByAI})
 		}
 	}
-	merge(out.Fixes, fixes2)
-	out.Thesis, out.Scenarios, out.Review, out.Notes = thesis, scenarios, review, notes
-	out.Features, out.Concepts, out.Areas = s.features(g), s.concepts(g), s.areaGroups(g)
-	out.Supporting = s.supporting(g)
-	if len(out.Areas) > 0 {
-		out.AreasOf = s.areaOf
+
+	// The check: every sentence that cites, read against what it cites, in batches side by side.
+	if d.Check != nil {
+		cs := toCheck(out)
+		facts := s.facts(groupLines(out))
+		var batches [][]sentence
+		for i := 0; i < len(cs); i += checkBatch {
+			batches = append(batches, cs[i:min(i+checkBatch, len(cs))])
+		}
+		results, answers := make([]sent, len(batches)), make([]checkAnswerJSON, len(batches))
+		fanOut(ctx, len(batches), d.Parallel, func(ctx context.Context, i int) {
+			results[i] = ask(ctx, "check", writeModel, d.Check, checkSystem, s.checkInput(batches[i], facts), &answers[i])
+		})
+		if err := ctx.Err(); err != nil {
+			return out, err
+		}
+		var all checkAnswerJSON
+		for i := range batches {
+			keepCall(results[i])
+			if results[i].err != nil {
+				out.Fixes["check: an answer not usable, its sentences kept as written"]++
+				continue
+			}
+			all.Verdicts = append(all.Verdicts, answers[i].Verdicts...)
+		}
+		applyCheck(out, cs, all, out.Fixes)
 	}
+
 	if len(out.Fixes) == 0 {
 		out.Fixes = nil
 	}
-	if len(thesis.Cites) == 0 && len(review) == 0 {
+	if len(out.Thesis.Cites) == 0 && len(out.Review) == 0 {
 		return out, ErrNotUsable
 	}
 	return out, nil
+}
+
+// groupLines say what each group is, by its ID: what the check reads a sentence citing a group against.
+func groupLines(out *Interpretation) map[string]string {
+	lines := map[string]string{}
+	for i, f := range out.Features {
+		line := fmt.Sprintf("archdoc's feature %s: %s", f.Name, f.Says)
+		if f.Starts != "" {
+			line += " Starts: " + f.Starts + "."
+		}
+		if f.Ends != "" {
+			line += " Ends: " + f.Ends + "."
+		}
+		lines[fmt.Sprintf("feature:%d", i+1)] = line
+	}
+	for i, c := range out.Concepts {
+		lines[fmt.Sprintf("concept:%d", i+1)] = fmt.Sprintf("archdoc's concept %s: %s Tables: %s", c.Name, c.Says, strings.Join(c.Members, ", "))
+	}
+	for i, a := range out.Areas {
+		lines[fmt.Sprintf("area:%d", i+1)] = fmt.Sprintf("archdoc's area %s: %s", a.Name, a.Says)
+	}
+	return lines
 }
 
 func merge(into, from map[string]int) {

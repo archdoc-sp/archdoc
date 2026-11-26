@@ -1994,5 +1994,30 @@ The same rerun wrote 1, 1 and 0 scenarios where the one before wrote 4 to 5. A s
 showed why: each flow's heading names the feature it is an example of, and gpt-oss copied that ID as the
 scenario's flow ("feature:1"), so every scenario was dropped as a flow not given. One flow is given for each
 feature, so the feature's ID — brackets and any name after it set aside — now stands for its flow, and is
-counted as a fix.
+counted as a fix. *Replaced the same day by depth, below: a scenario is now told along a flow archdoc
+chose, so the model names none.*
 → `internal/semantic/interpret_fix.go` (`leadingID`); `interpret_input.go` (`summary`); `interpret_test.go`
+
+**2026-11-26 — Depth: the work split, each part its own request, then checked**
+The writing request told the thesis, the review, the notes and every scenario at once, and the features
+had one line each. Now, after the grouping, each feature whose main flow has three steps or sets something
+off is told in a request of its own: what it does, its flow in runs of steps — numbered as the flow's, so
+each sentence sits on the rail where its run starts — how it fails, what it sets off. The writing request
+is given those accounts and writes the thesis, the review and the notes. The scenarios are chosen by rule,
+one for each of the eight largest features told, and each is walked in its own request along that
+feature's flow: the model never names a flow, which removes the way gpt-oss lost its scenarios. Then a
+check reads every sentence that cites — the thesis, the accounts, the review, the notes — beside what it
+cites, in batches of forty, and keeps, rewrites or drops it; the thesis is rewritten at most. A process's
+steps and a scenario's are told along the flow, not from citations, and are not checked. Online, requests
+of one kind go four at once; to a local model, one at a time. Every request is planned before any is
+sent, those after the grouping sized by the largest chains worth telling.
+A trial on archdoc with gpt-oss (free, every answer kept) changed five things before any measurement:
+scenarios copied the instruction's example ("Maya backs up a photo"), so the instruction says what to write
+and shows none; steps opened with "Step 1:", now set aside; "None" for a sentence is none; a feature's
+request lists the IDs of what its flows touch, since the model invented component IDs it was never shown;
+and 11 of 32 accounts numbered their sentences 1, 2, 3 instead of the flow's lines, which would put each
+on the wrong step — the instruction now says which numbers, and an account whose last sentence would
+stand for more than half the flow has its steps set aside. How a process fails and what it sets off are
+not checked: told from the flow, which the check is not shown, true sentences were cut.
+→ `internal/semantic/interpret_depth.go`; `interpret.go`; `interpret_fix.go` (`walk`, `newCiter`); the app's
+`process.ts` (`saysOn`)

@@ -17,8 +17,9 @@ import (
 
 // The explanation of a whole system — what it is and how it is organised, its features, concepts and
 // areas, key scenarios and a review — written by a model over the facts archdoc proves, each claim
-// citing them and marked. Two requests: one groups what archdoc seeded by rule, one writes; both on
-// Haiku unless told otherwise. No code is sent.
+// citing them and marked. One request groups what archdoc seeded by rule; one for each feature tells
+// its process; one writes the whole; one for each scenario tells it; and a check reads what was written
+// against what it cites. All on Haiku unless told otherwise. No code is sent.
 
 // The explanation, and what it holds. Aliases of the engine's own types.
 type (
@@ -43,7 +44,7 @@ const (
 
 // InterpretOptions are what an interpretation may spend, and who agrees to it.
 type InterpretOptions struct {
-	// Consent is asked before anything is sent, with both requests and what they should cost. A nil
+	// Consent is asked before anything is sent, with every request and what they should cost. A nil
 	// Consent refuses.
 	Consent Consent
 	// DryRun asks the Consent, then stops with ErrStopped: nothing sent. (Interpret only; Generate
@@ -70,7 +71,7 @@ var ErrOverCap = errors.New("not sent: the estimate is above the cap")
 
 const interpretSends = "names, kinds and technologies of the containers and their connections; components with file " +
 	"names; tables with their columns; entry points with their paths, handlers and the code's own one-line " +
-	"summaries; the diagrams' names; and the steps of a few flows, as class and method names — no code"
+	"summaries; the diagrams' names; and the steps of each feature's main flow, as class and method names — no code"
 
 // writer is the model the writing request goes to, and grouper the grouping request's: a local
 // model, when one is set, answers both.
@@ -97,13 +98,20 @@ func Interpret(ctx context.Context, m Model, o InterpretOptions) (*Interpretatio
 	return sendInterpret(ctx, m, o.writer(), nil)
 }
 
-// askInterpret refuses a run above its cap, then puts both requests to the Consent.
+// askInterpret refuses a run above its cap, then puts the requests to the Consent: the grouping on its
+// model, the rest on the writing's.
 func askInterpret(m Model, o InterpretOptions) error {
 	writer := o.writer()
-	group, write, groupOut, writeOut := semantic.InterpretPlans(m)
-	g, gKnown := semantic.Cost(grouper(), group.Tokens(), groupOut)
-	w, wKnown := semantic.Cost(writer, write.Tokens(), writeOut)
-	estimate := g + w
+	var plans []Plan
+	bytes, estimate, known := 0, 0.0, true
+	for _, p := range semantic.InterpretPlans(m) {
+		model := writer
+		if p.Stage == "group" {
+			model = grouper()
+		}
+		c, ok := semantic.Cost(model, p.Tokens(), p.Answer)
+		plans, bytes, estimate, known = append(plans, p.Planned), bytes+p.Bytes(), estimate+c, known && ok
+	}
 	if o.Cap > 0 && estimate > o.Cap {
 		return fmt.Errorf("%w: about $%.3f, cap $%.3f", ErrOverCap, estimate, o.Cap)
 	}
@@ -112,17 +120,29 @@ func askInterpret(m Model, o InterpretOptions) error {
 	}
 	return o.Consent(Request{
 		What: "interpret", Model: models(grouper(), writer), Sends: interpretSends,
-		Plans: []Plan{group, write}, Bytes: group.Bytes() + write.Bytes(),
-		Estimate: estimate, EstimateKnown: gKnown && wKnown,
+		Plans: plans, Bytes: bytes,
+		Estimate: estimate, EstimateKnown: known,
 	})
 }
 
-// sendInterpret sends both requests, through rec when there is one to log them.
+// sendInterpret sends the requests, through rec when there is one to log them: a feature's, a
+// scenario's and the check's four at once online, one at a time to a local model, which answers one at a
+// time.
 func sendInterpret(ctx context.Context, m Model, writer string, rec *semantic.Recorder) (*Interpretation, error) {
+	parallel := 4
+	if _, _, local := semantic.LocalModel(); local {
+		parallel = 1
+	}
+	depth := semantic.Depth{
+		Feature:  semantic.New(writer, semantic.FeatureSchema, semantic.DepthCap, "medium", rec),
+		Scenario: semantic.New(writer, semantic.ScenarioSchema, semantic.DepthCap, "medium", rec),
+		Check:    semantic.New(writer, semantic.CheckSchema, semantic.DepthCap, "medium", rec),
+		Parallel: parallel,
+	}
 	it, err := semantic.Interpret(ctx,
 		semantic.New(semantic.GroupModel, semantic.GroupSchema, semantic.GroupCap, "medium", rec), grouper(),
 		semantic.New(writer, semantic.WriteSchema, semantic.WriteCap, "medium", rec), writer,
-		m)
+		depth, m)
 	if it != nil {
 		it.Fingerprint, _ = Fingerprint(m)
 	}

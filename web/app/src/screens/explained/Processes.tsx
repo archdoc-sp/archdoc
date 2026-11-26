@@ -6,7 +6,7 @@ import { Failure, Loading, TruthMark } from '../../ui/marks'
 import { ViewDiagram } from '../explorer/ViewDiagram'
 import { boxesOfAll, featureAt, featureFacts, featureSlugs, scenarioSlugs, stepsLine } from '../../explain'
 import type { Data, Lane, Rail, RailItem, Start } from '../../process'
-import { chainName, chainSlugs, entryLabel, examplesOf, featureChains, kindsLine, mainEntry, pathOn, railOf } from '../../process'
+import { chainName, chainSlugs, entryLabel, examplesOf, featureChains, kindsLine, mainEntry, pathOn, railOf, saysOn } from '../../process'
 import { AIMark, NotExplained } from './Explained'
 
 // Features as processes (local-version §16.4, §16.11; design "Features as processes"): a feature is
@@ -257,8 +257,18 @@ const dataWord: Record<Data['op'], string> = { writes: 'writes', reads: 'reads',
 const dataLine = (data: Data[]) => data.map((d) => `${dataWord[d.op]} ${d.what}`).join(' · ')
 
 /** The rail: what starts it, each step and where it ends early, the background in lanes, and how it ends. */
-function TheRail(props: { rail: Rail; open?: number; onOpen: (n?: number) => void; lit?: Set<RailItem | Lane>; ends?: string; onLane: (job: string) => void; model: Model }) {
-  const { rail, open, lit } = props
+function TheRail(props: {
+  rail: Rail
+  open?: number
+  onOpen: (n?: number) => void
+  lit?: Set<RailItem | Lane>
+  ends?: string
+  /** AI's sentences: a step's by its number on the rail; the background's apart. */
+  says?: { steps: Map<number, string>; later: string[] }
+  onLane: (job: string) => void
+  model: Model
+}) {
+  const { rail, open, lit, says } = props
   const dim = (x: RailItem | Lane) => (lit && !lit.has(x) ? 'dim' : '')
   return (
     <ol className="rail" aria-label="The process, step by step">
@@ -294,6 +304,7 @@ function TheRail(props: { rail: Rail; open?: number; onOpen: (n?: number) => voi
               </span>
               <div className="rail-body">
                 {it.folded > 0 && <div className="rail-folded small muted">{plural(it.folded, 'call', 'calls')} inside, which touch nothing</div>}
+                {says?.steps.get(it.n) && <p className="rail-says interp-sentence">{says.steps.get(it.n)}</p>}
                 <button className={`rail-step ${isOpen ? 'on' : ''}`} aria-expanded={isOpen} onClick={() => props.onOpen(isOpen ? undefined : it.n)}>
                   {it.when && <span className="rail-cond mono">only if {it.when}</span>}
                   <span className="rail-call mono">
@@ -359,6 +370,11 @@ function TheRail(props: { rail: Rail; open?: number; onOpen: (n?: number) => voi
                 <span className="eyebrow-sm">In the background</span>
                 <span className="small muted">The answer has gone; what it queued runs later, from the queue.</span>
               </div>
+              {says?.later.map((x, j) => (
+                <p key={j} className="rail-says interp-sentence">
+                  {x}
+                </p>
+              ))}
               {it.rows.map((row, r) => (
                 <div key={r} className="rail-lanes-wrap">
                   {r > 0 && <span className="small muted">then, what those queue:</span>}
@@ -408,6 +424,7 @@ export function OneFeature(props: { it?: Interpretation; missing?: string; route
   const main = model ? (feature ? mainEntry(feature, model) : chain?.main) : undefined
   const start = route.start && members.includes(route.start) ? route.start : main
   const rail = useMemo(() => (model && start ? railOf(start, model) : undefined), [model, start])
+  const says = useMemo(() => (rail ? saysOn(rail, feature?.process) : undefined), [rail, feature])
   if (error) return <Failure error={error} />
   if (!model || !scene) return <Loading q="What is it for?" what="the process" />
   if (!rail || (!feature && !chain)) {
@@ -459,6 +476,7 @@ export function OneFeature(props: { it?: Interpretation; missing?: string; route
           <div className="band-kind">{feature ? 'Feature · a process, end to end' : 'A chain · entry points joined by how data moves'}</div>
           <h1 className={`band-title ${feature ? '' : 'mono'}`}>{name}</h1>
           {feature && <p className="band-line interp-sentence">{feature.says}</p>}
+          {feature?.process?.overview?.text && <p className="band-told interp-sentence">{feature.process.overview.text}</p>}
           <p className="band-meta">
             {feature ? (
               feature.mark === 'written-by-ai' ? <AIMark line="Named and told by AI · its steps, forks and failures are proven from the code" by={by} /> : <span>Made by a rule</span>
@@ -487,6 +505,7 @@ export function OneFeature(props: { it?: Interpretation; missing?: string; route
           </div>
           <div className="proc-fact">
             <div className="eyebrow-sm">How it fails</div>
+            {feature?.process?.fails?.text && <span className="interp-sentence">{feature.process.fails.text}</span>}
             {fails.length === 0 && <span className="small muted">{rail.straight ? 'No early end is read from its code.' : 'It ends early only without failing.'}</span>}
             {fails.slice(0, 4).map((x, i) => (
               <button key={i} className="proc-fact-fail" onClick={() => x.i >= 0 && document.getElementById(`rail-x-${x.i}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
@@ -559,6 +578,7 @@ export function OneFeature(props: { it?: Interpretation; missing?: string; route
               onOpen={(n) => open({ step: n })}
               lit={path}
               ends={feature?.ends}
+              says={says}
               onLane={(job) => (members.includes(job) ? open({ start: job, step: undefined }) : go({ screen: 'entries', focus: job }))}
               model={model}
             />

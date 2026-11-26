@@ -833,7 +833,20 @@ export interface InterpretedGroup {
   ends?: string
   /** A feature's chains, as the model holds them. */
   chains?: string[]
+  /** A feature's process as its own request told it, along one flow; absent where none was. */
+  process?: Process
   mark: Mark
+}
+
+/** A feature's process as AI told it: along the flow of its largest chain, the one its rail draws. */
+export interface Process {
+  /** The entry point whose flow the steps follow. */
+  flow: string
+  overview: InterpretedClaim
+  /** The flow told in runs of its steps, numbered as its own, then its background on. */
+  steps?: ScenarioStep[]
+  fails?: InterpretedClaim
+  background?: InterpretedClaim
 }
 
 /** A chain that is no process of the system's users: what it is, and who uses it. */

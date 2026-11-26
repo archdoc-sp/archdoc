@@ -16,7 +16,7 @@ import (
 	"github.com/cruzambrociogl/archdoc"
 )
 
-// An interpretation sends nothing until its Consent agrees, says both requests and their cost when it
+// An interpretation sends nothing until its Consent agrees, says every request and their cost when it
 // asks, and is never sent above its cap.
 func TestInterpretAsksFirstAndKeepsToItsCap(t *testing.T) {
 	m, err := archdoc.ReadModel(shop(t))
@@ -32,7 +32,8 @@ func TestInterpretAsksFirstAndKeepsToItsCap(t *testing.T) {
 	if !errors.Is(err, archdoc.ErrStopped) {
 		t.Fatalf("a dry run: %v", err)
 	}
-	if asked.What != "interpret" || len(asked.Plans) != 2 || !asked.EstimateKnown || asked.Estimate <= 0 ||
+	// The grouping, the writing, then the shop's one feature, its scenario, and the check.
+	if asked.What != "interpret" || len(asked.Plans) != 5 || !asked.EstimateKnown || asked.Estimate <= 0 ||
 		asked.Model != archdoc.Haiku {
 		t.Errorf("the Consent was asked %+v", asked)
 	}
@@ -53,7 +54,7 @@ func TestInterpretAsksFirstAndKeepsToItsCap(t *testing.T) {
 	}
 }
 
-// fakeClaude answers the two requests of an interpretation for the shop, and counts what arrived. A
+// fakeClaude answers the requests of an interpretation for the shop, and counts what arrived. A
 // writing request is refused with a 400 while fail is set.
 func fakeClaude(t *testing.T, fail *bool) *[]map[string]any {
 	t.Helper()
@@ -119,7 +120,8 @@ func TestGenerateExplainsOnceAndKeepsIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(*sent) != 2 || res.Interpretation == nil || res.Interpretation.Fingerprint == "" || len(res.Interpretation.Notes) != 1 {
+	// The grouping, the shop's one feature, the writing, its scenario, the check.
+	if len(*sent) != 5 || res.Interpretation == nil || res.Interpretation.Fingerprint == "" || len(res.Interpretation.Notes) != 1 {
 		t.Fatalf("sent %d, interpretation %+v", len(*sent), res.Interpretation)
 	}
 	for _, body := range *sent {
@@ -129,7 +131,13 @@ func TestGenerateExplainsOnceAndKeepsIt(t *testing.T) {
 	}
 	// The grouping request thinks at length before it answers, so it has room for that, and is streamed;
 	// the writing request is not.
-	if g, w := (*sent)[0], (*sent)[1]; g["max_tokens"] != float64(32000) || g["stream"] != true || w["max_tokens"] != float64(16000) || w["stream"] == true {
+	var w map[string]any
+	for _, body := range *sent {
+		if b, _ := json.Marshal(body["system"]); strings.Contains(string(b), "You are writing") {
+			w = body
+		}
+	}
+	if g := (*sent)[0]; w == nil || g["max_tokens"] != float64(32000) || g["stream"] != true || w["max_tokens"] != float64(16000) || w["stream"] == true {
 		t.Errorf("grouping cap %v, streamed %v; writing cap %v, streamed %v", g["max_tokens"], g["stream"], w["max_tokens"], w["stream"])
 	}
 	kept, err := archdoc.ReadInterpretation(root)
@@ -139,14 +147,14 @@ func TestGenerateExplainsOnceAndKeepsIt(t *testing.T) {
 	h, _ := archdoc.OpenHistory(root)
 	runs, _ := h.Runs(10)
 	h.Close()
-	if len(runs) != 1 || runs[0].Requests != 2 || !runs[0].CostKnown {
+	if len(runs) != 1 || runs[0].Requests != 5 || !runs[0].CostKnown {
 		t.Errorf("the run log holds %+v", runs)
 	}
 
-	if _, err := run(false); err != nil || len(*sent) != 2 {
+	if _, err := run(false); err != nil || len(*sent) != 5 {
 		t.Errorf("the same architecture again: %v, %d requests in all — it was explained already", err, len(*sent))
 	}
-	if _, err := run(true); err != nil || len(*sent) != 4 {
+	if _, err := run(true); err != nil || len(*sent) != 10 {
 		t.Errorf("--again: %v, %d requests in all", err, len(*sent))
 	}
 

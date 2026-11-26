@@ -3,8 +3,8 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import type { Model, Scenario } from '../src/api.ts'
-import { chainName, chainSlugs, kindsLine, mainEntry, pathOn, railOf, startsOf } from '../src/process.ts'
+import type { Model, Process, Scenario } from '../src/api.ts'
+import { chainName, chainSlugs, kindsLine, mainEntry, pathOn, railOf, saysOn, startsOf } from '../src/process.ts'
 
 const at = (file: string, line: number) => ({ file, line })
 
@@ -133,4 +133,24 @@ test('before AI, a chain is named by its entry point and how many more of each k
   assert.equal(mainEntry({ name: 'Ordering', says: '', members: ['page:web /cart'], chains: ['chain:route:api POST /orders'], mark: 'written-by-ai' }, model), 'route:api POST /orders')
   assert.equal(mainEntry({ name: 'Old', says: '', members: ['route:api GET /orders'], mark: 'written-by-ai' }, model), 'route:api GET /orders', 'an explanation made before chains: its first member')
   assert.equal(kindsLine(model.entries!.map((e) => e.id), model), '2 routes, 3 jobs, 1 page')
+})
+
+test('a process as AI told it: each sentence on the first step drawn in its run, a folded run on the next drawn, the background apart', () => {
+  const r = railOf('route:api POST /orders', model)
+  const p = {
+    flow: 'route:api POST /orders',
+    overview: { text: 'Placing an order keeps it and ships it later.', cites: [], mark: 'written-by-ai' },
+    steps: [
+      { text: 'The order arrives.', from: 1, to: 2 },
+      { text: 'It is tidied.', from: 3, to: 3 },
+      { text: 'It is kept.', from: 4, to: 5 },
+      { text: 'It ships later.', from: 6, to: 6, background: true },
+    ],
+    background: { text: 'Shipping, then a receipt.', cites: [], mark: 'written-by-ai' },
+  } as Process
+  const says = saysOn(r, p)
+  assert.deepEqual([...says.steps], [[1, 'The order arrives.'], [3, 'It is tidied. It is kept.']])
+  assert.deepEqual(says.later, ['Shipping, then a receipt.', 'It ships later.'])
+  assert.equal(saysOn(railOf('job:api ship', model), p).steps.size, 0, 'told along another flow: nothing on this rail')
+  assert.equal(mainEntry({ name: 'Ordering', says: '', members: ['page:web /cart'], chains: ['chain:route:api POST /orders'], process: { ...p, flow: 'page:web /cart' }, mark: 'written-by-ai' }, model), 'page:web /cart', 'the flow its process was told along')
 })
