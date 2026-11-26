@@ -29,7 +29,7 @@ type State map[string]bool // file name → existed before this run
 
 // Index lists the sections in plan — the ones this repository has evidence for (see plan.go) —
 // and the coverage report. Pass Sections() to list all twelve.
-func Index(m core.Model, plan []Section, meta Meta) string {
+func Index(m core.Model, plan []Section, meta Meta, drafts map[string]string) string {
 	if len(plan) == 0 {
 		return onePage(m, meta)
 	}
@@ -105,6 +105,9 @@ func Index(m core.Model, plan []Section, meta Meta) string {
 		owner, state := "archdoc", "overwritten every run"
 		if s.Owner == Human {
 			owner, state = "you", "never changed"
+			if _, ok := drafts[DraftFile(s)]; ok {
+				state += fmt.Sprintf(" · [a draft by AI](%s) beside it", DraftFile(s))
+			}
 		}
 		fmt.Fprintf(&b, "| %d | [%s](%s) | %s | %s |\n", s.Number, s.Title, s.File(), owner, state)
 	}

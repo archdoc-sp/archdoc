@@ -151,11 +151,37 @@ func TestGenerateExplainsOnceAndKeepsIt(t *testing.T) {
 		t.Errorf("the run log holds %+v", runs)
 	}
 
+	// The documents carry it: the context opens with the thesis, and the risks chapter has a draft
+	// beside it. A run that sends nothing writes them again, byte for byte.
+	docsAt := func(name string) string {
+		b, _ := os.ReadFile(filepath.Join(root, "docs", "architecture", name))
+		return string(b)
+	}
+	contextDoc, risks := docsAt("03-context-and-scope.generated.md"), docsAt("11-risks-and-technical-debt.draft.generated.md")
+	if !strings.Contains(contextDoc, "A shop: an API in front of a database and a cache. — *rests on* `svc:api`, `svc:db`") ||
+		!strings.Contains(risks, "The API is the only way in.") || !strings.Contains(docsAt("index.generated.md"), "[a draft by AI](11-risks-and-technical-debt.draft.generated.md)") {
+		t.Errorf("the documents do not carry the explanation:\n%s\n---\n%s", contextDoc, risks)
+	}
 	if _, err := run(false); err != nil || len(*sent) != 5 {
 		t.Errorf("the same architecture again: %v, %d requests in all — it was explained already", err, len(*sent))
 	}
+	if docsAt("03-context-and-scope.generated.md") != contextDoc || docsAt("11-risks-and-technical-debt.draft.generated.md") != risks {
+		t.Error("a run that sent nothing wrote the documents differently")
+	}
 	if _, err := run(true); err != nil || len(*sent) != 10 {
 		t.Errorf("--again: %v, %d requests in all", err, len(*sent))
+	}
+
+	// An explanation of another architecture is in no document: the drafts go, the sections lose it.
+	kept2, _ := archdoc.ReadInterpretation(root)
+	kept2.Fingerprint = "another architecture"
+	stale, _ := json.Marshal(kept2)
+	os.WriteFile(filepath.Join(root, archdoc.InterpretationFile), stale, 0o644)
+	if _, err := archdoc.Generate(context.Background(), root, archdoc.GenerateOptions{History: true}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(docsAt("03-context-and-scope.generated.md"), "Written by AI") || docsAt("11-risks-and-technical-debt.draft.generated.md") != "" {
+		t.Error("the documents carry an explanation of another architecture")
 	}
 
 	// A failed explanation costs the documentation nothing, and keeps the last explanation.

@@ -254,15 +254,18 @@ func TestOllamaIsToldTheContextWindowItNeeds(t *testing.T) {
 		Format   map[string]any `json:"format"`
 		Messages []struct{ Role, Content string }
 		Options  struct {
-			NumCtx     int64 `json:"num_ctx"`
-			NumPredict int64 `json:"num_predict"`
+			NumCtx      int64    `json:"num_ctx"`
+			NumPredict  int64    `json:"num_predict"`
+			Temperature *float64 `json:"temperature"`
 		} `json:"options"`
 	}
 	if err := json.Unmarshal((*chats)[0], &req); err != nil {
 		t.Fatal(err)
 	}
 	// A small prompt and 16,000 tokens of answer: 32,768, under qwen3's 40,960.
-	if req.Model != "qwen3:14b" || req.Stream || req.Format["required"] == nil || req.Options.NumCtx != 32768 || req.Options.NumPredict != 16000 {
+	// Asked at a lower temperature than the server's default, for steadier answers.
+	if req.Model != "qwen3:14b" || req.Stream || req.Format["required"] == nil || req.Options.NumCtx != 32768 || req.Options.NumPredict != 16000 ||
+		req.Options.Temperature == nil || *req.Options.Temperature != localTemperature {
 		t.Errorf("request: %+v", req)
 	}
 	if len(req.Messages) != 2 || req.Messages[0].Role != "system" {

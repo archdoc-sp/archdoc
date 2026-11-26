@@ -56,7 +56,7 @@ func shop() core.Model {
 // A route that queues a job is told whole — the job inside it, never as a start of its own — and a
 // route a page calls is started by a person.
 func TestRuntimeViewTellsAFlowWithItsBackground(t *testing.T) {
-	out := Arc42(shop(), fixtureFacts(), Sections(), meta())["06-runtime-view.generated.md"]
+	out := Arc42(shop(), fixtureFacts(), Sections(), meta(), nil)["06-runtime-view.generated.md"]
 
 	for _, want := range []string{
 		"### POST /orders",
@@ -80,7 +80,7 @@ func TestRuntimeViewTellsAFlowWithItsBackground(t *testing.T) {
 // The order the flows are told in is the stated rule: what adds the most comes first, and a flow
 // that adds nothing new is not told in full — but every flow is a line at the end.
 func TestRuntimeViewChoosesByWhatEachAdds(t *testing.T) {
-	out := Arc42(shop(), fixtureFacts(), Sections(), meta())["06-runtime-view.generated.md"]
+	out := Arc42(shop(), fixtureFacts(), Sections(), meta(), nil)["06-runtime-view.generated.md"]
 
 	orders, nightly := strings.Index(out, "### POST /orders"), strings.Index(out, "### The job nightly")
 	if orders < 0 || nightly < 0 || orders > nightly {
@@ -97,7 +97,7 @@ func TestRuntimeViewChoosesByWhatEachAdds(t *testing.T) {
 // The glossary tells a table by its columns and by the flows that write and read it, names a part
 // with its container when two share a name, and says what reaches outside.
 func TestGlossaryTellsWhatUsesEachTerm(t *testing.T) {
-	out := Arc42(shop(), fixtureFacts(), Sections(), meta())["12-glossary.generated.md"]
+	out := Arc42(shop(), fixtureFacts(), Sections(), meta(), nil)["12-glossary.generated.md"]
 
 	for _, want := range []string{
 		"### What it keeps",
@@ -120,7 +120,7 @@ func TestGlossaryTellsWhatUsesEachTerm(t *testing.T) {
 
 // The deployment view says its shape in sentences before its tables.
 func TestDeploymentViewTellsItsShape(t *testing.T) {
-	out := Arc42(fixture(), fixtureFacts(), Sections(), meta())["07-deployment-view.generated.md"]
+	out := Arc42(fixture(), fixtureFacts(), Sections(), meta(), nil)["07-deployment-view.generated.md"]
 
 	for _, want := range []string{
 		"**In short.** `docker-compose.yml` runs 3 services on one host.",
@@ -156,7 +156,7 @@ func TestRuntimeViewSetsAsideWhatEveryFlowTouches(t *testing.T) {
 		}
 		m.Flows = append(m.Flows, core.Flow{Entry: id, Participants: []core.Participant{{ID: "H", Name: "H", Kind: "class"}, sessions, users}, Steps: steps})
 	}
-	out := Arc42(m, fixtureFacts(), Sections(), meta())["06-runtime-view.generated.md"]
+	out := Arc42(m, fixtureFacts(), Sections(), meta(), nil)["06-runtime-view.generated.md"]
 
 	if !strings.Contains(out, "Written by nearly every flow, `sessions` (5); read by nearly every flow, `users` (4).") {
 		t.Errorf("the tables every flow touches are not said once:\n%s", out)
@@ -193,7 +193,7 @@ func TestRuntimeViewTellsHowAFlowForks(t *testing.T) {
 			{Before: 2, At: "Orders", When: "order.free", What: "return order", Prov: code("api/orders.ts", 6)},
 		}
 	}
-	out := Arc42(m, fixtureFacts(), Sections(), meta())["06-runtime-view.generated.md"]
+	out := Arc42(m, fixtureFacts(), Sections(), meta(), nil)["06-runtime-view.generated.md"]
 	for _, want := range []string{
 		"- **It fails** — 1 way, read from the code:\n  - when `!cart`: `` BadRequestException(`no cart`) `` — `api/orders.ts:4`",
 		"- **It ends early** — 1 way, read from the code:\n  - when `order.free`: `return order` — `api/orders.ts:6`",

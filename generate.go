@@ -427,7 +427,12 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 		existing[s.File()] = err == nil
 	}
 
-	index := render.Index(m, plan, meta)
+	// What the explanation wrote goes into the documents — from the one kept, and only when it is of
+	// this very architecture: a run that does not enhance writes the same bytes, and a changed
+	// architecture shows none until someone enhances again.
+	ex := explanationOf(facts.Root, m)
+	drafts := render.Drafts(plan, meta, ex)
+	index := render.Index(m, plan, meta, drafts)
 	res.Model, res.Index = m, index
 
 	if o.IndexOnly {
@@ -454,7 +459,10 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 	for name, content := range pictures(facts.Root, m, layouts, out) {
 		generated[name] = content
 	}
-	for name, content := range render.Arc42(m, *facts, plan, meta) {
+	for name, content := range render.Arc42(m, *facts, plan, meta, ex) {
+		generated[name] = content
+	}
+	for name, content := range drafts {
 		generated[name] = content
 	}
 	// Layer 3 of the output contract (§8), opt-in: the committed markdown already stands on its
@@ -597,6 +605,12 @@ func Generate(ctx context.Context, root string, o GenerateOptions) (*Generated, 
 		}
 		enh.e.System = true
 		res.Interpretation = it
+		// The new explanation goes into the documents now, as the next run would write them.
+		if docs {
+			if err := explainedDocs(facts.Root, m, *facts, plan, meta, out); err != nil {
+				return res, err
+			}
+		}
 	}
 	return res, nil
 }

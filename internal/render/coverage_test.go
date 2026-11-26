@@ -148,7 +148,7 @@ func TestATinyProjectIsOnePage(t *testing.T) {
 	if !Tiny(m) || len(PlanFor(m, facts)) != 0 {
 		t.Fatalf("tiny %v, %d sections planned", Tiny(m), len(PlanFor(m, facts)))
 	}
-	page := Index(m, nil, Meta{})
+	page := Index(m, nil, Meta{}, nil)
 	for _, want := range []string{"A small project: 1 file, 21 lines of Python", "**run** `python report.py`", "`report.py:20`",
 		"calls **api.example.com** over https", "`report.py:5`", "**report** — `report.py`, 21 lines"} {
 		if !strings.Contains(page, want) {

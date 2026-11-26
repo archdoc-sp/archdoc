@@ -416,7 +416,7 @@ func (x runtimeIndex) chosen(m core.Model) []candidate {
 	return out
 }
 
-func runtimeFromCode(m core.Model) string {
+func runtimeFromCode(m core.Model, ex *Explanation) string {
 	x := indexRuntime(m)
 	chosen := x.chosen(m)
 
@@ -457,18 +457,22 @@ func runtimeFromCode(m core.Model) string {
 	}
 
 	drawn := map[string]string{} // a job whose sequence is already drawn → the flow it is under
+	told := map[string]bool{}
 	for _, c := range chosen {
-		x.tellFlow(&b, c, drawn)
+		x.tellFlow(&b, c, drawn, ex)
+		told[c.flow.Entry] = true
 	}
+	b.WriteString(processesExplained(ex, told))
 	x.everyFlow(&b, m)
 	return b.String()
 }
 
-func (x runtimeIndex) tellFlow(b *strings.Builder, c candidate, drawn map[string]string) {
+func (x runtimeIndex) tellFlow(b *strings.Builder, c candidate, drawn map[string]string, ex *Explanation) {
 	f := c.flow
 	e := x.entries[f.Entry]
 	title := x.title(f.Entry)
 	fmt.Fprintf(b, "\n### %s\n\n", upperFirst(title))
+	b.WriteString(toldOf(ex, f.Entry))
 	if e.Summary != "" {
 		fmt.Fprintf(b, "%s.\n\n", strings.TrimSuffix(cited(e.Summary, e.SummaryProv), "."))
 	}

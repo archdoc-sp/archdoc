@@ -7,7 +7,7 @@ import type { Route } from '../route'
 import { Eyebrow, Failure, Loading } from '../ui/marks'
 import { lookNow, useUpdating } from '../shell/updating'
 import { DocumentPdf } from './DocumentPdf'
-import { fromFile } from '../pdf'
+import { draftOf, fromFile, isDraft } from '../pdf'
 
 type State = 'generated' | 'not started' | 'written' | 'may be stale' | 'missing' | 'unknown'
 
@@ -53,7 +53,9 @@ export function Documents(props: {
   if (comp.error) return <Failure error={comp.error} />
   if (!docs.data || !comp.data) return <Loading what="the documentation" />
 
-  const gen = (docs.data.generated ?? []).filter((f) => f.endsWith('.md'))
+  const all = (docs.data.generated ?? []).filter((f) => f.endsWith('.md'))
+  // AI's drafts are shown beside the chapter each is for, not as chapters of their own.
+  const gen = all.filter((f) => !isDraft(f))
   if (!gen.length) return <NotWritten dir={docs.data.dir} />
   const sections: Entry[] = [
     ...gen
@@ -103,7 +105,13 @@ export function Documents(props: {
           entry.state === 'generated' ? (
             <Generated entry={entry} onOpen={(f) => props.go({ screen: 'docs', doc: f })} dir={docs.data.dir} />
           ) : (
-            <Yours entry={entry} dir={docs.data.dir} changed={comp.data.architecture_changed} version={props.version} />
+            <Yours
+              entry={entry}
+              dir={docs.data.dir}
+              changed={comp.data.architecture_changed}
+              version={props.version}
+              draft={all.includes(draftOf(entry.file)) ? draftOf(entry.file) : undefined}
+            />
           )
         ) : (
           <p className="muted">No documents yet.</p>
@@ -291,7 +299,7 @@ function Generated({ entry, onOpen }: { entry: Entry; dir: string; onOpen: (f: s
   )
 }
 
-function Yours({ entry, changed, version }: { entry: Entry; dir: string; changed: string; version: number | null }) {
+function Yours({ entry, changed, version, draft }: { entry: Entry; dir: string; changed: string; version: number | null; draft?: string }) {
   const q = useApi<{ markdown: string }>(
     entry.state === 'not started' && entry.number ? `/api/questions?section=${entry.number}${version ? `&version=${version}` : ''}` : null,
   )
@@ -303,7 +311,8 @@ function Yours({ entry, changed, version }: { entry: Entry; dir: string; changed
   return (
     <article className="doc-reading">
       <Head entry={entry} owner={`Yours · ${entry.state}`} />
-      <div className="yours-card">
+      <div className={draft ? 'yours-pair' : undefined}>
+        <div className="yours-card">
         {entry.state === 'not started' ? (
           <>
             <p className="yours-lede">
@@ -382,7 +391,52 @@ function Yours({ entry, changed, version }: { entry: Entry; dir: string; changed
           )}
           <span className="mono muted small">{stateNote[entry.state]}</span>
         </div>
+        </div>
+        {draft && <Draft file={draft} />}
       </div>
     </article>
+  )
+}
+
+/**
+ * AI's draft of a chapter a person owns, beside it: in a file of archdoc's own, rewritten on every
+ * run, never in theirs. Shown whole, with Copy, so they can take what is right into their chapter.
+ */
+function Draft({ file }: { file: string }) {
+  const doc = useApi<string>(`/api/docs/${encodeURIComponent(file)}`, 'text')
+  const [copied, setCopied] = useState(false)
+  if (doc.error) return <Failure error={doc.error} />
+  if (doc.data === undefined) return <Loading what="the draft" />
+  // The stamp and the opening note are archdoc's, not the draft's: Copy takes what is below them.
+  const body = doc.data
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/^# Draft — .*\n/, '')
+    .replace(/^\s*(>.*\n)+/, '')
+    .trim()
+  return (
+    <section className="draft-card" aria-label="A draft by AI">
+      <div className="draft-head">
+        <span className="ai-chip">◇ A draft by AI</span>
+        <span className="small muted">
+          In <span className="mono">docs/architecture/{file}</span> — archdoc rewrites it on every run and never touches your chapter. Copy what is right
+          into yours.
+        </span>
+        <button
+          className="btn btn-outline"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(body)
+              setCopied(true)
+              setTimeout(() => setCopied(false), 1500)
+            } catch {
+              /* clipboard refused */
+            }
+          }}
+        >
+          {copied ? 'Copied' : 'Copy the draft'}
+        </button>
+      </div>
+      <div className="markdown-body" dangerouslySetInnerHTML={{ __html: safeMarkdown(body) }} />
+    </section>
   )
 }

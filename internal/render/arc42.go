@@ -94,10 +94,11 @@ func (m Meta) stamp() string {
 	return b.String()
 }
 
-// Arc42 renders every section archdoc can fill from facts. The map is keyed on file name,
+// Arc42 renders every section archdoc can fill from facts, and, where ex is the explanation of this
+// architecture, what it wrote that a section asks for (explained.go). The map is keyed on file name,
 // relative to the documentation directory. plan says which sections this repository has evidence
 // for — see plan.go; pass Sections() for all of them.
-func Arc42(m core.Model, facts core.FactSet, plan []Section, meta Meta) map[string]string {
+func Arc42(m core.Model, facts core.FactSet, plan []Section, meta Meta, ex *Explanation) map[string]string {
 	out := map[string]string{}
 
 	for _, s := range plan {
@@ -111,15 +112,15 @@ func Arc42(m core.Model, facts core.FactSet, plan []Section, meta Meta) map[stri
 
 		switch s.Number {
 		case 3:
-			b.WriteString(contextSection(m, meta))
+			b.WriteString(contextSection(m, meta, ex))
 		case 5:
-			b.WriteString(buildingBlockSection(m, meta))
+			b.WriteString(buildingBlockSection(m, meta, ex))
 		case 6:
-			b.WriteString(runtimeSection(m))
+			b.WriteString(runtimeSection(m, ex))
 		case 7:
 			b.WriteString(deploymentSection(m, facts, meta))
 		case 12:
-			b.WriteString(glossarySection(m))
+			b.WriteString(glossarySection(m, ex))
 		}
 
 		out[s.File()] = b.String()
@@ -128,12 +129,13 @@ func Arc42(m core.Model, facts core.FactSet, plan []Section, meta Meta) map[stri
 	return out
 }
 
-func contextSection(m core.Model, meta Meta) string {
+func contextSection(m core.Model, meta Meta, ex *Explanation) string {
 	view := m.Context()
 
 	var b strings.Builder
 	b.WriteString("The system as a whole, and what surrounds it. Everything the repository declares is\n")
 	b.WriteString("inside one box; everything it only references sits outside.\n\n")
+	b.WriteString(contextExplained(ex))
 	drawn := Overview(m, view)
 	b.WriteString(figure(meta, "System context", "context.svg", Mermaid(drawn, false)))
 	b.WriteString(folded(drawn, nil))
@@ -155,7 +157,7 @@ func contextSection(m core.Model, meta Meta) string {
 	return b.String()
 }
 
-func buildingBlockSection(m core.Model, meta Meta) string {
+func buildingBlockSection(m core.Model, meta Meta, ex *Explanation) string {
 	view := m.Container()
 
 	var b strings.Builder
@@ -169,6 +171,7 @@ func buildingBlockSection(m core.Model, meta Meta) string {
 	b.WriteString(relationshipTable(view))
 	b.WriteString(networkTable(m, view))
 	b.WriteString(excluded(m, view))
+	b.WriteString(areasExplained(ex))
 	if n := len(m.Components()); n > 0 {
 		fmt.Fprintf(&b, "\n### Inside the containers\n\nThe code of %d of these was read. [Components](%s) has a page for each of their parts —\n", n, ComponentsFile)
 		b.WriteString("what it is made of, what it uses, the routes it handles and the tables it declares —\n")
@@ -184,9 +187,9 @@ func buildingBlockSection(m core.Model, meta Meta) string {
 // structure, never behaviour, so there is nothing here to read. Saying so — and naming the
 // evidence that would be needed — is more useful than an invented sequence diagram, and it is
 // what OUT-01 means by stubbing with an explicit note.
-func runtimeSection(m core.Model) string {
+func runtimeSection(m core.Model, ex *Explanation) string {
 	if len(m.Flows) > 0 {
-		return runtimeFromCode(m)
+		return runtimeFromCode(m, ex)
 	}
 	var b strings.Builder
 

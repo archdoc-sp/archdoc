@@ -70,9 +70,10 @@ type chatBody struct {
 	Messages []struct {
 		Role, Content string
 	} `json:"messages"`
-	MaxTokens           *int64 `json:"max_tokens"`
-	MaxCompletionTokens int64  `json:"max_completion_tokens"`
-	ReasoningEffort     string `json:"reasoning_effort"`
+	MaxTokens           *int64   `json:"max_tokens"`
+	MaxCompletionTokens int64    `json:"max_completion_tokens"`
+	ReasoningEffort     string   `json:"reasoning_effort"`
+	Temperature         *float64 `json:"temperature"`
 	ResponseFormat      struct {
 		Type       string `json:"type"`
 		JSONSchema struct {
@@ -114,7 +115,8 @@ func TestOpenAIIsAskedAsAProvider(t *testing.T) {
 	if err := json.Unmarshal(got.body, &body); err != nil {
 		t.Fatal(err)
 	}
-	if body.Model != "gpt-5.4-mini" || body.MaxTokens != nil || body.MaxCompletionTokens != 16000 || body.ReasoningEffort != "medium" {
+	// A provider keeps its own temperature: only a model on this machine is told one.
+	if body.Model != "gpt-5.4-mini" || body.MaxTokens != nil || body.MaxCompletionTokens != 16000 || body.ReasoningEffort != "medium" || body.Temperature != nil {
 		t.Errorf("model %q, max_tokens %v, max_completion_tokens %d, effort %q", body.Model, body.MaxTokens, body.MaxCompletionTokens, body.ReasoningEffort)
 	}
 	if body.ResponseFormat.Type != "json_schema" || !body.ResponseFormat.JSONSchema.Strict || body.ResponseFormat.JSONSchema.Schema["required"] == nil {

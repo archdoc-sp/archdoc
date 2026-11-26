@@ -164,9 +164,10 @@ func chat(url, model string, p *Provider, schema map[string]any, maxTokens int64
 			endpoint = srv.root + "/api/chat"
 			window = contextWindow(int64(sent), maxTokens, srv.max)
 			body = ollamaRequest{Model: model, Messages: msgs, Stream: false, Format: schema,
-				Options: ollamaOptions{NumCtx: window, NumPredict: maxTokens}}
+				Options: ollamaOptions{NumCtx: window, NumPredict: maxTokens, Temperature: localTemperature}}
 		default:
-			body = chatRequest{Model: model, Messages: msgs, MaxTokens: maxTokens, ResponseFormat: held}
+			t := localTemperature
+			body = chatRequest{Model: model, Messages: msgs, MaxTokens: maxTokens, Temperature: &t, ResponseFormat: held}
 		}
 		b, err := json.Marshal(body)
 		if err != nil {
@@ -367,9 +368,15 @@ type ollamaRequest struct {
 }
 
 type ollamaOptions struct {
-	NumCtx     int64 `json:"num_ctx"`
-	NumPredict int64 `json:"num_predict"`
+	NumCtx      int64   `json:"num_ctx"`
+	NumPredict  int64   `json:"num_predict"`
+	Temperature float64 `json:"temperature"`
 }
+
+// localTemperature is what a model on this machine is asked to sample at: lower than the servers'
+// usual default of about 0.8, for steadier answers — gpt-oss's groupings of one repository varied
+// from 17 to 44 features between runs. A provider is not told one: it keeps its own.
+const localTemperature = 0.3
 
 // maxBytesPerToken is more bytes than any tokenizer packs into one token of a JSON prompt; real ones
 // average three or four.
@@ -380,6 +387,7 @@ type chatRequest struct {
 	Messages            []chatMessage  `json:"messages"`
 	MaxTokens           int64          `json:"max_tokens,omitempty"`
 	MaxCompletionTokens int64          `json:"max_completion_tokens,omitempty"`
+	Temperature         *float64       `json:"temperature,omitempty"`
 	ReasoningEffort     string         `json:"reasoning_effort,omitempty"`
 	ResponseFormat      responseFormat `json:"response_format"`
 }

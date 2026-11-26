@@ -38,7 +38,7 @@ func fixtureFacts() core.FactSet {
 // The deployment view is where Compose belongs: a compose file is a deployment descriptor, and
 // everything below was extracted and then suppressed because §5 must not show deployment concepts.
 func TestDeploymentViewShowsWhatComposeActuallyStates(t *testing.T) {
-	out := Arc42(fixture(), fixtureFacts(), Sections(), meta())["07-deployment-view.generated.md"]
+	out := Arc42(fixture(), fixtureFacts(), Sections(), meta(), nil)["07-deployment-view.generated.md"]
 
 	for _, want := range []string{
 		"postgres:16",                // the image a container runs
@@ -61,7 +61,7 @@ func TestDeploymentViewSaysSoWhenNothingIsPublished(t *testing.T) {
 		facts.Services[i].Ports = nil
 	}
 
-	out := Arc42(fixture(), facts, Sections(), meta())["07-deployment-view.generated.md"]
+	out := Arc42(fixture(), facts, Sections(), meta(), nil)["07-deployment-view.generated.md"]
 	if !strings.Contains(out, "No port is published to the host") {
 		t.Error("a system with no published ports should say so, not show an empty table")
 	}
@@ -94,7 +94,7 @@ func TestSmallProjectGetsASmallDocumentSet(t *testing.T) {
 	}
 
 	// And the index must say the omission was a decision, not an oversight.
-	idx := Index(m, plan, meta())
+	idx := Index(m, plan, meta(), nil)
 	if !strings.Contains(idx, "are not here, because this repository states") {
 		t.Error("the index does not explain the sections it leaves out")
 	}

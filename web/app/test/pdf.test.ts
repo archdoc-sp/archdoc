@@ -3,7 +3,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { byline, chapters, forPaper, onPaper, pdfName, stampOf, titleOf } from '../src/pdf.ts'
+import { byline, chapters, draftOf, forPaper, isDraft, onPaper, pdfName, stampOf, titleOf } from '../src/pdf.ts'
 
 const generated = [
   'index.generated.md',
@@ -91,4 +91,14 @@ test('the contents say who wrote each chapter, in plain words', () => {
   assert.equal(byline(list.find((c) => c.number === 3)!), 'Written by archdoc from the code')
   assert.equal(byline(list.find((c) => c.number === 9)!), 'Written by the team · may be out of date')
   assert.equal(byline(chapters(generated, sections, false).find((c) => c.number === 1)!), 'Written by the team · not in this PDF')
+})
+
+test("AI's drafts beside the team's chapters are no chapters of their own: not in the PDF, found from the chapter", () => {
+  const withDrafts = [...generated, '11-risks-and-technical-debt.draft.generated.md', '01-introduction-and-goals.draft.generated.md']
+  assert.deepEqual(
+    chapters(withDrafts, sections, true).map((c) => c.number),
+    [1, 3, 4, 5, 9, 11, 12],
+  )
+  assert.equal(draftOf('11-risks-and-technical-debt.md'), '11-risks-and-technical-debt.draft.generated.md')
+  assert.ok(isDraft('04-solution-strategy.draft.generated.md') && !isDraft('05-building-block-view.generated.md'))
 })

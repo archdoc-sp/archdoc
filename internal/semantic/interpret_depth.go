@@ -66,6 +66,8 @@ Below is the process — one of archdoc's features, made of entry points joined 
 Beside the facts is what the repository's people wrote — the words its pages show [ui:N], its code's doc ` +
 	`comments [code:N], its tests' names [test:N]. Use them to say what things are for, and cite them.
 
+` + featureExample + `
+
 Cite facts only by the ids shown in square brackets below, copied exactly, without the brackets — never a ` +
 	`number alone, never an id that is not shown. Write plainly. Leave out what the facts do not support.`
 
@@ -84,7 +86,9 @@ Below is the process — what starts it, what it ends in, how it was explained �
 
 Make up only the person and the moment: keep every value that sounds like data general — "she has room in her ` +
 	`quota", never "31 of her 100 GB". Where the flow forks, follow one path. Where a schedule or another process ` +
-	`starts it, tell what happens for the people it serves.`
+	`starts it, tell what happens for the people it serves.
+
+` + scenarioExample
 
 const checkSystem = `You are checking what was written about a software repository, for ` + audience + `
 
@@ -98,6 +102,23 @@ Below, each sentence has an id, what it is, and under it the facts it cites, as 
 - drop: its facts do not support its point.
 
 Judge each only against the facts under it; never add a fact. Leave text empty unless you rewrite.`
+
+// The worked examples: one good account and one good walk, from a made-up system nothing like a real
+// repository, so a model sees the form — the flow's own step numbers, plain sentences — and has nothing
+// to copy. A small local model once copied the instruction's own example word for word ("Maya backs up
+// a photo", for archdoc): these say they show the form only.
+const featureExample = `An example of the form only, from a made-up book-lending library — never reuse its words, names or ` +
+	`facts. For "Borrow a book", a flow of 24 steps: overview "A member borrows a book at the desk or online; the loans ` +
+	`service checks their card, records the loan and queues a reminder, so the book shows as out until it comes ` +
+	`back." Steps from 1 "The desk sends the member's card and the book.", from 6 "The loans service refuses a card ` +
+	`that is blocked or over its limit.", from 11 "It records the loan and marks the copy out.", from 19 "It queues ` +
+	`the reminder for the due date." Fails "A blocked card or one over its limit is refused before anything is ` +
+	`kept." Background "The reminder job emails the member two days before the book is due."`
+
+const scenarioExample = `An example of the form only, from a made-up book-lending library — never reuse its words, names or ` +
+	`facts: title "Ana borrows a novel for her holiday", moment "Friday afternoon, at the library desk", steps from 1 ` +
+	`"Ana hands over her card and the book.", from 6 "Her card is fine, so the loan goes ahead.", from 11 "The book is ` +
+	`marked as out in her name.", from 19 "Later, a reminder reaches her before it is due."`
 
 const claimJSON = `{"type":"object","additionalProperties":false,"required":["text","cites"],"properties":{"text":` + strJSON + `,"cites":` + arrJSON + `}}`
 

@@ -14,7 +14,7 @@ import (
 // by the flows that write and read it, since a table name alone says little and the code says the
 // rest. Terms only a person can define stay in section 8.
 
-func glossarySection(m core.Model) string {
+func glossarySection(m core.Model, ex *Explanation) string {
 	x := indexRuntime(m)
 	names := shownNames(m)
 
@@ -23,6 +23,7 @@ func glossarySection(m core.Model) string {
 	b.WriteString("what is outside it — each with what it is, what uses it, and where it is declared. All of it is read\n")
 	b.WriteString("from the code and the configuration. Terms only a person can define belong in section 8.\n")
 
+	b.WriteString(conceptsExplained(ex, m))
 	glossaryTables(&b, m, x, names)
 	glossaryJobs(&b, m, x)
 	glossaryParts(&b, m, names)

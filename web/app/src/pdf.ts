@@ -39,6 +39,12 @@ export interface Section {
   state: string
 }
 
+/** AI's draft of a chapter a person owns, beside it: "11-risks-and-technical-debt.draft.generated.md". Not a chapter. */
+export const isDraft = (f: string) => /\.draft\.generated\.md$/.test(f)
+
+/** The draft beside a chapter a person owns: "11-risks-and-technical-debt.md" → its draft's file. */
+export const draftOf = (chapter: string) => chapter.replace(/\.md$/, '.draft.generated.md')
+
 /** "05-building-block-view.generated.md" → [5, "Building block view"] */
 export function fromFile(f: string): [number | undefined, string] {
   const m = f.match(/^(\d+)-(.+?)\.generated\.md$/)
@@ -54,7 +60,7 @@ export function fromFile(f: string): [number | undefined, string] {
  */
 export function chapters(generated: string[], sections: Section[], reads: boolean): Chapter[] {
   const ours: Chapter[] = generated
-    .filter((f) => /^\d+-.+\.generated\.md$/.test(f))
+    .filter((f) => /^\d+-.+\.generated\.md$/.test(f) && !isDraft(f))
     .map((f) => {
       const [number, title] = fromFile(f)
       return { number: number!, title, file: f, by: 'archdoc', state: 'generated', shows: 'document', path: `/api/docs/${encodeURIComponent(f)}` }
