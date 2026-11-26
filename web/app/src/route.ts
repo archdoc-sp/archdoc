@@ -121,6 +121,7 @@ const dec = (s: string) => {
 /** The address of a route: its path, then its search. */
 export function hrefOf(r: Route): string {
   const search: Record<string, unknown> = { v: r.v, q: r.q, dim: r.dim, all: r.all, from: r.from, doc: r.doc, run: r.run, look: r.screen === 'architecture' ? r.look : undefined }
+  if (r.screen === 'overview') search.part = r.focus
   let path: string
   switch (r.screen) {
     case 'architecture':
@@ -290,6 +291,8 @@ export function routeAt(pathname: string, search: Record<string, unknown>): Rout
   const screen = byPath.get('/' + seg.join('/'))
   if (!screen) return undefined
   r.screen = screen
+  // The overview: the part selected on it.
+  if (screen === 'overview') take('focus', 'part')
   return r
 }
 

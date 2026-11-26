@@ -151,17 +151,29 @@
   fill: #5a6664;
 }
 
-/* A box that is a part opens it: the hand, and the outline selection uses. */
-.whole-box.opens {
+/* Selecting: a box is chosen with the outline selection uses everywhere; what is not lit dims. */
+.whole-box {
   cursor: pointer;
 }
-.whole-box.opens:hover > rect:first-of-type,
-.whole-box.opens:focus-visible > rect:first-of-type {
+.whole-box:hover > rect:first-of-type,
+.whole-box:focus-visible > rect:first-of-type,
+.whole-box.on > rect:first-of-type {
   stroke: var(--canvas-accent);
   stroke-width: 2;
 }
-.whole-box.opens:focus {
+.whole-box:focus {
   outline: none;
+}
+.whole-box.dim,
+.whole-chip.dim {
+  opacity: 0.22;
+}
+.whole-arrow.dim {
+  opacity: 0.15;
+}
+.whole-arrow.lit {
+  stroke: var(--canvas-ink);
+  stroke-width: 1.8;
 }
 
 /* The key's chip, as the drawing shows one. */
@@ -198,4 +210,99 @@
 .whole-more {
   font: italic 400 11.5px var(--font-sans);
   fill: var(--canvas-muted);
+}
+
+/* Find a part. */
+.whole-find {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font: 400 var(--t-small) var(--font-sans);
+  color: var(--muted, var(--canvas-muted));
+}
+.whole-find input {
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  color: var(--ink, inherit);
+  width: 160px;
+}
+.whole-found {
+  font-family: var(--font-mono);
+}
+
+/* The selected box: what it is, what it reaches, what reaches it. */
+.whole-selected {
+  border: 1px solid var(--rule-soft);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-box);
+  background: var(--surface);
+  padding: 10px 14px;
+}
+.whole-selected-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.whole-selected-name {
+  font: 600 15px var(--font-sans);
+  margin-right: 8px;
+}
+.whole-selected-tag {
+  margin-right: 8px;
+  padding: 1px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  font: 500 11px var(--font-sans);
+}
+.whole-selected-what {
+  font: 400 12px var(--font-mono);
+  color: var(--muted, inherit);
+}
+.whole-selected-tools {
+  display: flex;
+  gap: 6px;
+}
+.whole-selected-lists {
+  display: flex;
+  gap: 32px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.whole-selected-lists h4 {
+  margin: 0 0 4px;
+  font: 600 var(--t-eyebrow) var(--font-sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted, inherit);
+}
+.whole-selected-lists ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.whole-selected-lists li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.whole-link {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--accent);
+  font: 500 var(--t-body) var(--font-sans);
+  cursor: pointer;
+}
+.whole-link:hover {
+  text-decoration: underline;
 }

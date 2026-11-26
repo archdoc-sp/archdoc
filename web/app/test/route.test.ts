@@ -16,6 +16,7 @@ const views: [Route, string][] = [
   // The overview: the whole system by where it runs, a section of its own (26 Nov).
   [{ screen: 'overview' }, '/overview'],
   [{ screen: 'overview', v: 3 }, '/overview?v=3'],
+  [{ screen: 'overview', focus: 'svc:db', q: 'post' }, '/overview?part=svc%3Adb&q=post'],
   [{ screen: 'architecture', level: 'context' }, '/architecture/context'],
   [{ screen: 'architecture', level: 'deployment' }, '/architecture/deployment'],
   [{ screen: 'architecture', level: 'container', look: 'classic' }, '/architecture/containers?look=classic'],

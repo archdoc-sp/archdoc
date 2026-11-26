@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/cruzambrociogl/archdoc/internal/core"
@@ -305,6 +306,34 @@ func TestARolePlacesWhatNothingElseDoes(t *testing.T) {
 	for id, zone := range map[string]string{"app:web": "browser", "app:mobile": "phone", "app:cli": "machine"} {
 		if boxes[id].Zone != zone {
 			t.Errorf("%s in %q, want %q", id, boxes[id].Zone, zone)
+		}
+	}
+}
+
+// Layouts asked for at once — a part's diagram and the overview, from two requests — each succeed:
+// Graphviz's one shared module takes them one at a time (graphvizMu).
+func TestLayoutsAtOnceEachSucceed(t *testing.T) {
+	m := stack()
+	errs := make(chan error, 16)
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			_, err := OverviewLayout(context.Background(), m)
+			errs <- err
+		}()
+		go func() {
+			defer wg.Done()
+			_, err := Layout(context.Background(), m.Container(), true)
+			errs <- err
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatal(err)
 		}
 	}
 }

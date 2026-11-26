@@ -173,7 +173,7 @@ function Shell() {
                     <Overview summary={s} versions={versions.data ?? []} version={version} go={go} coverage={coverage.data} seen={seen} />
                   ))}
                 {route.screen === 'review' && <Review it={it} missing={explained.missing} version={version} go={go} />}
-                {route.screen === 'overview' && <Whole version={version} go={go} />}
+                {route.screen === 'overview' && <Whole version={version} route={route} go={go} />}
                 {canvas && route.level?.startsWith('dynamic:') && <Dynamic it={it} missing={explained.missing} route={route} summary={s} version={version} go={go} />}
                 {canvas && !route.level?.startsWith('dynamic:') && (
                   <Explorer version={version} versions={versions.data ?? []} route={route} go={go} editable={can.edit} views={views.data?.views ?? []} onViewsChanged={() => setViewsKey((k) => k + 1)} onNames={setPartNames} interpretation={it} />

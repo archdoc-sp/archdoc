@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/goccy/go-graphviz"
 
@@ -24,6 +25,8 @@ import (
 // Deterministic: the same view produces byte-identical input, and Graphviz produces identical
 // output for identical input. AC-7 depends on both halves.
 func Layout(ctx context.Context, view core.Model, group bool) (core.Layout, error) {
+	graphvizMu.Lock()
+	defer graphvizMu.Unlock()
 	ids := identifiers(view)
 	back := make(map[string]string, len(ids))
 	for model, dot := range ids {
@@ -97,6 +100,13 @@ func Layout(ctx context.Context, view core.Model, group bool) (core.Layout, erro
 	}
 	return folded, nil
 }
+
+// graphvizMu lets one Graphviz layout run at a time. goccy/go-graphviz runs every one in a single
+// WebAssembly module shared by the whole process, with one "last error" for all of them: two layouts
+// at once — the app asking for a part's diagram and the overview together — corrupt each other, and one
+// fails with the other's message. Found on Immich: the overview failed with "graph 'archdoc' size too
+// small for label", a C4 graph's.
+var graphvizMu sync.Mutex
 
 // rankWidth is how many boxes sit side by side before a rank is folded.
 const rankWidth = 5

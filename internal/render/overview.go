@@ -962,6 +962,8 @@ func route(ctx context.Context, boxes []OverviewBox, zones []OverviewZone, arrow
 	if len(arrows) == 0 {
 		return nil, nil
 	}
+	graphvizMu.Lock() // one layout at a time: see graphvizMu
+	defer graphvizMu.Unlock()
 	g, err := graphviz.New(ctx)
 	if err != nil {
 		return nil, err

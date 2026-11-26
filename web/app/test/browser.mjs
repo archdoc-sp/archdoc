@@ -2,7 +2,8 @@
 // subject by a box, a row and Find a part, switches the question, copies a link, narrows the menu;
 // opens What archdoc knows from Home, both its tabs, its lists and the report one step away; Usage's
 // faces, an entry chosen and filtered, its steps in Reference; Architecture's title and key, the
-// deployment tab, the look, every download; what breaks without a part.
+// deployment tab, the look, every download; what breaks without a part; the overview, a box selected
+// and found, one opened in Architecture.
 // Each check says what the page shows after the step. Immich's ids, at the revision
 // docs/survey-test-subjects.md pins.
 //
@@ -97,15 +98,15 @@ await check('breadcrumb', `[...document.querySelectorAll('.crumbs .crumb')].map(
 await js(`[...document.querySelectorAll('.crumbs button.crumb')].find(b => b.textContent === 'Architecture').click(), true`)
 await check('Architecture from the breadcrumb', hash, '#/architecture')
 
-// 8. Copy link says the view in words, and the clipboard holds the address.
+// 8. Copy link says the view in words, and the clipboard holds the address — where an address can be
+// shared. On this machine there is none to offer: its address opens only here, while archdoc runs.
 await send('Browser.grantPermissions', { permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'], origin: base })
 // A real window has focus; a headless one does not, and the clipboard refuses a page without it.
 await send('Emulation.setFocusEmulationEnabled', { enabled: true })
 await go('/architecture/part/svc%3Aredis/touches')
-await until(`!!document.querySelector('.copy-link')`, 'copy link')
-await js(`document.querySelector('.copy-link').click(), true`)
-await check('the copy message', `document.querySelector('.toast')?.textContent`, 'Link copied · Architecture › redis')
-await check('the clipboard holds this view', `navigator.clipboard.readText()`, base + '/#/architecture/part/svc%3Aredis/touches')
+// The script runs against archdoc serve, the app on this machine.
+await until(`!!document.querySelector('.crumbs')`, 'the page')
+await check('no Copy link on this machine', `!!document.querySelector('.copy-link')`, false)
 
 // 9. The menu narrows, and stays narrow after a reload.
 await js(`document.querySelector('.nav-toggle').click(), true`)
@@ -246,6 +247,34 @@ await check('no stop listed for it', `!!document.querySelector('section[aria-lab
 await check('the not-known list cites the arrow', `!!document.querySelector('section[aria-label="Depends on it, how not recorded"] .cite')`, true)
 await js(`document.querySelector('.view-diagram .react-flow__node[data-id="svc:database"]').click(), true`)
 await check('another box keeps the question', hash, '#/architecture/part/svc%3Adatabase/down')
+
+// 16. The overview: a section of its own, first under How it's built; selecting a box lights it and
+// says what it reaches; Find a part dims the rest; both in the address; a part opens in Architecture.
+await go('/overview')
+await until(`!!document.querySelector('.whole-svg')`, 'the overview')
+await check('Overview is first under How it’s built', `[...document.querySelectorAll('.nav-item .nav-label')].map(l => l.textContent).slice(1, 3).join(',')`, 'Overview,Architecture')
+await check('its title', `document.querySelector('.whole .c4-title').textContent`, 'Overview of immich')
+await check('where things run', `[...document.querySelectorAll('.whole-zone')].map(z => z.classList[1]).join(',')`, 'browser,phone,machine,compose')
+await check('every part is a box', `document.querySelectorAll('.whole-box').length`, 13)
+await js(`document.querySelector('.whole-box[data-id="svc:immich-server"]').dispatchEvent(new MouseEvent('click', { bubbles: true })), true`)
+await check('a box selected is in the address', hash, '#/overview?part=svc%3Aimmich-server')
+await check('the panel names it', `document.querySelector('.whole-selected-name').textContent`, 'immich-server')
+await check('what it reaches', `[...document.querySelectorAll('.whole-selected-lists div')].find(d => d.querySelector('h4').textContent === 'Reaches').querySelectorAll('li').length`, 7)
+await check('what it does not touch dims', `document.querySelectorAll('.whole-box.dim').length > 0`, true)
+await key(null, 'Escape')
+await check('Esc clears the selection', hash, '#/overview')
+await typeInto('.whole-find input', 'redis')
+await check('the find is in the address', hash, '#/overview?q=redis')
+await check('its count', `document.querySelector('.whole-found').textContent`, '1 part')
+await check('all but the match dim', `document.querySelectorAll('.whole-box:not(.dim)').length`, 1)
+await typeInto('.whole-find input', '')
+await js(`document.querySelector('.whole-box[data-id="svc:database"]').dispatchEvent(new MouseEvent('click', { bubbles: true })), true`)
+await js(`[...document.querySelectorAll('.whole-selected .tool')].find(b => b.textContent === 'Open in Architecture').click(), true`)
+await check('a part opens in Architecture', hash, '#/architecture/part/svc%3Adatabase/touches')
+await go('/overview')
+await until(`!!document.querySelector('.whole-svg')`, 'the overview again')
+await js(`[...document.querySelectorAll('.whole .tool')].find(b => b.textContent.startsWith('Download')).click(), true`)
+await check('Download offers the file generate commits', `document.querySelector('.download-pop a')?.getAttribute('download')`, 'overview.svg')
 
 // 15. With a repository that has a history (a fourth argument): a change where it landed, and Home
 // on a return visit. The Immich of 9 Oct, 30 versions, served from a copy.

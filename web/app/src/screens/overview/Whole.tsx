@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { OverviewResponse } from '../../api'
 import { useApi } from '../../api'
-import { useSource } from '../../source'
+import { useCapabilities, useSource } from '../../source'
 import type { Route } from '../../route'
 import { Failure, Loading } from '../../ui/marks'
 import { pngOf, save } from '../../ui/download'
@@ -31,15 +31,42 @@ const clip = (s: string, n: number) => (s.length > n ? s.slice(0, Math.max(n - 1
  * The overview (the decisions of 26 Nov): the whole system in one picture — where each part runs, what
  * it talks to, over which protocol and port. Not C4, so not in Architecture: like Data, a diagram of its
  * own kind, with its title and key above it and no Classic look. The engine lays it out and routes its
- * arrows; the app draws exactly that, as the file Download saves. A box that is a part opens that part.
+ * arrows; the app draws exactly that, as the file Download saves. Selecting a box lights it and its
+ * arrows and says what it reaches and what reaches it; Find a part dims what does not match. Both live
+ * in the address, so a link opens on the same box.
  */
-export function Whole(props: { version: number | null; go: Go }) {
+export function Whole(props: { version: number | null; route: Route; go: Go }) {
   const q = props.version ? `?version=${props.version}` : ''
   const r = useApi<OverviewResponse>(`/api/overview${q}`)
   const [zoom, setZoom] = useState<'fit' | number>('fit')
+  const [copied, setCopied] = useState(false)
+  const selected = props.route.focus ?? null
+  const find = (props.route.q ?? '').trim().toLowerCase()
+  const select = (id: string | null) => props.go({ ...props.route, focus: id ?? undefined }, { replace: true })
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && selected && select(null)
+    document.addEventListener('keydown', esc)
+    return () => document.removeEventListener('keydown', esc)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected])
   if (r.error) return <Failure error={r.error} />
   if (!r.data) return <Loading />
   const { drawing: d, marks } = r.data
+  const byId = new Map(d.boxes.map((b) => [b.id, b]))
+  const chosen = selected ? byId.get(selected) : undefined
+  // What is lit: the selection, what it reaches and what reaches it; and what matches the search.
+  const near = new Set<string>()
+  if (chosen) {
+    near.add(chosen.id)
+    for (const a of d.arrows) {
+      if (a.from === chosen.id) near.add(a.to)
+      if (a.to === chosen.id) near.add(a.from)
+    }
+  }
+  const matches = (b: Box) => !find || [b.name, b.tech, b.host, b.tag].some((t) => t?.toLowerCase().includes(find))
+  const lit = (id: string) => (!chosen || near.has(id)) && (!find || matches(byId.get(id)!))
+  const arrowLit = (a: Drawing['arrows'][number]) => (!chosen || a.from === chosen.id || a.to === chosen.id) && (!find || (lit(a.from) && lit(a.to)))
+  const found = find ? d.boxes.filter(matches).length : 0
   const count = (style: string) => d.boxes.filter((b) => b.style === style).length
   const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`
   const runs = count('container') + count('store') + count('proxy')
@@ -89,6 +116,17 @@ export function Whole(props: { version: number | null; go: Go }) {
         <p className="c4-shows">{shows}</p>
       </div>
       <div className="whole-tools">
+        <label className="whole-find">
+          <span aria-hidden="true">/</span>
+          <input
+            type="search"
+            placeholder="Find a part"
+            value={props.route.q ?? ''}
+            onChange={(e) => props.go({ ...props.route, q: e.target.value || undefined }, { replace: true })}
+            aria-label="Find a part"
+          />
+          {find && <span className="whole-found">{found === 1 ? '1 part' : `${found} parts`}</span>}
+        </label>
         <div className="segmented" role="tablist" aria-label="Size">
           <button className={zoom === 'fit' ? 'on' : ''} role="tab" aria-selected={zoom === 'fit'} onClick={() => setZoom('fit')}>
             Fit
@@ -99,8 +137,29 @@ export function Whole(props: { version: number | null; go: Go }) {
         </div>
         <Download q={q} />
       </div>
+      {chosen && (
+        <Selected
+          box={chosen}
+          boxes={byId}
+          arrows={d.arrows}
+          copied={copied}
+          onCopy={() => {
+            navigator.clipboard?.writeText(window.location.href).then(() => setCopied(true), () => undefined)
+            setTimeout(() => setCopied(false), 1500)
+          }}
+          onSelect={select}
+          go={props.go}
+        />
+      )}
       <div className="whole-canvas">
-        <svg className="whole-svg" viewBox={`0 0 ${d.width} ${d.height}`} style={{ width, maxWidth: zoom === 'fit' ? d.width * 1.25 : undefined }} role="img" aria-label={r.data.title}>
+        <svg
+          className="whole-svg"
+          viewBox={`0 0 ${d.width} ${d.height}`}
+          style={{ width, maxWidth: zoom === 'fit' ? d.width * 1.25 : undefined }}
+          role="img"
+          aria-label={r.data.title}
+          onClick={(e) => e.target === e.currentTarget && select(null)}
+        >
           <defs>
             <marker id="whole-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
               <path d="M0,1 L9,5 L0,9 z" className="whole-head" />
@@ -130,17 +189,17 @@ export function Whole(props: { version: number | null; go: Go }) {
             </g>
           ))}
           {d.arrows.map((a) => (
-            <path key={`${a.from}>${a.to}`} className="whole-arrow" d={route(a.points)} markerEnd="url(#whole-arrow)" />
+            <path key={`${a.from}>${a.to}`} className={`whole-arrow ${arrowLit(a) ? '' : 'dim'} ${chosen && arrowLit(a) ? 'lit' : ''}`} d={route(a.points)} markerEnd="url(#whole-arrow)" />
           ))}
           {d.boxes.map((b) => (
-            <BoxShape key={b.id} box={b} marks={marks} go={props.go} />
+            <BoxShape key={b.id} box={b} marks={marks} dim={!lit(b.id)} on={b.id === selected} onSelect={() => select(b.id === selected ? null : b.id)} />
           ))}
           {d.arrows
             .filter((a) => a.chip && a.points.length > 1)
             .map((a) => {
               const w = a.chip!.length * 6.7 + 16
               return (
-                <g key={`chip ${a.from}>${a.to}`} className="whole-chip">
+                <g key={`chip ${a.from}>${a.to}`} className={`whole-chip ${arrowLit(a) ? '' : 'dim'}`}>
                   <rect x={a.chip_at.x - w / 2} y={a.chip_at.y - 10} width={w} height={20} rx={10} />
                   <text x={a.chip_at.x} y={a.chip_at.y + 4} textAnchor="middle">
                     {a.chip}
@@ -180,12 +239,20 @@ function route(points: { x: number; y: number }[]): string {
   return d
 }
 
-function BoxShape(props: { box: Box; marks: OverviewResponse['marks']; go: Go }) {
+function BoxShape(props: { box: Box; marks: OverviewResponse['marks']; dim: boolean; on: boolean; onSelect: () => void }) {
   const { box: b, marks } = props
   const r = b.rect
+  const state = `${props.dim ? 'dim' : ''} ${props.on ? 'on' : ''}`
+  const pick = {
+    onClick: props.onSelect,
+    onKeyDown: (e: React.KeyboardEvent) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), props.onSelect()),
+    tabIndex: 0,
+    role: 'button' as const,
+    'aria-pressed': props.on,
+  }
   if (b.style === 'person') {
     return (
-      <g className="whole-box person">
+      <g className={`whole-box person ${state}`} data-id={b.id} {...pick} aria-label={b.name}>
         <rect x={r.x} y={r.y} width={r.w} height={r.h} rx={r.h / 2} />
         <path className="whole-glyph" d={glyphs.person} transform={`translate(${r.x + 18} ${r.y + (r.h - 18) / 2}) scale(${18 / 16})`} />
         <text className="whole-name" x={r.x + 46} y={r.y + r.h / 2 + 5}>
@@ -194,22 +261,11 @@ function BoxShape(props: { box: Box; marks: OverviewResponse['marks']; go: Go })
       </g>
     )
   }
-  // A part of the system opens as one part, as a box in Architecture does; an outside service, a
-  // family of them and the proxy are not parts the app has a page for.
-  const opens = (b.style === 'container' || b.style === 'store') && (b.id.startsWith('svc:') || b.id.startsWith('app:'))
-  const open = () => props.go({ screen: 'part', focus: b.id, question: 'touches' })
   const icons = (b.marks ?? []).filter((m) => marks[m])
   // Where the name starts: after the logos, or the kind's icon when there is none.
   let x = r.x + 14 + (icons.length === 0 ? 24 : 0)
   return (
-    <g
-      className={`whole-box ${b.style} ${opens ? 'opens' : ''}`}
-      onClick={opens ? open : undefined}
-      onKeyDown={opens ? (e) => (e.key === 'Enter' || e.key === ' ') && open() : undefined}
-      tabIndex={opens ? 0 : undefined}
-      role={opens ? 'link' : undefined}
-      aria-label={opens ? `${b.name}: what it touches` : undefined}
-    >
+    <g className={`whole-box ${b.style} ${state}`} data-id={b.id} {...pick} aria-label={[b.name, b.tech, b.host].filter(Boolean).join(', ')}>
       <title>{[b.name, b.tech, b.host].filter(Boolean).join(' · ')}</title>
       <rect x={r.x} y={r.y} width={r.w} height={r.h} rx={4} />
       <rect className="whole-cap" x={r.x} y={r.y} width={r.w} height={3} />
@@ -242,6 +298,80 @@ function BoxShape(props: { box: Box; marks: OverviewResponse['marks']; go: Go })
         </text>
       )}
     </g>
+  )
+}
+
+/** A part a box in Architecture opens as One part: an app or a store the system runs. */
+const opensAsPart = (b: Box) => (b.style === 'container' || b.style === 'store') && (b.id.startsWith('svc:') || b.id.startsWith('app:'))
+
+/**
+ * The selected box: what it is, what it reaches and what reaches it, each over its protocol and port —
+ * and, for a part, the way to it in Architecture; and a link to this box.
+ */
+function Selected(props: {
+  box: Box
+  boxes: Map<string, Box>
+  arrows: Drawing['arrows']
+  copied: boolean
+  onCopy: () => void
+  onSelect: (id: string | null) => void
+  go: Go
+}) {
+  const b = props.box
+  // A link to this box, where an address can be shared: on this machine it opens only here.
+  const shareable = useCapabilities().place !== 'local'
+  const out = props.arrows.filter((a) => a.from === b.id)
+  const into = props.arrows.filter((a) => a.to === b.id)
+  const row = (a: Drawing['arrows'][number], other: string) => {
+    const o = props.boxes.get(other)
+    return (
+      <li key={`${a.from}>${a.to}`}>
+        <button className="whole-link" onClick={() => props.onSelect(other)}>
+          {o?.name ?? other}
+        </button>
+        {a.chip && <span className="whole-chip-key">{a.chip}</span>}
+      </li>
+    )
+  }
+  return (
+    <section className="whole-selected" aria-label={`${b.name}, selected`}>
+      <div className="whole-selected-head">
+        <div>
+          <span className="whole-selected-name">{b.name}</span>
+          {b.tag && <span className="whole-selected-tag">{b.tag}</span>}
+          <span className="whole-selected-what">{[b.tech, b.host].filter(Boolean).join(' · ')}</span>
+        </div>
+        <div className="whole-selected-tools">
+          {opensAsPart(b) && (
+            <button className="tool" onClick={() => props.go({ screen: 'part', focus: b.id, question: 'touches' })}>
+              Open in Architecture
+            </button>
+          )}
+          {shareable && (
+            <button className="tool" onClick={props.onCopy} title="A link that opens the overview on this box">
+              {props.copied ? 'Copied' : 'Copy link'}
+            </button>
+          )}
+          <button className="tool" onClick={() => props.onSelect(null)} aria-label="Clear the selection">
+            ×
+          </button>
+        </div>
+      </div>
+      <div className="whole-selected-lists">
+        {out.length > 0 && (
+          <div>
+            <h4>Reaches</h4>
+            <ul>{out.map((a) => row(a, a.to))}</ul>
+          </div>
+        )}
+        {into.length > 0 && (
+          <div>
+            <h4>Reached by</h4>
+            <ul>{into.map((a) => row(a, a.from))}</ul>
+          </div>
+        )}
+      </div>
+    </section>
   )
 }
 
