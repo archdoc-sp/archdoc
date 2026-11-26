@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -76,6 +77,21 @@ func fakeClaude(t *testing.T, fail *bool) *[]map[string]any {
 				"scenarios":[],"review":[{"text":"The API is the only way in.","kind":"observation","cites":["svc:api"]}],
 				"notes":[{"diagram":"container","text":"Everything goes through the API.","cites":["svc:api"]}]}`
 		}
+		if body["stream"] == true { // a request that may answer at length is streamed: the API's events
+			w.Header().Set("Content-Type", "text/event-stream")
+			event := func(name string, data map[string]any) {
+				b, _ := json.Marshal(data)
+				fmt.Fprintf(w, "event: %s\ndata: %s\n\n", name, b)
+			}
+			event("message_start", map[string]any{"type": "message_start", "message": map[string]any{"id": "msg_test", "type": "message", "role": "assistant",
+				"model": body["model"], "content": []any{}, "usage": map[string]any{"input_tokens": 2000, "output_tokens": 1}}})
+			event("content_block_start", map[string]any{"type": "content_block_start", "index": 0, "content_block": map[string]any{"type": "text", "text": ""}})
+			event("content_block_delta", map[string]any{"type": "content_block_delta", "index": 0, "delta": map[string]any{"type": "text_delta", "text": answer}})
+			event("content_block_stop", map[string]any{"type": "content_block_stop", "index": 0})
+			event("message_delta", map[string]any{"type": "message_delta", "delta": map[string]any{"stop_reason": "end_turn"}, "usage": map[string]any{"output_tokens": 400}})
+			event("message_stop", map[string]any{"type": "message_stop"})
+			return
+		}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]any{"id": "msg_test", "type": "message", "role": "assistant", "model": body["model"],
 			"stop_reason": "end_turn", "content": []map[string]any{{"type": "text", "text": answer}},
@@ -110,6 +126,11 @@ func TestGenerateExplainsOnceAndKeepsIt(t *testing.T) {
 		if body["model"] != archdoc.Haiku || body["fallbacks"] != nil {
 			t.Errorf("a request to %v with fallbacks %v: Haiku, which has none", body["model"], body["fallbacks"])
 		}
+	}
+	// The grouping request thinks at length before it answers, so it has room for that, and is streamed;
+	// the writing request is not.
+	if g, w := (*sent)[0], (*sent)[1]; g["max_tokens"] != float64(32000) || g["stream"] != true || w["max_tokens"] != float64(16000) || w["stream"] == true {
+		t.Errorf("grouping cap %v, streamed %v; writing cap %v, streamed %v", g["max_tokens"], g["stream"], w["max_tokens"], w["stream"])
 	}
 	kept, err := archdoc.ReadInterpretation(root)
 	if err != nil || kept.Thesis.Text != res.Interpretation.Thesis.Text {

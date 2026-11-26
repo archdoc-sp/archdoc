@@ -86,9 +86,27 @@ func ClaudeWith(model string, schema map[string]any, maxTokens int64, effort str
 			params.Fallbacks = anthropic.BetaFallbacksParamUnion{OfDefault: constant.ValueOf[constant.Default]()}
 			params.Betas = []anthropic.AnthropicBeta{anthropic.AnthropicBetaServerSideFallback2026_07_01}
 		}
-		resp, err := client.Beta.Messages.New(ctx, params)
-		if err != nil {
-			return Reply{}, explain(err)
+		// A request that may answer at length is streamed: the API refuses to hold one open that may
+		// take longer than ten minutes, and a cap above streamFrom may (the grouping request's).
+		var resp *anthropic.BetaMessage
+		if maxTokens > streamFrom {
+			stream := client.Beta.Messages.NewStreaming(ctx, params)
+			msg := anthropic.BetaMessage{}
+			for stream.Next() {
+				if err := msg.Accumulate(stream.Current()); err != nil {
+					return Reply{}, explain(err)
+				}
+			}
+			if err := stream.Err(); err != nil {
+				return Reply{}, explain(err)
+			}
+			resp = &msg
+		} else {
+			r, err := client.Beta.Messages.New(ctx, params)
+			if err != nil {
+				return Reply{}, explain(err)
+			}
+			resp = r
 		}
 
 		// Usage is what NFR-6 and SUR-13 report: tokens in and out, which is what cost is made of.
@@ -108,6 +126,9 @@ func ClaudeWith(model string, schema map[string]any, maxTokens int64, effort str
 		return Reply{Text: text, Stop: string(resp.StopReason), InputTokens: in, OutputTokens: out}, nil
 	}
 }
+
+// streamFrom is the largest cap sent without streaming.
+const streamFrom = 16000
 
 // noFallback are the models with no server-side fallback: the parameter is not sent to them.
 var noFallback = map[string]bool{Haiku: true}

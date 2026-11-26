@@ -14,22 +14,28 @@ import (
 
 // rawGroup is one group as stage 1 answered it, after the fixes.
 type rawGroup struct {
-	Name   string
-	Says   string
-	Seeds  []string
-	ByRule bool // left out by the model and placed by the rule
+	Name, Says   string
+	Starts, Ends string // a process's
+	Seeds        []string
+	ByRule       bool // left out by the model and placed by the rule
+}
+
+// rawSupport is one chain stage 1 called supporting, fixed.
+type rawSupport struct {
+	Seed, What, Who string
 }
 
 // grouping is stage 1's answer, fixed.
 type grouping struct {
-	Concepts, Areas, Systems []rawGroup
+	Concepts, Areas, Processes []rawGroup
+	Supporting                 []rawSupport
 }
 
 // largestFirst is the features by how many entry points they hold, largest first, ties as answered.
 func (g grouping) largestFirst(s *seeding) []rawGroup {
-	out := append([]rawGroup(nil), g.Systems...)
+	out := append([]rawGroup(nil), g.Processes...)
 	sort.SliceStable(out, func(i, j int) bool {
-		return len(s.expand("systems", out[i].Seeds)) > len(s.expand("systems", out[j].Seeds))
+		return len(s.expand("processes", out[i].Seeds)) > len(s.expand("processes", out[j].Seeds))
 	})
 	return out
 }
@@ -49,15 +55,23 @@ type stage1Answer struct {
 		Responsibility string   `json:"responsibility"`
 		Seeds          []string `json:"seeds"`
 	} `json:"areas"`
-	Systems []struct {
-		Name    string   `json:"name"`
-		Purpose string   `json:"purpose"`
-		Seeds   []string `json:"seeds"`
-	} `json:"systems"`
+	Processes []struct {
+		Name   string   `json:"name"`
+		Line   string   `json:"line"`
+		Starts string   `json:"starts"`
+		Ends   string   `json:"ends"`
+		Chains []string `json:"chains"`
+	} `json:"processes"`
+	Supporting []struct {
+		Chain string `json:"chain"`
+		What  string `json:"what"`
+		Who   string `json:"who"`
+	} `json:"supporting"`
 }
 
-// fixGroups checks stage 1's answer: every ID one of the seeds, a table or area seed placed once, and
-// every seed placed — by the rule, where the model left one out.
+// fixGroups checks stage 1's answer: every ID one of the seeds, a table, area or chain placed once, and
+// every seed placed — by the rule, where the model left one out. A chain is in one process or supporting,
+// never both: the process keeps it.
 func (s *seeding) fixGroups(a stage1Answer) (grouping, map[string]int) {
 	fixes := map[string]int{}
 	tableSeedOf := map[string]string{}
@@ -86,11 +100,18 @@ func (s *seeding) fixGroups(a stage1Answer) (grouping, map[string]int) {
 			_, ok := s.areas[x]
 			return x, ok
 		}
+		if id, ok := s.chainSeed[x]; ok { // the chain's own ID: "chain:route:server POST /api/albums"
+			return id, true
+		}
 		_, ok := s.seeds[x]
 		return x, ok
 	}
+	var placedChains map[string]bool
 	place := func(kind string, groups []rawGroup, pool []string, exclusive bool) []rawGroup {
 		placed := map[string]bool{}
+		if kind == "processes" {
+			placedChains = placed
+		}
 		var out []rawGroup
 		for _, g := range groups {
 			var keep []string
@@ -138,19 +159,51 @@ func (s *seeding) fixGroups(a stage1Answer) (grouping, map[string]int) {
 		return out
 	}
 	var g grouping
-	var concepts, areas, systems []rawGroup
+	var concepts, areas, processes []rawGroup
 	for _, c := range a.Concepts {
 		concepts = append(concepts, rawGroup{Name: c.Name, Says: c.Meaning, Seeds: c.Seeds})
 	}
 	for _, c := range a.Areas {
 		areas = append(areas, rawGroup{Name: c.Name, Says: c.Responsibility, Seeds: c.Seeds})
 	}
-	for _, c := range a.Systems {
-		systems = append(systems, rawGroup{Name: c.Name, Says: c.Purpose, Seeds: c.Seeds})
+	for _, c := range a.Processes {
+		processes = append(processes, rawGroup{Name: c.Name, Says: c.Line, Starts: c.Starts, Ends: c.Ends, Seeds: c.Chains})
+	}
+	// What is supporting is no process: set aside before the processes are placed, so a chain left
+	// out of every process is not placed by the rule as one when the model called it supporting.
+	supporting := map[string]bool{}
+	for _, x := range a.Supporting {
+		id, ok := norm("processes", x.Chain)
+		switch {
+		case !ok:
+			fixes["supporting: unknown id dropped"]++
+			continue
+		case supporting[id]:
+			fixes["supporting: placed twice, first kept"]++
+			continue
+		}
+		supporting[id] = true
+		g.Supporting = append(g.Supporting, rawSupport{Seed: id, What: x.What, Who: x.Who})
+	}
+	var pool []string
+	for _, id := range s.seedIDs {
+		if !supporting[id] {
+			pool = append(pool, id)
+		}
 	}
 	g.Concepts = place("concepts", concepts, s.tableIDs, true)
 	g.Areas = place("areas", areas, s.areaIDs, true)
-	g.Systems = place("systems", systems, s.seedIDs, false)
+	g.Processes = place("processes", processes, pool, true)
+	// A chain in a process and supporting too stays in its process.
+	kept := g.Supporting[:0]
+	for _, x := range g.Supporting {
+		if placedChains[x.Seed] {
+			fixes["supporting: in a process too, the process kept"]++
+			continue
+		}
+		kept = append(kept, x)
+	}
+	g.Supporting = kept
 	return g, fixes
 }
 
@@ -173,7 +226,7 @@ func (s *seeding) drawnByContainer(g grouping) []string {
 		kinds[c]++
 	}
 	var flags []string
-	for _, f := range g.Systems {
+	for _, f := range g.Processes {
 		mine := map[string]bool{}
 		only := map[string]bool{}
 		for _, sd := range f.Seeds {
@@ -296,9 +349,9 @@ func shortened(ids map[string]bool) func(string) (string, bool) {
 	}
 }
 
-// The groups are citable by the IDs the summary gives them — concept:N, area:N, system:N, the last a
-// feature in the result — and, since a model reaches for a name as often as for an ID, by name
-// where no other group shares it: "Shared platform", "area:shared-platform", "system:Albums".
+// The groups are citable by the IDs the summary gives them — concept:N, area:N, feature:N — and, since
+// a model reaches for a name as often as for an ID, by name where no other group shares it: "Shared
+// platform", "area:shared-platform", "feature:Albums".
 func (s *seeding) groupNames(g grouping, ids map[string]bool) map[string]string {
 	names := map[string]string{}
 	taken := map[string]int{}
@@ -317,10 +370,10 @@ func (s *seeding) groupNames(g grouping, ids map[string]bool) map[string]string 
 		add("area", i, a.Name)
 	}
 	for i, f := range g.largestFirst(s) {
-		add("system", i, f.Name)
-		k := groupKey("feature:" + f.Name)
+		add("feature", i, f.Name)
+		k := groupKey("system:" + f.Name)
 		taken[k]++
-		names[k] = fmt.Sprintf("system:%d", i+1)
+		names[k] = fmt.Sprintf("feature:%d", i+1)
 	}
 	for k, n := range taken {
 		if n > 1 || ids[k] {
@@ -370,9 +423,10 @@ type stage2Answer struct {
 		Cites []string `json:"cites"`
 	} `json:"thesis"`
 	Scenarios []struct {
-		Title string `json:"title"`
-		Flow  string `json:"flow"`
-		Steps []struct {
+		Title  string `json:"title"`
+		Moment string `json:"moment"`
+		Flow   string `json:"flow"`
+		Steps  []struct {
 			Text string `json:"text"`
 			From int    `json:"from"`
 		} `json:"steps"`
@@ -406,7 +460,7 @@ func fixWriting(a stage2Answer, ids map[string]bool, given map[string][]givenSte
 	keep := func(cites []string, where string) []string {
 		var good []string
 		for _, c := range cites {
-			c = strings.Trim(strings.TrimSpace(c), "[]")
+			c = featureID(strings.Trim(strings.TrimSpace(c), "[]")) // a feature by its old name: system:N
 			if !ids[c] {
 				if id, ok := jobID[c]; ok {
 					c = id
@@ -485,7 +539,7 @@ func fixWriting(a stage2Answer, ids map[string]bool, given map[string][]givenSte
 			fixes["scenarios: dropped, its step numbers do not rise from 1 within the flow"]++
 			continue
 		}
-		out := Scenario{Title: sc.Title, Flow: sc.Flow, Mark: WrittenByAI}
+		out := Scenario{Title: sc.Title, Moment: sc.Moment, Flow: sc.Flow, Mark: WrittenByAI}
 		for i, st := range sc.Steps {
 			to := n
 			if i+1 < len(sc.Steps) {

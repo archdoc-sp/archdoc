@@ -7,13 +7,13 @@ import { Failure, Loading, TruthMark } from '../../ui/marks'
 import { useCapabilities } from '../../source'
 import { ViewDiagram } from '../explorer/ViewDiagram'
 import { ReturnVisit } from '../home/ReturnVisit'
+import { PathStrip } from './Processes'
 import type { Highlight } from '../explorer/scene'
 import { buildSequence, playedArrows, settle } from '../../sequence'
 import {
   boxesOfAll,
   featureFacts,
   citeTarget,
-  featureAt,
   featureSlugs,
   scenarioAt,
   scenarioReach,
@@ -100,11 +100,6 @@ function useFacts(version: number | null) {
   const m = useApi<ModelResponse>(`/api/model${q(version)}`)
   const scene = useApi<SceneResponse>(`/api/scene?view=container${qa(version)}`)
   return { model: m.data?.model, scene: scene.data, error: m.error ?? scene.error }
-}
-
-/** Lights the boxes of Apps and services a set of facts sits in; outlines none. */
-function lit(ids: string[], model: Model): Highlight {
-  return { lit: new Set(boxesOfAll(ids, model)) }
 }
 
 // ——— Home, a first visit: the tour ———
@@ -317,123 +312,6 @@ function ExplainedState({ q: question, missing, go }: { q: string; missing?: str
   )
 }
 
-// ——— Features ———
-
-/** Features by purpose (app-design-screens §8): what the program is for, each one a way onto its parts. */
-export function FeatureList(props: { it: Interpretation; version: number | null; go: Go }) {
-  const { it, go } = props
-  const { model, error } = useFacts(props.version)
-  if (error) return <Failure error={error} />
-  if (!model) return <Loading q="What is it for?" what="its features" />
-  const features = it.features ?? []
-  const slugs = featureSlugs(it)
-  const placed = new Set(features.flatMap((f) => f.members))
-  const ways = (model.entries ?? []).length
-  const left = (model.entries ?? []).filter((e) => !placed.has(e.id)).length
-  return (
-    <div className="reading">
-      <div className="page-q">What is it for?</div>
-      <h1 className="page-title">Features</h1>
-      <p className="lede">{features.length} features, by what each one is for.</p>
-      <AIMark line={`${features.length} features, named by AI · what each one contains is proven`} />
-      <div className="feature-tiles">
-        {features.map((f, i) => (
-          <button key={slugs[i]} className="feature-tile" onClick={() => go({ screen: 'feature', focus: slugs[i] })}>
-            <span className="feature-tile-name">{f.name}</span>
-            <span className="feature-tile-says">{f.says}</span>
-            <span className="muted small">{f.members.length} {f.members.length === 1 ? 'way in' : 'ways in'}</span>
-          </button>
-        ))}
-      </div>
-      {ways > 0 && (
-        <p className="small muted">
-          {left === 0 ? `Every page, route, command and job is in a feature.` : `Every page, route, command and job is in a feature but ${left}.`}{' '}
-          <button className="link-btn" onClick={() => go({ screen: 'entries' })}>
-            Every entry point →
-          </button>
-        </p>
-      )}
-    </div>
-  )
-}
-
-/** One feature (app-design-screens §8): an archdoc view on Apps and services, its parts lit. */
-export function OneFeature(props: { it?: Interpretation; missing?: string; route: Route; version: number | null; go: Go }) {
-  const { it, go } = props
-  const { model, scene, error } = useFacts(props.version)
-  if (!it) return <ExplainedState q="What is it for?" missing={props.missing} go={go} />
-  if (error) return <Failure error={error} />
-  if (!model || !scene) return <Loading q="What is it for?" what="the feature" />
-  const found = featureAt(it, props.route.focus ?? '')
-  if (!found) {
-    return (
-      <div className="reading">
-        <div className="page-q">What is it for?</div>
-        <p className="lede">There’s no feature at this address in this version’s explanation.</p>
-        <button className="link-btn" onClick={() => go({ screen: 'features' })}>
-          Every feature →
-        </button>
-      </div>
-    )
-  }
-  const { feature: f } = found
-  const h = lit(featureFacts(f, model), model)
-  const boxes = (scene.model.nodes ?? []).filter((n) => ['application', 'datastore', 'queue'].includes(n.kind))
-  const used = boxes.filter((b) => h.lit.has(b.id)).length
-  const scenario = (it.scenarios ?? []).findIndex((s) => f.members.includes(s.flow))
-  const tables = (model.nodes ?? []).filter((n) => n.kind === 'table').length
-  return (
-    <div className="part-view">
-      <div className="part-body">
-        <div className="band">
-          <div className="band-kind">Feature · an archdoc view, drawn on Apps and services</div>
-          <h1 className="band-title">{f.name}</h1>
-          <p className="band-line interp-sentence">{f.says}</p>
-          <p className="band-meta">
-            It uses {used} of the {boxes.length} parts. The others are dimmed. {f.members.length} {f.members.length === 1 ? 'way in' : 'ways in'}.{' '}
-            {f.mark === 'written-by-ai' ? <AIMark line="Named by AI · what it contains is proven" /> : <span>Grouped by a rule</span>}
-          </p>
-        </div>
-        <ViewDiagram scene={scene} highlight={h} find={props.route.q ?? ''} onFind={(v) => go({ screen: 'feature', focus: props.route.focus, q: v || undefined }, { replace: true })} />
-        <section className="part-list" aria-label="What it holds">
-          <div className="part-list-head">
-            <h2>Its ways in</h2>
-          </div>
-          <ul className="explained-members">
-            {f.members.slice(0, 40).map((m) => {
-              const t = citeTarget(m, model, it)
-              return t ? (
-                <li key={m}>
-                  <button className="part-link" onClick={() => t.to && go(t.to)}>
-                    {t.label}
-                  </button>
-                </li>
-              ) : null
-            })}
-            {f.members.length > 40 && <li className="muted small">and {f.members.length - 40} more, in Every entry point</li>}
-          </ul>
-        </section>
-        <div className="step-away">
-          <span className="page-q">One step away</span>
-          {scenario >= 0 && (
-            <button className="link-btn" onClick={() => go({ screen: 'scenario', focus: scenarioSlugs(it)[scenario], way: 'played' })}>
-              Its scenario: {it.scenarios![scenario].title} →
-            </button>
-          )}
-          <button className="link-btn" onClick={() => go({ screen: 'architecture', level: 'container' })}>
-            The whole container diagram, in Architecture →
-          </button>
-          {tables > 0 && (
-            <button className="link-btn" onClick={() => go({ screen: 'data' })}>
-              What it stores, in Data →
-            </button>
-          )}
-        </div>
-      </div>
-    </div>
-  )
-}
-
 // ——— Scenarios ———
 
 function Dots({ s, at, onPick }: { s: Scenario; at?: number; onPick?: (i: number) => void }) {
@@ -468,6 +346,7 @@ function ScenarioCards({ it, model, go, full }: { it: Interpretation; model: Mod
       {(it.scenarios ?? []).map((raw, i) => ({ s: settle(raw, model), i })).map(({ s, i }) => (
         <div key={slugs[i]} className="scenario-card">
           <div className="scenario-card-title">{s.title}</div>
+          {s.moment && <div className="small muted interp-sentence">{s.moment}</div>}
           <Dots s={s} />
           <div className="muted small">{stepsLine(s)}</div>
           {full && (
@@ -496,28 +375,6 @@ function ScenarioCards({ it, model, go, full }: { it: Interpretation; model: Mod
           </div>
         </div>
       ))}
-    </div>
-  )
-}
-
-/** The scenario list (app-design-screens §9). */
-export function Scenarios(props: { it?: Interpretation; missing?: string; summary: Summary; version: number | null; go: Go }) {
-  const { model, error } = useFacts(props.version)
-  if (!props.it) return <ExplainedState q="What happens when someone does the things that matter?" missing={props.missing} go={props.go} />
-  if (error) return <Failure error={error} />
-  if (!model) return <Loading q="What happens when someone does the things that matter?" what="its scenarios" />
-  const n = (props.it.scenarios ?? []).length
-  return (
-    <div className="reading">
-      <div className="page-q">What happens when someone does the things that matter?</div>
-      <h1 className="page-title">Scenarios</h1>
-      <p className="lede">
-        {n === 0
-          ? `The explanation tells no story of ${props.summary.name}: none of its flows was long enough to tell.`
-          : `${n === 1 ? 'One story explains' : `${n} stories explain`} how ${props.summary.name} works, told across the steps archdoc followed in the code.`}
-      </p>
-      {n > 0 && <AIMark line="Told by AI · each step stands for proven steps of its flows" />}
-      <ScenarioCards it={props.it} model={model} go={props.go} full />
     </div>
   )
 }
@@ -582,7 +439,8 @@ export function OneScenario(props: { it?: Interpretation; missing?: string; rout
   }
   const { wait, later } = stepSplit(s)
   const step = s.steps[at]
-  const feature = (it.features ?? []).findIndex((f) => f.members.includes(s.flow))
+  const byField = s.feature && /^feature:\d+$/.test(s.feature) ? Number(s.feature.slice(8)) - 1 : -1
+  const feature = byField >= 0 && byField < (it.features ?? []).length ? byField : (it.features ?? []).findIndex((f) => f.members.includes(s.flow))
   const end = at >= total - 1
 
   return (
@@ -598,13 +456,25 @@ export function OneScenario(props: { it?: Interpretation; missing?: string; rout
       </div>
       <div className="part-body">
         <div className="band">
-          <div className="band-kind">Scenario · written by AI</div>
+          <div className="band-kind">Scenario · one example of a feature</div>
           <h1 className="band-title">{s.title}</h1>
+          {s.moment && <p className="band-line interp-sentence">{s.moment}</p>}
           <p className="band-meta">
             {total} {total === 1 ? 'step' : 'steps'}
-            {later ? `: ${wait} while you wait, ${later} in the background` : ''}. Each one stands for proven steps of its flows.
+            {later ? `: ${wait} while you wait, ${later} in the background` : ''}. Each one stands for proven steps of its flows; the person and the moment are made up.
           </p>
         </div>
+        {feature >= 0 && (
+          <div className="one-path">
+            <span className="small">
+              One path through <strong>{it.features[feature].name}</strong>
+            </span>
+            <PathStrip s={s} model={model} />
+            <button className="link-btn" onClick={() => go({ screen: 'feature', focus: featureSlugs(it)[feature], lit: route.focus })}>
+              Every branch, with this path lit →
+            </button>
+          </div>
+        )}
 
         <div className="player" role="group" aria-label="The player">
           <button

@@ -22,7 +22,6 @@ import { OneChange } from './screens/change/OneChange'
 import { useSeen } from './shell/seen'
 import { Overview } from './screens/Overview'
 import { Features } from './screens/Features'
-import { WhatItDoes } from './screens/WhatItDoes'
 import { Component } from './screens/Component'
 import { Dependencies } from './screens/Dependencies'
 import { WhatChanged } from './screens/WhatChanged'
@@ -33,7 +32,8 @@ import { Reference } from './screens/Reference'
 import { About } from './screens/About'
 import { Gone } from './screens/Gone'
 import { PlanCheck } from './screens/PlanCheck'
-import { Dynamic, FeatureList, NotExplained, OneFeature, OneScenario, Review, Scenarios, Tour } from './screens/explained/Explained'
+import { Dynamic, NotExplained, OneScenario, Review, Tour } from './screens/explained/Explained'
+import { ChainList, FeatureList, OneFeature, Scenarios } from './screens/explained/Processes'
 import { Website } from './shell/Website'
 import { SystemSite } from './shell/SystemSite'
 import { HomeSite } from './shell/HomeSite'
@@ -176,21 +176,21 @@ function Shell() {
                 {canvas && !route.level?.startsWith('dynamic:') && (
                   <Explorer version={version} versions={versions.data ?? []} route={route} go={go} editable={can.edit} views={views.data?.views ?? []} onViewsChanged={() => setViewsKey((k) => k + 1)} onNames={setPartNames} interpretation={it} />
                 )}
-                {route.screen === 'feature' && <OneFeature it={it} missing={explained.missing} route={route} version={version} go={go} />}
+                {route.screen === 'feature' && <OneFeature it={it} missing={explained.missing} route={route} summary={s} version={version} go={go} />}
                 {route.screen === 'scenarios' && <Scenarios it={it} missing={explained.missing} summary={s} version={version} go={go} />}
                 {route.screen === 'scenario' && <OneScenario it={it} missing={explained.missing} route={route} version={version} go={go} />}
                 {route.screen === 'part' && <Part route={route} go={go} version={version} onNames={setPartNames} interpretation={it} />}
                 {route.screen === 'features' &&
                   (it ? (
-                    <FeatureList it={it} version={version} go={go} />
+                    <FeatureList it={it} summary={s} version={version} go={go} />
                   ) : (
                     <>
                       {explained.missing !== undefined && (
-                        <div className="reading">
+                        <div className="reading wide">
                           <NotExplained why={explained.missing} go={go} onFeatures />
                         </div>
                       )}
-                      <WhatItDoes version={version} go={go} />
+                      <ChainList summary={s} version={version} go={go} />
                     </>
                   ))}
                 {route.screen === 'usage' && <Usage route={route} go={go} version={version} summary={s} />}

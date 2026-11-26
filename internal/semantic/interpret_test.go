@@ -8,11 +8,13 @@ import (
 	"testing"
 
 	"github.com/cruzambrociogl/archdoc/internal/core"
+	"github.com/cruzambrociogl/archdoc/internal/model"
 )
 
 // photos is a small system with everything the seeds join on: an audit table, a container with
 // enough components to need areas and a part they all use, routes for users and for administrators,
-// a page that calls routes across the API, jobs that queue jobs, and a command.
+// a page that calls routes across the API, jobs that queue jobs, and a command — and its chains, as the
+// model is derived with them.
 func photos() core.Model {
 	p := func(f string, l int) core.Provenance { return core.Provenance{File: f, Line: l} }
 	m := core.Model{Name: "photos", Description: "Keeps your photos."}
@@ -85,9 +87,12 @@ func photos() core.Model {
 			{ID: "UserService", Name: "UserService", Kind: "class", Component: "cmp:server/user"},
 		}, Steps: []core.Step{{From: "GrantAdmin", To: "UserService", Call: "update"}}},
 	}
+	m.Chains = model.Chains(m)
 	return m
 }
 
+// The entry-point seeds are the chains: the upload with the jobs only it sets off, the page with the
+// route it calls; what joins nothing a seed of its own, named by its entry point.
 func TestTheSeedsFollowTheRules(t *testing.T) {
 	s := seed(photos())
 	if got := s.tables["asset"].Members; strings.Join(got, ",") != "asset,asset_audit" {
@@ -98,17 +103,17 @@ func TestTheSeedsFollowTheRules(t *testing.T) {
 		keyOf[id] = s.seeds[id].Key
 	}
 	seedOf := func(entry string) string { return s.seeds[s.seedOf[entry]].Key }
-	if seedOf("job:server AssetThumbnail") != seedOf("route:server GET /api/assets") {
-		t.Errorf("a job and the routes its component handles are one seed: %v", keyOf)
-	}
-	if seedOf("route:server GET /api/users") == seedOf("route:server GET /api/admin/users") {
-		t.Error("a role keeps its routes apart: /admin/users joined /users")
+	if seedOf("job:server FaceDetect") != seedOf("route:server POST /api/assets") || seedOf("route:server POST /api/assets") != "POST /api/assets, and 2 jobs" {
+		t.Errorf("an upload and the jobs only it sets off are one chain: %v", keyOf)
 	}
 	if seedOf("page:web /albums") != seedOf("route:server GET /api/albums") {
-		t.Errorf("a page joins the routes that name its resource across the API: %v", keyOf)
+		t.Errorf("a page joins the routes it calls: %v", keyOf)
 	}
-	if seedOf("command:server grant-admin") != seedOf("route:server GET /api/admin/users") {
-		t.Errorf("a command whose flow reaches one component joins its administrators' routes: %v", keyOf)
+	if seedOf("route:server GET /api/users") == seedOf("route:server GET /api/admin/users") || seedOf("command:server grant-admin") != "grant-admin" {
+		t.Errorf("what joins nothing is a seed of its own, by its entry point: %v", keyOf)
+	}
+	if id := s.chainSeed["chain:route:server POST /api/assets"]; id != s.seedOf["route:server POST /api/assets"] {
+		t.Errorf("a chain's ID finds its seed: %q", id)
 	}
 	// The part every other uses is plumbing, and so are the parts nothing uses: where a process starts.
 	if pl := s.areas["plumbing"].Members; s.areaOf != "svc:server" || !contains(pl, "cmp:server/utils") || contains(pl, "cmp:server/asset") {
@@ -124,14 +129,6 @@ func TestTheRulesReadKeysAsAReaderWould(t *testing.T) {
 		if got := pathSegment(in); got != want {
 			t.Errorf("pathSegment(%q) = %q, want %q", in, got, want)
 		}
-	}
-	for in, want := range map[string]string{"server http albums": "album", "web page memories": "memory", "server http access": "access", "server http admin/users": "user"} {
-		if got := resourceOf(in); got != want {
-			t.Errorf("resourceOf(%q) = %q, want %q", in, got, want)
-		}
-	}
-	if roleOf("server http admin/users") != "admin" || roleOf("server http users") != "" {
-		t.Error("roleOf")
 	}
 }
 
@@ -152,24 +149,30 @@ func (a *answers) completer(stage string) Completer {
 }
 
 // canned answers both stages for photos: a grouping with an id normalised, one unknown, a table and
-// an area left out; and a write-up with a bare job name, a citation that resolves nowhere, a review
-// point that cites only that, and a scenario whose steps go backwards.
+// an area left out, a chain called supporting by its chain's ID and one called supporting that is in a
+// process too; and a write-up with a bare job name, a citation that resolves nowhere, a review point that
+// cites only that, and a scenario whose steps go backwards.
 func canned(t *testing.T) *answers {
 	s := seed(photos())
 	var areas []string
 	for _, id := range s.areaIDs[1:] { // the first area seed is left out
 		areas = append(areas, `"cmp:server/`+id+`"`)
 	}
-	var systems []string
+	users := s.seedOf["route:server GET /api/users"]
+	var chains []string
 	for _, id := range s.seedIDs {
-		systems = append(systems, `"`+id+`"`)
+		if id != users {
+			chains = append(chains, `"`+id+`"`)
+		}
 	}
 	group := `{"concepts":[{"name":"Photos","meaning":"The pictures kept.","seeds":["table:asset (with asset_audit)"]}],
 		"areas":[{"name":"Everything","responsibility":"All of it.","seeds":[` + strings.Join(areas, ",") + `]}],
-		"systems":[{"name":"Library","purpose":"Keeping and finding photos.","seeds":[` + strings.Join(systems, ",") + `,"e99"]}]}`
+		"processes":[{"name":"Library","line":"Keeping and finding photos.","starts":"Someone uploads a photo, on the web","ends":"The photo in their library, its faces found","chains":[` + strings.Join(chains, ",") + `,"c99"]}],
+		"supporting":[{"chain":"chain:route:server GET /api/users","what":"Who is signed in","who":"The web app, on every page"},
+			{"chain":` + chains[0] + `,"what":"Not this one","who":"nobody"}]}`
 	write := `{"thesis":{"text":"A NestJS server keeps photos in PostgreSQL and hands thumbnails to jobs.","cites":["svc:server","AssetThumbnail","svc:nowhere"]},
 		"scenarios":[
-			{"title":"Uploading a photo","flow":"route:server POST /api/assets, then background jobs","steps":[{"text":"The upload arrives.","from":1},{"text":"It is written.","from":1},{"text":"Thumbnails, then faces, in the background.","from":4}]},
+			{"title":"Maya uploads a photo","moment":"Saturday evening, on the web","flow":"route:server POST /api/assets, then background jobs","steps":[{"text":"The upload arrives.","from":1},{"text":"It is written.","from":1},{"text":"Thumbnails, then faces, in the background.","from":4}]},
 			{"title":"Backwards","flow":"route:server POST /api/assets","steps":[{"text":"b","from":2},{"text":"a","from":1}]}],
 		"review":[{"text":"Upload queues the thumbnail job.","kind":"observation","cites":["route:server POST /api/assets","job:server AssetThumbnail"]},
 			{"text":"Unfounded.","kind":"question","cites":["nothing:here"]},
@@ -231,8 +234,15 @@ func TestInterpretChecksEveryClaimAndPlacesEverySeed(t *testing.T) {
 	if other == nil || other.Mark != Proven || album == nil || album.Mark != Proven {
 		t.Errorf("what the model left out is placed by the rule, and proven: areas %+v, concepts %+v", got.Areas, got.Concepts)
 	}
-	if got.Features[0].Mark != WrittenByAI || !contains(got.Features[0].Parts, "cmp:server/asset") {
-		t.Errorf("feature %+v", got.Features[0])
+	if f := got.Features[0]; f.Mark != WrittenByAI || !contains(f.Parts, "cmp:server/asset") || f.Starts != "Someone uploads a photo, on the web" ||
+		f.Ends == "" || len(f.Chains) == 0 || contains(f.Members, "route:server GET /api/users") {
+		t.Errorf("feature %+v: a process, what starts it and what it ends in, its chains; what is supporting is in none", f)
+	}
+	if len(got.Supporting) != 1 || got.Supporting[0].Chain != "chain:route:server GET /api/users" || got.Supporting[0].Who == "" || got.Supporting[0].Mark != WrittenByAI {
+		t.Errorf("supporting %+v: the one named by its chain, not the one in a process", got.Supporting)
+	}
+	if sc := got.Scenarios[0]; sc.Moment != "Saturday evening, on the web" || sc.Feature != "feature:1" {
+		t.Errorf("scenario %+v: its moment, and the feature it is an example of", sc)
 	}
 	everywhere := false
 	for _, ar := range got.Areas {
@@ -241,7 +251,7 @@ func TestInterpretChecksEveryClaimAndPlacesEverySeed(t *testing.T) {
 	if !everywhere {
 		t.Error("no area is used everywhere: the plumbing's area is")
 	}
-	for _, want := range []string{"systems: unknown id dropped", "concepts: id normalised", "areas: left out, placed by the rule",
+	for _, want := range []string{"processes: unknown id dropped", "supporting: in a process too, the process kept", "concepts: id normalised", "areas: left out, placed by the rule",
 		"thesis: a job's bare name made its ID", "thesis: unresolved citation dropped", "review: a shortened ID made whole", "review: a group's name made its ID", "review: point dropped, nothing it cites resolves",
 		"scenarios: dropped, its step numbers do not rise from 1 within the flow", "scenarios: steps starting at the same flow step merged",
 		"notes: a second for one diagram dropped", "notes: a diagram's title made its name", "scenarios: words after the flow's ID set aside", "notes: dropped, nothing it cites resolves", "notes: dropped, no such diagram"} {

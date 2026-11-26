@@ -17,7 +17,7 @@ import (
 // show, doc comments. Short excerpts, each cited; never a file whole, never a function's body.
 
 const (
-	stepped  = 4  // flows given step by step: the widest of the largest features
+	stepped  = 5  // flows given step by step: one for each of the largest features, a person's or a schedule's
 	maxSteps = 60 // a stepped flow's own steps, at most
 	later    = 20 // background steps a stepped flow is given at most
 	trees    = 3  // job trees drawn whole: the deepest
@@ -205,7 +205,7 @@ func (s *seeding) groupInput() string {
 			out = append(out, line)
 		}
 	}
-	out = append(out, "\n## Entry-point seeds (members, with the summary the code states; what their flows reach)")
+	out = append(out, "\n## Chains: entry points joined by how data moves (members, with the summary the code states; how they joined; what their flows reach)")
 	for _, id := range s.seedIDs {
 		e := s.seeds[id]
 		var order []string
@@ -237,9 +237,15 @@ func (s *seeding) groupInput() string {
 		if len(e.Joined) > 0 {
 			why = "; joined: " + strings.Join(e.Joined, ", ")
 		}
-		line := fmt.Sprintf("%s [%s, %d%s]: %s", id, e.Key, len(e.Members), why, shown)
+		line := fmt.Sprintf("%s [%s%s]: %s", id, e.Key, why, shown)
 		if r := s.reachLine(e.Members); r != "" {
 			line += " || " + r
+		}
+		switch {
+		case e.Alone:
+			line += " || calls nothing"
+		case e.Last != "":
+			line += " || ends: " + e.Last
 		}
 		if docs := s.docsOf(e.Members); len(docs) > 0 {
 			line += " || the code says: " + strings.Join(docs, "; ")
@@ -422,10 +428,10 @@ func (s *seeding) summary(g grouping) (string, map[string][]givenStep) {
 		out = append(out, "Most used components (by how many components use them): "+strings.Join(most, ", "))
 	}
 
-	out = append(out, "\n## Systems (archdoc's grouping of the entry points, named by a model; what their flows reach)")
+	out = append(out, "\n## Features: processes, each a group of archdoc's chains, named by a model (what starts it; what it ends in; what their flows reach)")
 	order := g.largestFirst(s)
 	for i, f := range order {
-		es := s.expand("systems", f.Seeds)
+		es := s.expand("processes", f.Seeds)
 		kinds := newTally()
 		for _, x := range es {
 			kinds.add(s.entries[x].Kind, 1)
@@ -447,12 +453,26 @@ func (s *seeding) summary(g grouping) (string, map[string][]givenStep) {
 		if reach == "" {
 			reach = "Flows reach no tables or jobs."
 		}
-		line := fmt.Sprintf("[system:%d] %s: %s %d entry points (%s). For example: %s. %s",
-			i+1, f.Name, f.Says, len(es), strings.Join(ks, ", "), strings.Join(exs, "; "), reach)
+		line := fmt.Sprintf("[feature:%d] %s: %s", i+1, f.Name, f.Says)
+		if f.Starts != "" {
+			line += " Starts: " + strings.TrimSuffix(f.Starts, ".") + "."
+		}
+		if f.Ends != "" {
+			line += " Ends: " + strings.TrimSuffix(f.Ends, ".") + "."
+		}
+		line += fmt.Sprintf(" %d entry points (%s). For example: %s. %s", len(es), strings.Join(ks, ", "), strings.Join(exs, "; "), reach)
 		if fails := s.failsOf(es); len(fails) > 0 {
 			line += " Fails with: " + strings.Join(fails, "; ") + "."
 		}
 		out = append(out, line)
+	}
+	if len(g.Supporting) > 0 {
+		var xs []string
+		for _, x := range g.Supporting {
+			sd := s.seeds[x.Seed]
+			xs = append(xs, "["+sd.Members[0]+"] "+x.What)
+		}
+		out = append(out, "\nSupporting, no process of its users: "+strings.Join(xs, "; "))
 	}
 	out = append(out, s.codeLines()...)
 	out = append(out, s.pageWords(true)...)
@@ -467,20 +487,28 @@ func (s *seeding) summary(g grouping) (string, map[string][]givenStep) {
 
 	out = append(out, s.diagrams()...)
 
-	// the flows given step by step: the widest flow of each of the largest features
+	// the flows given step by step, each to tell an example of its feature: for each of the largest
+	// features, its widest flow that a person or a schedule starts — a job's own when there is no other
 	var picked []string
+	exampleOf := map[string]int{}
 	taken := map[string]bool{}
-	for _, f := range order {
-		var cands []string
-		for _, x := range s.expand("systems", f.Seeds) {
-			if _, ok := flows[x]; ok && !taken[x] {
+	for i, f := range order {
+		var cands, jobs []string
+		for _, x := range s.expand("processes", f.Seeds) {
+			if _, ok := flows[x]; !ok || taken[x] || len(flows[x].Steps) < 3 {
+				continue
+			}
+			if e := s.entries[x]; e.Kind == "job" && e.Schedule == "" {
+				jobs = append(jobs, x)
+			} else {
 				cands = append(cands, x)
 			}
 		}
-		cands = s.widestFirst(cands)
-		if len(cands) > 0 && len(flows[cands[0]].Steps) >= 3 {
+		cands = append(s.widestFirst(cands), s.widestFirst(jobs)...)
+		if len(cands) > 0 {
 			picked = append(picked, cands[0])
 			taken[cands[0]] = true
+			exampleOf[cands[0]] = i + 1
 		}
 		if len(picked) == stepped {
 			break
@@ -504,6 +532,9 @@ func (s *seeding) summary(g grouping) (string, map[string][]givenStep) {
 		}
 		steps := f.Steps[:min(maxSteps, len(f.Steps))]
 		head := "### steps of " + eid
+		if n := exampleOf[eid]; n > 0 {
+			head += fmt.Sprintf(" — an example of [feature:%d] %s", n, order[n-1].Name)
+		}
 		if len(f.Steps) > maxSteps {
 			head += fmt.Sprintf(" (first %d of %d)", maxSteps, len(f.Steps))
 		}

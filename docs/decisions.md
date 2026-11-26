@@ -1938,3 +1938,40 @@ and Enhance with AI says so before anything is sent. Immich's two requests grew 
 → `internal/extract/evidence.go`, `internal/code/shown.go`, `internal/model/evidence.go`,
 `internal/semantic/interpret_evidence.go`; `web/app/src/explain.ts`, `shell/Enhance.tsx`; tests in
 `evidence_test.go` of each and `interpret_evidence_test.go`
+
+**2026-11-25 — Features as processes**
+A feature was a group of entry points made by rule from where they were declared — a path's first segment,
+the component handling it — then named; the test set showed features that followed the code's layout. A
+feature is now **one process, followed end to end**, and its smallest units are **chains**: entry points
+joined by how data moves. A chain is keyed by the first table its members write — the one the path names,
+when a flow writes several — leaving out the tables a quarter of the entry points touch and those the
+schema hangs from, which a fifth of the tables reference (measured: Immich's users, touched by 14% of its
+entry points, made one chain of 40 — signing in, managing users, four commands); what writes
+nothing joins the first such table it reads; a job queued from one place joins it when it has no table
+of its own or its chain is background work alone, and a place that queues four jobs or more dispatches
+them and joins none; a page joins the chain most of its routes are in. Two keyed chains never join
+through a reader or a page, so no chain grows into most of the system (tried: on Immich, chaining joins
+made one of 144). A chain whose every member is followed and calls nothing at all is **alone**: a ping
+and sending mail both make one call archdoc does not follow, so one call is not enough. Chains are facts,
+in the model and in a record (format 4). The grouping request merges chains into processes — each with
+what starts it and what it ends in — and names the **supporting** ones, no process of the system's users;
+every chain is in one process or supporting. Each scenario is an **example of a feature**, told with a
+person and a moment, which are all it makes up; one flow is given for each of the five largest features.
+The app draws a feature as its main chain's flow standing still on a rail — what starts it, from the
+facts: the pages and apps that call it, its schedule, what queues it, or "a request" — each step with its
+condition and its data, where it ends early, the background in lanes; Scenarios are grouped as examples
+of their feature, each with its path through it. Before AI, Features lists the chains, those alone at its
+foot. Steps carry no sentence yet: one request per feature is the next step's work.
+→ `internal/model/chains.go`; `internal/semantic/interpret*.go`; `web/app/src/process.ts`,
+`screens/explained/Processes.tsx`, `styles/process.css`; tests in `chains_test.go`, `interpret_test.go`,
+`web/app/test/process.test.ts`
+
+**2026-11-25 — The grouping request has room to think**
+On Immich the grouping answer was cut off at 16,000 tokens — gpt-oss's with the evidence step, Haiku's with
+features as processes. A rerun through a relay that kept the local model's answers showed why: it thought
+for about 12,500 tokens before an answer of 1,700, and thinking counts against the same cap. The grouping
+request's cap is now 32,000 (1.6¢ at most with Haiku), and a request with a cap above 16,000 is streamed,
+since the API will not hold open one that may run past ten minutes; the writing request keeps 16,000. The
+same rerun's writing answer cited bare numbers ("1", "2"), so nothing resolved: the instruction now shows
+what an ID looks like.
+→ `internal/semantic/interpret.go` (`GroupCap`), `claude.go` (`streamFrom`); `interpret.go`; `interpret_test.go`

@@ -215,6 +215,7 @@ func Derive(f *core.FactSet) core.Model {
 	flows(&m, f.Sources, componentOf, tableOf)
 	pageCalls(&m, f, componentOf)
 	evidence(&m, f)
+	chains(&m)
 	access(&m, f.Sources, componentOf, tableOf)
 	dependencies(&m, f, componentOf)
 	manifests(&m, f)

@@ -1,0 +1,651 @@
+/* Features as processes (local-version §16.11; design "Features as processes"): the Features list, a
+   feature's page — the process standing still on a rail, its parts, its data and its examples beside it —
+   and Scenarios as examples. Solid is while someone waits, dashed in the background; ✕ is where it fails.
+   Magenta is only for what is selected and for links; what a model wrote carries the slate diamond. */
+
+.eyebrow-sm {
+  font-weight: 600;
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.faint {
+  color: var(--faint);
+}
+.plain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+}
+.truth-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+.crumbs {
+  color: var(--muted);
+}
+.coverage-line {
+  margin-top: 14px;
+}
+
+/* The Features list: one row per process */
+.proc-list {
+  display: grid;
+  margin: 16px 0 8px;
+  border-top: 1px solid var(--rule-soft);
+}
+.proc-head,
+.proc-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.6fr) minmax(0, 1.5fr) minmax(110px, 0.7fr);
+  gap: 4px 18px;
+  align-items: start;
+}
+.proc-head {
+  padding: 8px 0;
+  font-weight: 600;
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--rule-soft);
+}
+.proc-row {
+  width: 100%;
+  text-align: left;
+  padding: 11px 0;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--hair);
+  cursor: pointer;
+  color: var(--ink);
+}
+.proc-row:hover {
+  background: var(--hover);
+}
+.proc-name {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.proc-title {
+  font-weight: 600;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.proc-title.mono {
+  font-weight: 500;
+  font-size: 12.5px;
+}
+.proc-line {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.proc-starts {
+  display: grid;
+  gap: 4px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  min-width: 0;
+}
+.proc-start-icons {
+  display: inline-flex;
+  gap: 4px;
+  color: var(--muted);
+}
+.start-icon {
+  flex: 0 0 auto;
+  vertical-align: -2px;
+}
+.proc-ends {
+  font-size: 12.5px;
+  line-height: 1.45;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.proc-steps {
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.proc-steps strong {
+  color: var(--ink);
+}
+
+/* Supporting, and on its own: at the foot of the list */
+.supporting {
+  display: grid;
+  gap: 8px;
+  margin-top: 22px;
+}
+.supporting-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.supporting-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.supporting-rows {
+  display: grid;
+  border-top: 1px solid var(--hair);
+}
+.supporting-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 2px 16px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--hair);
+  font-size: 12.5px;
+  align-items: baseline;
+}
+.supporting-row .mono {
+  font-size: 11.5px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* One feature: the four facts */
+.process-view .band-title.mono {
+  font: 500 20px/1.3 var(--font-mono);
+}
+.proc-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: var(--surface);
+  border: 1px solid var(--rule);
+}
+.proc-fact {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  border-right: 1px solid var(--rule-soft);
+  min-width: 0;
+}
+.proc-fact:last-child {
+  border-right: 0;
+}
+.proc-fact-start {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.proc-fact-fail {
+  display: flex;
+  gap: 7px;
+  align-items: flex-start;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.fail-mark,
+.rail-exit-mark {
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1.2px solid var(--muted);
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 13px;
+  text-align: center;
+}
+.proc-fact-n {
+  font: 400 26px/1.1 var(--font-serif);
+}
+
+/* One feature: the process beside what it touches */
+.proc-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr);
+  gap: 26px;
+  align-items: start;
+}
+.proc-main {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-width: 0;
+}
+.proc-main-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+}
+.proc-main-head h2,
+.proc-side h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.proc-lit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 9px 12px;
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  font-size: 13px;
+}
+.rail-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: center;
+}
+.rail-key > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.key-glyph {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1.3px solid var(--ink);
+}
+.key-glyph.k-later {
+  border-style: dashed;
+}
+.key-glyph.k-fork {
+  width: 9px;
+  height: 9px;
+  border-radius: 0;
+  transform: rotate(45deg);
+  margin: 0 2px;
+}
+
+/* The rail */
+.rail {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0 0;
+}
+.rail-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  column-gap: 10px;
+  transition: opacity 0.25s;
+}
+.rail-row::before {
+  content: '';
+  position: absolute;
+  left: 14px;
+  top: 0;
+  bottom: 0;
+  border-left: 1.5px solid var(--rule);
+}
+.rail-row.r-start::before {
+  top: 18px;
+}
+.rail-row.r-end::before {
+  bottom: calc(100% - 18px);
+}
+.rail-row.r-bg::before,
+.rail-row.r-bg ~ .rail-row::before {
+  border-left-style: dashed;
+}
+.rail-row.dim {
+  opacity: 0.35;
+}
+.rail-glyph {
+  position: relative;
+  z-index: 1;
+  justify-self: center;
+  margin-top: 8px;
+  box-sizing: border-box;
+  background: var(--page);
+}
+.rail-glyph.g-step {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.3px solid var(--ink);
+  font-size: 10.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.rail-glyph.g-step.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.rail-glyph.g-start {
+  width: 13px;
+  height: 13px;
+  margin-top: 11px;
+  border: 1.4px solid var(--ink);
+}
+.rail-glyph.g-fork {
+  width: 11px;
+  height: 11px;
+  margin-top: 13px;
+  border: 1.4px solid var(--ink);
+  transform: rotate(45deg);
+}
+.rail-glyph.g-later {
+  width: 14px;
+  height: 14px;
+  margin-top: 12px;
+  border-radius: 50%;
+  border: 1.3px dashed var(--ink);
+}
+.rail-glyph.g-end {
+  width: 18px;
+  height: 18px;
+  margin-top: 10px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink);
+  box-shadow: inset 0 0 0 3px var(--page), inset 0 0 0 9px var(--ink);
+}
+.rail-body {
+  min-width: 0;
+  padding: 6px 0 10px;
+  display: grid;
+  gap: 6px;
+}
+.rail-starts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+}
+.rail-start {
+  display: grid;
+  gap: 3px;
+  align-content: start;
+  padding: 8px 10px;
+  border: 1px solid var(--rule-soft);
+  background: var(--surface);
+  font-size: 12.5px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rail-start.request {
+  border-style: dashed;
+}
+.rail-start-head {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+.rail-folded {
+  padding-left: 2px;
+}
+.rail-step {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+  padding: 6px 8px;
+  margin-left: -8px;
+  box-sizing: content-box;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  color: var(--ink);
+}
+.rail-step:hover,
+.rail-step.on {
+  background: var(--hover);
+}
+.rail-cond {
+  justify-self: start;
+  font-size: 10.5px;
+  padding: 0 6px;
+  border: 1px solid var(--rule-soft);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.rail-call {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.rail-data {
+  font-size: 11px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.rail-proof {
+  display: grid;
+  gap: 4px;
+  padding: 9px 12px;
+  border-left: 2px solid var(--accent);
+  background: var(--panel);
+  font-size: 12px;
+}
+.rail-proof dl,
+.proc-data {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 3px 10px;
+  margin: 0;
+}
+.rail-proof dt,
+.proc-data dt {
+  color: var(--muted);
+}
+.rail-proof dd,
+.proc-data dd {
+  margin: 0;
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+.rail-exit {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--rule-soft);
+  background: var(--surface);
+  font-size: 12.5px;
+}
+.rail-exit > span:last-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rail-exit-head {
+  font-weight: 600;
+}
+.rail-row.r-exit:not(.fails) .rail-exit {
+  border-style: dashed;
+}
+.rail-divider {
+  display: grid;
+  gap: 3px;
+  padding-top: 8px;
+  border-top: 1.5px dashed var(--rule);
+}
+.rail-lanes-wrap {
+  display: grid;
+  gap: 6px;
+}
+.rail-lanes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 8px;
+}
+.rail-lane {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  text-align: left;
+  padding: 8px 9px;
+  border: 1px dashed var(--rule);
+  background: var(--surface);
+  cursor: pointer;
+  color: var(--ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  transition: opacity 0.25s;
+}
+.rail-lane:hover {
+  border-color: var(--ink);
+}
+.rail-lane.dim {
+  opacity: 0.35;
+}
+.rail-lane-name {
+  font-weight: 600;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Beside the process */
+.proc-side {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  align-content: start;
+}
+.proc-side > section {
+  display: grid;
+  gap: 8px;
+}
+.proc-map {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  padding: 6px 0 10px;
+  background: var(--page);
+}
+.proc-side-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.proc-example {
+  display: grid;
+  gap: 3px;
+  padding: 8px 10px;
+  border: 1px solid var(--rule-soft);
+  background: var(--surface);
+  font-size: 13px;
+}
+.proc-example-ways {
+  display: flex;
+  gap: 14px;
+}
+
+/* Scenarios: examples, grouped by feature; a walk's path through its feature */
+.scen-group {
+  display: grid;
+  gap: 4px;
+  margin-top: 18px;
+}
+.scen-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.scen-group-name {
+  font-size: 15px;
+  font-weight: 600;
+}
+.path-strip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.path-dot {
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1.3px solid var(--ink);
+}
+.path-dot.on {
+  background: var(--ink);
+}
+.path-dot.later {
+  border-style: dashed;
+}
+.path-dot.later.on {
+  border-style: solid;
+}
+.path-x {
+  width: 7px;
+  height: 7px;
+  box-sizing: border-box;
+  border: 1.2px solid var(--faint);
+  transform: rotate(45deg);
+}
+.path-x.fails {
+  border-color: var(--muted);
+}
+.path-rule {
+  width: 1px;
+  height: 12px;
+  margin: 0 3px;
+  border-left: 1.5px dashed var(--rule);
+}
+.one-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--rule-soft);
+}
+
+@media (max-width: 900px) {
+  .proc-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .proc-map {
+    position: static;
+  }
+}
+@media (max-width: 760px) {
+  .proc-head {
+    display: none;
+  }
+  .proc-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .proc-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .proc-fact:nth-child(2) {
+    border-right: 0;
+  }
+  .proc-fact:nth-child(-n + 2) {
+    border-bottom: 1px solid var(--rule-soft);
+  }
+  .supporting-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -16,10 +16,11 @@ import (
 // evidence its people wrote beside them, cited as facts are (interpret_evidence.go), in two requests:
 //
 //  1. The grouping request names and merges the seeds archdoc made by rule (interpret_seeds.go) into
-//     concepts, areas and features. It never splits a seed, so whatever it answers, every group is a
-//     union of groups a rule made.
-//  2. The writing request writes the thesis, the scenarios and the review from a summary of those
-//     groups.
+//     concepts, areas and features — each feature a process, from the chains the entry points make by
+//     how data moves — and says which chains are supporting, no process of the system's users. It never
+//     splits a seed, so whatever it answers, every group is a union of groups a rule made.
+//  2. The writing request writes the thesis, the scenarios — each an example of a feature, told with a
+//     person and a moment — and the review from a summary of those groups.
 //
 // Nothing is sent back for repair: what the model gets wrong mechanically is fixed in code and
 // counted (interpret_fix.go), and every claim it makes cites facts that resolve, or is dropped.
@@ -47,8 +48,12 @@ const (
 // mark, and what it cost.
 type Interpretation struct {
 	Thesis Claim `json:"thesis"`
-	// Features are the program by purpose: each a group of entry points.
+	// Features are the program's processes, each followed end to end: a group of chains, with what
+	// starts it and what it ends in.
 	Features []Group `json:"features"`
+	// Supporting are the chains that are no process of the system's users: a health check, a development
+	// tool. Listed apart, each with what it is and who uses it.
+	Supporting []Support `json:"supporting,omitempty"`
 	// Concepts are the domain's things, each a group of tables.
 	Concepts []Group `json:"concepts"`
 	// Areas divide the components of AreasOf, the container with the most, when it has enough to need
@@ -86,6 +91,12 @@ type Group struct {
 	Name    string   `json:"name"`
 	Says    string   `json:"says"`
 	Members []string `json:"members"`
+	// Starts and Ends are a feature's: what starts the process — a person, and where; a schedule;
+	// another process — and what is true or visible when it is done. In the model's words.
+	Starts string `json:"starts,omitempty"`
+	Ends   string `json:"ends,omitempty"`
+	// Chains are the chains a feature is made of, its largest first.
+	Chains []string `json:"chains,omitempty"`
 	// Parts are the components a feature's flows pass through; empty for the others.
 	Parts []string `json:"parts,omitempty"`
 	// Everywhere is the area that holds the plumbing: the parts nearly every other one uses.
@@ -93,9 +104,23 @@ type Group struct {
 	Mark       string `json:"mark"`
 }
 
-// Scenario is one key story, told along a flow's steps and through the background work it sets off.
+// Support is one chain that is no process of the system's users: what it is, and who uses it.
+type Support struct {
+	Chain   string   `json:"chain"`
+	Members []string `json:"members"`
+	What    string   `json:"what"`
+	Who     string   `json:"who,omitempty"`
+	Mark    string   `json:"mark"`
+}
+
+// Scenario is one example of a feature: one walk through it, told with a person and a moment, along a
+// flow's steps and through the background work it sets off.
 type Scenario struct {
-	Title string `json:"title"`
+	Title string `json:"title"` // a sentence with its person: "Maya backs up a photo from her phone"
+	// Moment is who, when and where — made up, and nothing else is: "Saturday evening, on her phone".
+	Moment string `json:"moment,omitempty"`
+	// Feature is the feature it is an example of: "feature:2", the feature whose chains hold its flow.
+	Feature string `json:"feature,omitempty"`
 	// Flow is the entry point whose flow the story follows.
 	Flow  string         `json:"flow"`
 	Steps []ScenarioStep `json:"steps"`
@@ -154,33 +179,44 @@ archdoc has already made a first grouping by rule. Each seed below has an id. Na
 - areas: merge the component seeds into 6 to 12 areas by responsibility. One seed already holds the shared ` +
 	`plumbing and some join parts, by rule; the seed says why. Every component seed goes in exactly one area. If there ` +
 	`are no component seeds, give none.
-- systems: merge the entry-point seeds into the systems of the program. A system is a part that exists for one ` +
-	`purpose, as its users would name it, served by routes, pages, jobs and commands together. Some seeds already join ` +
-	`routes, jobs and pages, by rule; the seed says why. Name a system for what it is for, never for where it runs or ` +
-	`how it starts: not "web app", "API server" or "background jobs". A seed may serve more than one system; every ` +
-	`seed serves at least one.
+- processes: merge the chains into the processes of the program, 5 to 15. A process is one thing a person, a ` +
+	`schedule or another process sets off, followed end to end: what starts it, what happens, what it ends in. Small ` +
+	`actions on the same thing are one process: "Albums: create, share, delete". Each chain is entry points archdoc ` +
+	`joined by how data moves — what writes a table with what reads it, a route with the jobs only it queues, a page ` +
+	`with the routes it calls — so merge chains that are one process, and put each in exactly one process or in ` +
+	`supporting. Name a process for what its users do, in their words, never for where it runs or how it starts: not ` +
+	`"web app", "API server" or "background jobs". For each, one plain line; what starts it — a person and where, a ` +
+	`schedule, another process, or something outside the repository; and what it ends in — what is true or visible ` +
+	`when it is done.
+- supporting: the chains that are no process of the system's users — a health check, its version, metrics, the ` +
+	`API's description, development tools, seeding — each with what it is and who uses it. Only those: a chain ` +
+	`someone uses to get something done belongs in a process.
 
 Below the seeds is what the repository's people wrote about it — its README and documents — the words its ` +
-	`pages show and its tests' names, and for each seed what its code says it does and how it fails. Use them to ` +
-	`name each system for what its users do with it, in their words.
+	`pages show and its tests' names, and for each chain what its code says it does and how it fails. Use them to ` +
+	`name each process for what its users do with it, in their words.
 
 Give each group a short name and one plain sentence.`
 
 const writeSystem = `You are writing ` + audience + ` Explain it the way a software architect would explain it to a colleague.
 
 Below are archdoc's facts about the repository, each with an id in square brackets and proven at a line, and ` +
-	`archdoc's grouping of them into concepts, areas and systems. Write:
+	`archdoc's grouping of them into concepts, areas and features — each feature a process, end to end. Write:
 
 - thesis: two to four sentences: what the system is and how it is organised: its shape, its main path, what ` +
 	`sets it apart. The point of view an architect opens with, not an inventory. Cite the facts that show it.
-- scenarios: up to 3 key scenarios, from the flows given step by step. Tell each in 3 to 8 steps in plain ` +
+- scenarios: 3 to 5 examples of the features, from the flows given step by step: each one walk through the ` +
+	`feature its flow is an example of, told with a person and a moment. The title is a sentence with the person: ` +
+	`"Maya backs up a photo from her phone". The moment says who, when and where: "Saturday evening, on her phone, ` +
+	`at a café". Make up only the person and the moment: keep every value that sounds like data general — "she has ` +
+	`room in her quota", never "31 of her 100 GB". Tell each in 3 to 8 steps in plain ` +
 	`words, through what happens later in the background where the flow sets that off. Each step names the flow step ` +
 	`number it starts at: the first starts at 1, each later one after the one before. In each scenario, "flow" is ` +
 	`only the flow's id, copied from its heading after "steps of" — for example route:cmd/api POST /runs — and each ` +
 	`step's "text" is one sentence of your own: never the flow's lines copied, never the whole story in "flow".
 - review: 3 to 8 points an architect would raise about the code: risks, couplings, inconsistencies, decisions ` +
 	`worth knowing. Kind "observation" when the facts show it, "question" when they cannot settle it. Cite what each ` +
-	`rests on. The concepts, areas and systems are archdoc's grouping, not the code's: use them to explain, never ` +
+	`rests on. The concepts, areas and features are archdoc's grouping, not the code's: use them to explain, never ` +
 	`review them.
 - notes: for each diagram listed, one or two sentences on what to notice in it: what a reader looking at it ` +
 	`would miss or should look at first. Name the diagram exactly as listed and cite the facts the note rests on. ` +
@@ -192,7 +228,8 @@ Beside the facts is what the repository's people wrote — its README and docume
 	`step by step shows where a step happens only under a condition, and where it stops early (✕ where it fails): ` +
 	`a scenario may follow one such path, and the review may name how a process fails.
 
-Cite facts by their exact id, without the brackets. Write plainly. Leave out what the facts do not support.`
+Cite facts by their exact id, without the brackets — as svc:api, table:album, feature:2 or readme:3 are written — never a ` +
+	`number alone. Write plainly. Leave out what the facts do not support.`
 
 // The two answers' shapes, enforced by structured outputs. A model writes an answer's fields in the
 // order its schema lists them, so the order is kept as written — the summary before the details, a
@@ -208,18 +245,30 @@ func groupsJSON(field string) string {
 		`"properties":{"name":` + strJSON + `,"` + field + `":` + strJSON + `,"seeds":` + arrJSON + `}}}`
 }
 
+// processesJSON is a process's shape: its name and line before what starts it and what it ends in, the
+// chains it is made of last.
+const processesJSON = `{"type":"array","items":{"type":"object","additionalProperties":false,"required":["name","line","starts","ends","chains"],` +
+	`"properties":{"name":` + strJSON + `,"line":` + strJSON + `,` +
+	`"starts":{"type":"string","description":"What starts it: a person and where, a schedule, another process"},` +
+	`"ends":{"type":"string","description":"What is true or visible when it is done"},"chains":` + arrJSON + `}}}`
+
+// supportingJSON is a supporting chain's shape: which, what it is, who uses it.
+const supportingJSON = `{"type":"array","items":{"type":"object","additionalProperties":false,"required":["chain","what","who"],` +
+	`"properties":{"chain":` + strJSON + `,"what":` + strJSON + `,"who":` + strJSON + `}}}`
+
 func objectSchema(required []string, properties string) map[string]any {
 	return map[string]any{"type": "object", "additionalProperties": false, "required": required, "properties": json.RawMessage(properties)}
 }
 
 // GroupSchema and WriteSchema are the two answers' shapes.
 var (
-	GroupSchema = objectSchema([]string{"concepts", "areas", "systems"},
-		`{"concepts":`+groupsJSON("meaning")+`,"areas":`+groupsJSON("responsibility")+`,"systems":`+groupsJSON("purpose")+`}`)
+	GroupSchema = objectSchema([]string{"concepts", "areas", "processes", "supporting"},
+		`{"concepts":`+groupsJSON("meaning")+`,"areas":`+groupsJSON("responsibility")+`,"processes":`+processesJSON+`,"supporting":`+supportingJSON+`}`)
 	WriteSchema = objectSchema([]string{"thesis", "scenarios", "review", "notes"}, `{`+
 		`"thesis":{"type":"object","additionalProperties":false,"required":["text","cites"],"properties":{"text":`+strJSON+`,"cites":`+arrJSON+`}},`+
-		`"scenarios":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["title","flow","steps"],"properties":{`+
-		`"title":{"type":"string","description":"A few words: what someone does, e.g. Uploading a photo"},`+
+		`"scenarios":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["title","moment","flow","steps"],"properties":{`+
+		`"title":{"type":"string","description":"A sentence with its person: what they do, e.g. Maya backs up a photo from her phone"},`+
+		`"moment":{"type":"string","description":"Who, when and where, made up: e.g. Saturday evening, on her phone, at a café"},`+
 		`"flow":{"type":"string","description":"Only the flow's id, copied from its heading after 'steps of', e.g. route:cmd/api POST /runs"},`+
 		`"steps":{"type":"array","description":"3 to 8 steps, in order","items":{"type":"object","additionalProperties":false,"required":["text","from"],`+
 		`"properties":{"text":{"type":"string","description":"One plain sentence of your own: what happens here. Never the flow's lines copied"},`+
@@ -233,10 +282,17 @@ var (
 // Before sending, only a request's size is known. Measured on Immich: the ids and paths these
 // requests are made of tokenise densely, about 2.4 characters a token. Stage 1 answers about fifty
 // tokens per seed it names and merges (Immich: 187 seeds, about 10,000 tokens); stage 2 about 3,000.
+//
+// GroupCap bounds stage 1's answer with its reasoning, which counts against the same cap: on Immich,
+// gpt-oss thought for about 12,500 tokens before an answer of 1,700, and Haiku and gpt-oss were both cut
+// off at 16,000 (25 Nov). The cap is what a runaway may cost, not what an answer does: 32,000 tokens
+// is 1.6¢ with Haiku. Stage 2 keeps 16,000.
 const (
 	charsPerToken     = 2.4
 	writeAnswerTokens = 3000
 	answerCap         = 16000
+	GroupCap          = 32000
+	WriteCap          = 16000
 )
 
 // InterpretPlans are the two requests Interpret would send for m, without sending them, and the
@@ -264,7 +320,7 @@ func (s *seeding) ungrouped() grouping {
 		g.Areas = append(g.Areas, rawGroup{Name: id, Seeds: []string{id}})
 	}
 	for _, id := range s.seedIDs {
-		g.Systems = append(g.Systems, rawGroup{Name: s.seeds[id].Key, Seeds: []string{id}})
+		g.Processes = append(g.Processes, rawGroup{Name: s.seeds[id].Key, Seeds: []string{id}})
 	}
 	return g
 }
@@ -329,9 +385,18 @@ func Interpret(ctx context.Context, group Completer, groupModel string, write Co
 	ids := citable(m)
 	names := s.groupNames(g, ids)
 	thesis, scenarios, review, notes, fixes2 := fixWriting(a2, ids, given, diagramNames(m), names)
+	// Each scenario is an example of the feature whose chains hold its flow.
+	for i, f := range g.largestFirst(s) {
+		for j := range scenarios {
+			if scenarios[j].Feature == "" && contains(s.expand("processes", f.Seeds), scenarios[j].Flow) {
+				scenarios[j].Feature = fmt.Sprintf("feature:%d", i+1)
+			}
+		}
+	}
 	merge(out.Fixes, fixes2)
 	out.Thesis, out.Scenarios, out.Review, out.Notes = thesis, scenarios, review, notes
 	out.Features, out.Concepts, out.Areas = s.features(g), s.concepts(g), s.areaGroups(g)
+	out.Supporting = s.supporting(g)
 	if len(out.Areas) > 0 {
 		out.AreasOf = s.areaOf
 	}
@@ -357,12 +422,12 @@ func mark(g rawGroup) string {
 	return WrittenByAI
 }
 
-// features are the systems in the order the summary numbered them, largest first, so feature:N in a
+// features are the processes in the order the summary numbered them, largest first, so feature:N in a
 // citation is the Nth.
 func (s *seeding) features(g grouping) []Group {
 	var out []Group
 	for _, f := range g.largestFirst(s) {
-		members := s.expand("systems", f.Seeds)
+		members := s.expand("processes", f.Seeds)
 		parts := map[string]bool{}
 		for _, x := range members {
 			if c := s.entries[x].Component; c != "" {
@@ -374,7 +439,22 @@ func (s *seeding) features(g grouping) []Group {
 				}
 			}
 		}
-		out = append(out, Group{Name: f.Name, Says: f.Says, Members: members, Parts: sortedKeys(parts), Mark: mark(f)})
+		var chains []string
+		for _, sd := range f.Seeds {
+			chains = append(chains, s.seeds[sd].Chain)
+		}
+		out = append(out, Group{Name: f.Name, Says: f.Says, Starts: f.Starts, Ends: f.Ends, Members: members, Chains: chains,
+			Parts: sortedKeys(parts), Mark: mark(f)})
+	}
+	return out
+}
+
+// supporting are the chains the model named no process, in the order the chains are.
+func (s *seeding) supporting(g grouping) []Support {
+	var out []Support
+	for _, x := range g.Supporting {
+		sd := s.seeds[x.Seed]
+		out = append(out, Support{Chain: sd.Chain, Members: sd.Members, What: x.What, Who: x.Who, Mark: WrittenByAI})
 	}
 	return out
 }

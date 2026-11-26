@@ -18,18 +18,14 @@ import (
 //     or that use a quarter of the others, or that nothing uses — which is one seed; parts whose entry
 //     points sit mostly in one entry-point seed, which join; and a part with no entry point that only
 //     one seed uses, which joins it;
-//   - entry points: routes and pages by their first path segment (after api; admin keeps the next),
-//     jobs by the class that handles them, commands by their file; always within one container. Then
-//     joined across kinds, so a feature cannot be drawn by container or by kind: routes and jobs the
-//     same component handles; a command with the one component its flow reaches that handles routes or
-//     jobs; pages with the routes that name the same resource, across a proven API call.
+//   - entry points: the chains the model was derived with (internal/model/chains.go) — joined by how
+//     data moves, not by where they are declared — and an entry point in none a seed of its own.
 //
 // It also derives, from the flows, what each entry point reaches and which jobs queue which: facts the
 // model has, put where a reader of the summary can see them.
 
 const (
 	areasFrom = 20 // a container with fewer components is shown as it is, without areas
-	layerFrom = 4  // a component holding this many seeds of one kind is a layer, not a purpose
 	sharedMin = 4  // the engine's sharedMin: used by, or using, a quarter of the others and at least this many
 	callsAPI  = "calls the API of"
 )
@@ -45,9 +41,12 @@ type tableSeed struct {
 }
 
 type entrySeed struct {
-	Key     string
-	Members []string // entry IDs
-	Joined  []string // why its keys joined
+	Key     string   // what it is named by before a model names it: its main entry point, and how many more
+	Members []string // entry IDs, its main first
+	Joined  []string // how they joined: "writes album", "queues AssetDelete"
+	Chain   string   // the chain it is: "chain:route:server POST /api/albums"
+	Alone   bool     // followed, and calls nothing
+	Last    string   // where its main flow ends
 }
 
 type areaSeed struct {
@@ -70,14 +69,15 @@ type seeding struct {
 	nodes   map[string]core.Node
 	entries map[string]core.Entry
 
-	tables   map[string]tableSeed
-	tableIDs []string
-	areas    map[string]areaSeed
-	areaIDs  []string
-	areaOf   string // the container the areas divide; empty when there are none
-	seeds    map[string]entrySeed
-	seedIDs  []string // e1, e2, … in order
-	seedOf   map[string]string
+	tables    map[string]tableSeed
+	tableIDs  []string
+	areas     map[string]areaSeed
+	areaIDs   []string
+	areaOf    string // the container the areas divide; empty when there are none
+	seeds     map[string]entrySeed
+	seedIDs   []string // c1, c2, … in order: the chains, largest first
+	seedOf    map[string]string
+	chainSeed map[string]string // a chain's ID → its seed
 
 	reach map[string]*reached
 	chain map[string][]string // a job → the jobs its own flow queues
@@ -113,36 +113,33 @@ func seed(m core.Model) *seeding {
 		s.tableIDs = append(s.tableIDs, base)
 	}
 
-	// entry points
-	keys, byKey := []string{}, map[string][]string{}
-	for _, e := range m.Entries {
-		k := entryKey(e)
-		if _, ok := byKey[k]; !ok {
-			keys = append(keys, k)
-		}
-		byKey[k] = append(byKey[k], e.ID)
-	}
-	type joinedSeed struct {
-		key     string
-		members []string
-		why     []string
-	}
-	var all []joinedSeed
-	for _, g := range s.joined(keys, byKey) {
+	// entry points: the chains, largest first; an entry point in none, a seed of its own
+	s.seeds, s.seedOf, s.chainSeed = map[string]entrySeed{}, map[string]string{}, map[string]string{}
+	var all []entrySeed
+	inChain := map[string]bool{}
+	for _, c := range m.Chains {
 		var members []string
-		for _, k := range g.keys {
-			members = append(members, byKey[k]...)
+		for _, x := range c.Members {
+			if _, ok := s.entries[x]; ok && !inChain[x] {
+				inChain[x] = true
+				members = append(members, x)
+			}
 		}
-		sort.Strings(members)
-		all = append(all, joinedSeed{strings.Join(g.keys, " + "), members, g.why})
+		if len(members) > 0 {
+			all = append(all, entrySeed{Key: s.chainName(members), Members: members, Joined: c.Why, Chain: c.ID, Alone: c.Alone, Last: c.Last})
+		}
 	}
-	sort.Slice(all, func(i, j int) bool { return all[i].key < all[j].key })
-	s.seeds, s.seedOf = map[string]entrySeed{}, map[string]string{}
+	for _, e := range m.Entries {
+		if !inChain[e.ID] {
+			all = append(all, entrySeed{Key: s.chainName([]string{e.ID}), Members: []string{e.ID}, Chain: "chain:" + e.ID})
+		}
+	}
 	for i, g := range all {
-		id := "e" + itoa(i+1)
-		s.seeds[id] = entrySeed{Key: g.key, Members: g.members, Joined: g.why}
+		id := "c" + itoa(i+1)
+		s.seeds[id] = g
 		s.seedIDs = append(s.seedIDs, id)
-		for _, x := range g.members {
+		s.chainSeed[g.Chain] = id
+		for _, x := range g.Members {
 			s.seedOf[x] = id
 		}
 	}
@@ -234,206 +231,37 @@ func (u *unions) join(a, b, reason string) {
 
 func (u *unions) reasons(root string) []string { return sortedKeys(u.why[root]) }
 
-type keyGroup struct {
-	keys []string
-	why  []string
-}
-
-// joined joins the entry-point keys across kinds.
-func (s *seeding) joined(keys []string, byKey map[string][]string) []keyGroup {
-	first := map[string]core.Entry{}
-	keyOf := map[string]string{}
-	for _, k := range keys {
-		first[k] = s.entries[byKey[k][0]]
-		for _, x := range byKey[k] {
-			keyOf[x] = k
+// chainName is what a chain is called before a model names it: its main entry point, and how many more
+// of each kind — "POST /api/albums, and 11 routes and 2 jobs".
+func (s *seeding) chainName(members []string) string {
+	e := s.entries[members[0]]
+	name := e.Path
+	if e.Kind == "http" {
+		name = strings.TrimSpace(e.Method + " " + e.Path)
+	} else if name == "" {
+		name = e.ID
+	}
+	count := map[string]int{}
+	for _, x := range members[1:] {
+		count[s.entries[x].Kind]++
+	}
+	var more []string
+	for _, k := range []struct{ kind, one, many string }{{"http", "route", "routes"}, {"page", "page", "pages"},
+		{"command", "command", "commands"}, {"job", "job", "jobs"}} {
+		switch n := count[k.kind]; {
+		case n == 1:
+			more = append(more, "1 "+k.one)
+		case n > 1:
+			more = append(more, itoa(n)+" "+k.many)
 		}
 	}
-	u := newUnions(keys)
-
-	// routes and jobs handled by the same component. A role names an audience, so routes join only
-	// routes of the same role; jobs, which have none, join the routes without a role, or a role's when
-	// the component has no others.
-	type handled struct {
-		jobs   []string
-		routes map[string][]string // role → keys
+	if len(more) == 0 {
+		return name
 	}
-	var comps []string
-	by := map[string]*handled{}
-	for _, k := range keys {
-		kind := first[k].Kind
-		if kind != "http" && kind != "job" {
-			continue
-		}
-		t := newTally()
-		for _, x := range byKey[k] {
-			t.add(s.entries[x].Component, 1)
-		}
-		comp := t.top(1)[0]
-		if comp == "" {
-			continue
-		}
-		h, ok := by[comp]
-		if !ok {
-			h = &handled{routes: map[string][]string{}}
-			by[comp] = h
-			comps = append(comps, comp)
-		}
-		if kind == "job" {
-			h.jobs = append(h.jobs, k)
-		} else {
-			r := roleOf(k)
-			h.routes[r] = append(h.routes[r], k)
-		}
+	if len(more) > 1 {
+		more = []string{strings.Join(more[:len(more)-1], ", ") + " and " + more[len(more)-1]}
 	}
-	layers := map[string]bool{}
-	for _, comp := range comps {
-		h := by[comp]
-		most := len(h.jobs)
-		for _, ks := range h.routes {
-			most = max(most, len(ks))
-		}
-		if most >= layerFrom {
-			layers[comp] = true
-		}
-	}
-	for _, comp := range comps {
-		if layers[comp] {
-			continue // nothing joins through a layer
-		}
-		h := by[comp]
-		reason := "same component " + short(comp)
-		for _, r := range sortedKeys(h.routes) {
-			ks := h.routes[r]
-			for _, k := range ks[1:] {
-				u.join(ks[0], k, reason)
-			}
-		}
-		to := ""
-		if rs := sortedKeys(h.routes); len(rs) > 0 {
-			to = h.routes[rs[0]][0]
-		} else {
-			to = h.jobs[0]
-		}
-		for _, k := range h.jobs {
-			if k != to {
-				u.join(to, k, reason)
-			}
-		}
-	}
-
-	// a command, with the one component its flow reaches that handles routes or jobs. An operator
-	// runs it, so it joins the administrators' routes where there are any.
-	for _, k := range keys {
-		if first[k].Kind != "command" {
-			continue
-		}
-		reachedComps := map[string]bool{}
-		for _, x := range byKey[k] {
-			cs := []string{s.entries[x].Component}
-			if r := s.reach[x]; r != nil {
-				cs = append(cs, r.components...)
-			}
-			for _, c := range cs {
-				if by[c] != nil && !layers[c] {
-					reachedComps[c] = true
-				}
-			}
-		}
-		if len(reachedComps) != 1 {
-			continue
-		}
-		comp := sortedKeys(reachedComps)[0]
-		h := by[comp]
-		to := ""
-		for _, r := range sortedKeys(h.routes) {
-			if r != "" {
-				to = h.routes[r][0]
-				break
-			}
-		}
-		if to == "" {
-			if rs := h.routes[""]; len(rs) > 0 {
-				to = rs[0]
-			} else {
-				to = h.jobs[0]
-			}
-		}
-		u.join(to, k, "its flow reaches "+short(comp))
-	}
-
-	// pages with the routes that name the same resource, across a proven API call; routes of the
-	// page's own role when there are any. A page with none joins the routes its flows call, when all of
-	// two or more calls go to one seed.
-	api := map[string]bool{}
-	for _, e := range s.m.Edges {
-		if e.Label == callsAPI {
-			api[e.From+">"+e.To] = true
-		}
-	}
-	var routes []string
-	for _, k := range keys {
-		if first[k].Kind == "http" && resourceOf(k) != "" {
-			routes = append(routes, k)
-		}
-	}
-	for _, p := range keys {
-		if first[p].Kind != "page" {
-			continue
-		}
-		calls := newTally()
-		for _, x := range byKey[p] {
-			if r := s.reach[x]; r != nil {
-				for _, route := range sortedKeys(r.routes) {
-					if k, ok := keyOf[route]; ok {
-						calls.add(k, 1)
-					}
-				}
-			}
-		}
-		res := resourceOf(p)
-		var same, named []string
-		for _, r := range routes {
-			if res != "" && resourceOf(r) == res && api[first[p].Container+">"+first[r].Container] {
-				same = append(same, r)
-			}
-		}
-		for _, r := range same {
-			if roleOf(r) == roleOf(p) {
-				named = append(named, r)
-			}
-		}
-		if len(named) == 0 {
-			named = same
-		}
-		for _, r := range named {
-			reason := "by name: " + res
-			if calls.count(r) > 0 {
-				reason += ", confirmed by its calls"
-			}
-			u.join(p, r, reason)
-		}
-		if len(named) == 0 && calls.total() >= 2 && calls.size() == 1 {
-			u.join(p, calls.top(1)[0], "by its calls")
-		}
-	}
-
-	var roots []string
-	groups := map[string][]string{}
-	for _, k := range keys {
-		r := u.find(k)
-		if _, ok := groups[r]; !ok {
-			roots = append(roots, r)
-		}
-		groups[r] = append(groups[r], k)
-	}
-	out := make([]keyGroup, 0, len(roots))
-	for _, r := range roots {
-		ks := append([]string(nil), groups[r]...)
-		sort.Strings(ks)
-		out = append(out, keyGroup{keys: ks, why: u.reasons(r)})
-	}
-	return out
+	return name + ", and " + more[0]
 }
 
 // areaSeeds seeds the components of the container main.
@@ -593,30 +421,6 @@ func pathSegment(p string) string {
 		return segs[0] + "/" + segs[1]
 	}
 	return segs[0]
-}
-
-// resourceOf is the resource a page or route key names: its last path segment, singular.
-func resourceOf(key string) string {
-	parts := strings.SplitN(key, " ", 3)
-	seg := strings.ToLower(parts[len(parts)-1])
-	seg = seg[strings.LastIndex(seg, "/")+1:]
-	switch {
-	case strings.HasSuffix(seg, "ies"):
-		return strings.TrimSuffix(seg, "ies") + "y"
-	case strings.HasSuffix(seg, "s") && !strings.HasSuffix(seg, "ss"):
-		return strings.TrimSuffix(seg, "s")
-	}
-	return seg
-}
-
-// roleOf is the audience a page or route key is for — admin — or "".
-func roleOf(key string) string {
-	parts := strings.SplitN(key, " ", 3)
-	seg, _, _ := strings.Cut(parts[len(parts)-1], "/")
-	if roles[seg] {
-		return seg
-	}
-	return ""
 }
 
 // short is an ID without its kind: "cmp:immich-server/asset" → "immich-server/asset".

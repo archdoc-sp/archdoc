@@ -85,6 +85,8 @@ export interface Model {
   flows?: Flow[]
   /** What the repository's people wrote about it, read to explain it: README, documents, tests' names, pages' words, doc comments. */
   evidence?: Excerpt[]
+  /** The entry points joined by how data moves between them: the units a process is made of, largest first. */
+  chains?: Chain[]
   explanations?: Explanation[]
   dependencies?: Package[]
   /** External systems a context or container view leaves out: the ones the fewest containers reach. */
@@ -110,6 +112,29 @@ export interface Explanation {
   /** The element's facts changed since this was written; it is the last answer, not a current one. */
   stale?: boolean
   provenance: Provenance
+}
+
+/**
+ * Entry points joined by how data moves between them — what writes a table with what reads it, a route
+ * with the jobs only it queues, a page with the routes it calls. A fact; an explanation merges them.
+ */
+export interface Chain {
+  /** "chain:" and its main entry's id. */
+  id: string
+  /** The way in it is named by: the one a person or a schedule starts that reaches most. */
+  main: string
+  /** Entry ids, main first. */
+  members: string[]
+  /** How they joined: "writes album", "queues AssetDelete", "its pages call their routes". */
+  why?: string[]
+  writes?: string[]
+  reads?: string[]
+  /** The jobs it queues that are chains of their own. */
+  sets_off?: string[]
+  /** Where its main flow ends: the last jobs it sets off, or its last call. */
+  last?: string
+  /** Followed, and calls nothing at all. */
+  alone?: boolean
 }
 
 /** One piece of evidence, cited by its id: readme:N, doc:N, test:N, ui:N, code:N. */
@@ -291,6 +316,11 @@ export interface Entry {
   uses?: { name: string; component?: string; how: string; provenance: Provenance }[]
   prefix_provenance?: Provenance
   path_note?: string
+  /** Where an application's own code calls the route outside its pages: the container, the call, the line. */
+  callers?: { container: string; call: string; note?: string; provenance: Provenance }[]
+  /** When a job runs by itself, as the code declares it: "every 24 hours", a cron expression. */
+  schedule?: string
+  schedule_provenance?: Provenance
   provenance: Provenance
 }
 
@@ -798,6 +828,20 @@ export interface InterpretedGroup {
   parts?: string[]
   /** The area nearly every other one uses. */
   everywhere?: boolean
+  /** A feature's: what starts the process, and what is true or visible when it is done — in AI's words. */
+  starts?: string
+  ends?: string
+  /** A feature's chains, as the model holds them. */
+  chains?: string[]
+  mark: Mark
+}
+
+/** A chain that is no process of the system's users: what it is, and who uses it. */
+export interface Supporting {
+  chain: string
+  members: string[]
+  what: string
+  who?: string
   mark: Mark
 }
 
@@ -812,7 +856,12 @@ export interface ScenarioStep {
 }
 
 export interface Scenario {
+  /** A sentence with its person: "Maya backs up a photo from her phone". */
   title: string
+  /** Who, when and where — made up, and nothing else is. */
+  moment?: string
+  /** The feature it is an example of: "feature:2". */
+  feature?: string
   /** The entry point whose flow the story follows. */
   flow: string
   steps: ScenarioStep[]
@@ -837,6 +886,8 @@ export interface DiagramNote {
 export interface Interpretation {
   thesis: InterpretedClaim
   features: InterpretedGroup[]
+  /** The chains that are no process of the system's users, listed apart. */
+  supporting?: Supporting[]
   concepts: InterpretedGroup[]
   areas?: InterpretedGroup[]
   /** The container the areas divide. */

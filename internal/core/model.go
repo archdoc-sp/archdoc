@@ -255,6 +255,11 @@ type Model struct {
 	// Flows are what happens when an entry is called, followed through the code (F-12).
 	Flows []Flow `json:"flows,omitempty"`
 
+	// Chains are the entry points joined by how data moves between them — what writes a table with what
+	// reads it, a route with the jobs only it queues, a page with the routes it calls: the units a process
+	// is made of, largest first. Facts; an explanation names and merges them into features.
+	Chains []Chain `json:"chains,omitempty"`
+
 	// Evidence is what the repository's people wrote about it, read to explain it and never written: its
 	// README and docs, its tests' names, the words its pages show, its code's doc comments. Each excerpt
 	// short, cited at its line, and citable by its ID — what an explanation may rest on beside the facts.
@@ -342,6 +347,25 @@ type Flow struct {
 	// Exits are where the flow stops early: a thrown error, a return before a method's end — read
 	// from the code, in the methods the flow follows, each at its line. A fact, never the model's.
 	Exits []Exit `json:"exits,omitempty"`
+}
+
+// Chain is entry points joined by how data moves between them (internal/model/chains.go).
+type Chain struct {
+	ID string `json:"id"` // "chain:" and its main entry's ID
+	// Main is the way in it is named by: the one a person or a schedule starts that reaches most.
+	Main    string   `json:"main"`
+	Members []string `json:"members"` // entry IDs, Main first
+	// Why is how its members joined: "writes album", "queues AssetDelete", "its pages call their routes".
+	Why    []string `json:"why,omitempty"`
+	Writes []string `json:"writes,omitempty"` // the tables its members' flows write, by name
+	Reads  []string `json:"reads,omitempty"`  // the tables they read and none of them writes
+	// SetsOff are the jobs it queues that are chains of their own, each queued from several places.
+	SetsOff []string `json:"sets_off,omitempty"`
+	// Last is where its main flow ends: the last jobs of what it sets off, or its last call.
+	Last string `json:"last,omitempty"`
+	// Alone is a chain whose every member is followed and calls nothing at all: a health check that
+	// answers by itself. An explanation may call it supporting.
+	Alone bool `json:"alone,omitempty"`
 }
 
 // Excerpt is one piece of evidence: a paragraph of the README, a document's title and opening, a test's

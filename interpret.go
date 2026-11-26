@@ -120,8 +120,8 @@ func askInterpret(m Model, o InterpretOptions) error {
 // sendInterpret sends both requests, through rec when there is one to log them.
 func sendInterpret(ctx context.Context, m Model, writer string, rec *semantic.Recorder) (*Interpretation, error) {
 	it, err := semantic.Interpret(ctx,
-		semantic.New(semantic.GroupModel, semantic.GroupSchema, 16000, "medium", rec), grouper(),
-		semantic.New(writer, semantic.WriteSchema, 16000, "medium", rec), writer,
+		semantic.New(semantic.GroupModel, semantic.GroupSchema, semantic.GroupCap, "medium", rec), grouper(),
+		semantic.New(writer, semantic.WriteSchema, semantic.WriteCap, "medium", rec), writer,
 		m)
 	if it != nil {
 		it.Fingerprint, _ = Fingerprint(m)

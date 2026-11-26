@@ -39,6 +39,7 @@ const views: [Route, string][] = [
   [{ screen: 'review' }, '/home/review'],
   [{ screen: 'architecture', level: 'dynamic:uploading-a-photo' }, '/architecture/dynamic/uploading-a-photo'],
   [{ screen: 'feature', focus: 'face-and-people-recognition' }, '/features/face-and-people-recognition'],
+  [{ screen: 'feature', focus: 'albums', start: 'route:server POST /api/albums', step: 3, lit: 'ana-shares' }, '/features/albums?entry=route%3Aserver+POST+%2Fapi%2Falbums&step=3&lit=ana-shares'],
   [{ screen: 'scenarios' }, '/scenarios'],
   [{ screen: 'scenario', focus: 'uploading-a-photo', way: 'played' }, '/scenarios/uploading-a-photo/played'],
   [{ screen: 'scenario', focus: 'uploading-a-photo', way: 'seq', step: 4 }, '/scenarios/uploading-a-photo/seq?step=4'],

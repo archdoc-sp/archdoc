@@ -66,13 +66,17 @@ export interface Route {
   look?: 'classic'
   /** One scenario: how it is read — played on the parts, as a sequence, as steps. */
   way?: 'played' | 'seq' | 'steps'
-  /** One scenario: the step on screen, from 1. */
+  /** One scenario: the step on screen, from 1. One feature: the rail's step opened, from 1. */
   step?: number
+  /** One feature: the entry point its rail starts from, when it is not its main one. */
+  start?: string
+  /** One feature: the example whose path is lit on its rail, by the scenario's address. */
+  lit?: string
 }
 
 // The search keys, in a fixed order so one view has one address. `focus` is spelled by what it
 // is on each screen: a part on a diagram, an entry in Usage.
-const order = ['v', 'part', 'entry', 'by', 'q', 'dim', 'all', 'from', 'doc', 'run', 'look', 'step'] as const
+const order = ['v', 'part', 'entry', 'by', 'q', 'dim', 'all', 'from', 'doc', 'run', 'look', 'step', 'lit'] as const
 const numeric = new Set<string>(['v', 'from', 'run', 'step'])
 
 /** The search string of a route, in the fixed order: "?part=api&q=user", or "". */
@@ -152,6 +156,9 @@ export function hrefOf(r: Route): string {
       path = paths.entries
       break
     case 'feature':
+      search.entry = r.start
+      search.step = r.step
+      search.lit = r.lit
       path = r.focus ? `/features/${enc(r.focus)}` : '/features'
       break
     case 'scenario':
@@ -262,6 +269,9 @@ export function routeAt(pathname: string, search: Record<string, unknown>): Rout
   if (a === 'features' && seg.length === 2) {
     r.screen = 'feature'
     r.focus = dec(b)
+    take('start', 'entry')
+    take('step')
+    take('lit')
     return r
   }
   if (a === 'scenarios' && seg.length === 3 && (seg[2] === 'played' || seg[2] === 'seq' || seg[2] === 'steps')) {
