@@ -306,3 +306,11 @@
 .whole-link:hover {
   text-decoration: underline;
 }
+
+/* On a system's map, below its repositories and their links. */
+.system-whole {
+  margin-top: 28px;
+}
+.system-whole .whole {
+  padding: 0;
+}

@@ -3,6 +3,7 @@ package render
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -361,5 +362,81 @@ func TestARenamedOutsideServiceKeepsItsOwnBox(t *testing.T) {
 	}
 	if !in {
 		t.Error("its arrow into the API is not drawn")
+	}
+}
+
+// Two repositories as one system: each its own zones, named after it; the outside service both reach
+// one box; arrows between each one's parts, none across that neither states.
+func TestASystemIsItsRepositoriesSideBySide(t *testing.T) {
+	cli := core.Model{Name: "engine", Source: "go.mod", Nodes: []core.Node{
+		{ID: "app:cmd/tool", Name: "tool", Kind: core.Application, Technology: "Go", Role: "cli", Evidence: core.Declared, Dir: "cmd/tool", Prov: core.Provenance{File: "go.mod", Line: 1}},
+		{ID: "ext:anthropic-api", Name: "Anthropic API", NameProv: core.Provenance{Origin: core.Catalog, Note: "library"}, Kind: core.External, Evidence: core.Referenced, Prov: core.Provenance{File: "claude.go", Line: 3}},
+	}, Edges: []core.Edge{{From: "app:cmd/tool", To: "ext:anthropic-api", Label: "calls a model at", Traffic: true, Prov: []core.Provenance{{File: "claude.go", Line: 3}}}}}
+	d, err := SystemOverviewLayout(context.Background(), []OverviewRepo{{Name: "engine", Model: cli}, {Name: "platform", Model: stack()}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var zones []string
+	for _, z := range d.Zones {
+		zones = append(zones, z.ID+"="+z.Label)
+	}
+	want := "engine/machine=engine · On this machine,platform/compose=platform · Docker Compose,platform/closed=No internet access"
+	if strings.Join(zones, ",") != want {
+		t.Errorf("zones:\n  %s\nwant\n  %s", strings.Join(zones, ","), want)
+	}
+	boxes := boxesOf(d)
+	if _, ok := boxes["engine/app:cmd/tool"]; !ok {
+		t.Errorf("the engine's tool is not drawn: %v", d.Boxes)
+	}
+	ai := 0
+	for _, b := range d.Boxes {
+		if b.ID == "out:anthropic" {
+			ai++
+		}
+	}
+	if ai != 1 {
+		t.Errorf("%d Anthropic boxes, want one shared", ai)
+	}
+	var from []string
+	for _, a := range d.Arrows {
+		if a.To == "out:anthropic" {
+			from = append(from, a.From)
+		}
+	}
+	sort.Strings(from)
+	if strings.Join(from, ",") != "engine/app:cmd/tool,platform/svc:proxy" {
+		t.Errorf("into the shared box: %v", from)
+	}
+}
+
+// Across a system, a provider one repository reaches alone joins its family's box where another
+// repository's is drawn: one box for one kind of service.
+func TestASystemFoldsAProviderIntoItsFamily(t *testing.T) {
+	lookup := core.Provenance{Origin: core.Catalog, Note: "library"}
+	ai := core.Model{Name: "engine", Source: "go.mod", Nodes: []core.Node{
+		{ID: "app:cmd/tool", Name: "tool", Kind: core.Application, Role: "cli", Evidence: core.Declared, Dir: "cmd/tool", Prov: core.Provenance{File: "go.mod", Line: 1}},
+		{ID: "ext:anthropic-api", Name: "Anthropic API", NameProv: lookup, Kind: core.External, Evidence: core.Referenced, Prov: core.Provenance{File: "a.go", Line: 1}},
+		{ID: "ext:openai-api", Name: "OpenAI API", NameProv: lookup, Kind: core.External, Evidence: core.Referenced, Prov: core.Provenance{File: "o.go", Line: 1}},
+	}, Edges: []core.Edge{
+		{From: "app:cmd/tool", To: "ext:anthropic-api", Traffic: true, Prov: []core.Provenance{{File: "a.go", Line: 1}}},
+		{From: "app:cmd/tool", To: "ext:openai-api", Traffic: true, Prov: []core.Provenance{{File: "o.go", Line: 1}}},
+	}}
+	d, err := SystemOverviewLayout(context.Background(), []OverviewRepo{{Name: "engine", Model: ai}, {Name: "platform", Model: stack()}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	boxes := boxesOf(d)
+	if _, ok := boxes["out:anthropic"]; ok {
+		t.Error("Anthropic is drawn apart from AI models")
+	}
+	if _, ok := boxes["out:ai"]; !ok {
+		t.Fatalf("no AI models box: %v", d.Boxes)
+	}
+	reached := false
+	for _, a := range d.Arrows {
+		reached = reached || (a.From == "platform/svc:proxy" && a.To == "out:ai")
+	}
+	if !reached {
+		t.Error("the platform's call is not drawn into the family's box")
 	}
 }

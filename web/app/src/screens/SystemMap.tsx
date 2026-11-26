@@ -7,6 +7,7 @@ import type { Crumb } from '../shell/parent'
 import { WebsiteBar } from '../shell/WebsiteBar'
 import { Cite } from '../ui/Cite'
 import { Failure, Loading } from '../ui/marks'
+import { Whole } from './overview/Whole'
 
 const W = 230
 const H = 88
@@ -39,6 +40,10 @@ export function SystemMap(props: { sys?: SystemResponse; error?: Error; missing?
           <p className="overview-answer">{systemSentence(sys).join(' ')}</p>
           <Picture sys={sys} chosen={chosen} onChoose={setChosen} onOpen={props.onOpen} />
           <Evidence sys={sys} chosen={chosen} onChoose={setChosen} />
+          {/* The whole system by where it runs: every repository's parts, the outside services shared. */}
+          <div className="system-whole">
+            <Whole version={null} api="/api/system/overview" svg="/api/system/overview?format=svg" />
+          </div>
         </>
       )}
     </SystemFrame>

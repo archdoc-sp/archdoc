@@ -35,14 +35,27 @@ const clip = (s: string, n: number) => (s.length > n ? s.slice(0, Math.max(n - 1
  * arrows and says what it reaches and what reaches it; Find a part dims what does not match. Both live
  * in the address, so a link opens on the same box.
  */
-export function Whole(props: { version: number | null; route: Route; go: Go }) {
+export function Whole(props: {
+  version: number | null
+  /** The app's address, which keeps the selection and the find; without one — a system's map — they are the screen's own. */
+  route?: Route
+  go?: Go
+  /** Where the drawing is served, and its file: a repository's overview unless a system's is given. */
+  api?: string
+  svg?: string
+}) {
   const q = props.version ? `?version=${props.version}` : ''
-  const r = useApi<OverviewResponse>(`/api/overview${q}`)
+  const r = useApi<OverviewResponse>(props.api ?? `/api/overview${q}`)
   const [zoom, setZoom] = useState<'fit' | number>('fit')
   const [copied, setCopied] = useState(false)
-  const selected = props.route.focus ?? null
-  const find = (props.route.q ?? '').trim().toLowerCase()
-  const select = (id: string | null) => props.go({ ...props.route, focus: id ?? undefined }, { replace: true })
+  const [ownSelected, setOwnSelected] = useState<string | null>(null)
+  const [ownFind, setOwnFind] = useState('')
+  const { route: at, go } = props
+  const selected = at ? (at.focus ?? null) : ownSelected
+  const query = at ? (at.q ?? '') : ownFind
+  const find = query.trim().toLowerCase()
+  const select = (id: string | null) => (at && go ? go({ ...at, focus: id ?? undefined }, { replace: true }) : setOwnSelected(id))
+  const setQuery = (v: string) => (at && go ? go({ ...at, q: v || undefined }, { replace: true }) : setOwnFind(v))
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && selected && select(null)
     document.addEventListener('keydown', esc)
@@ -121,8 +134,8 @@ export function Whole(props: { version: number | null; route: Route; go: Go }) {
           <input
             type="search"
             placeholder="Find a part"
-            value={props.route.q ?? ''}
-            onChange={(e) => props.go({ ...props.route, q: e.target.value || undefined }, { replace: true })}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
             aria-label="Find a part"
           />
           {find && <span className="whole-found">{found === 1 ? '1 part' : `${found} parts`}</span>}
@@ -135,7 +148,7 @@ export function Whole(props: { version: number | null; route: Route; go: Go }) {
             100%
           </button>
         </div>
-        <Download q={q} />
+        <Download svg={props.svg ?? `/api/overview${q ? q + '&' : '?'}format=svg`} />
       </div>
       {chosen && (
         <Selected
@@ -148,7 +161,7 @@ export function Whole(props: { version: number | null; route: Route; go: Go }) {
             setTimeout(() => setCopied(false), 1500)
           }}
           onSelect={select}
-          go={props.go}
+          go={go}
         />
       )}
       <div className="whole-canvas">
@@ -315,11 +328,12 @@ function Selected(props: {
   copied: boolean
   onCopy: () => void
   onSelect: (id: string | null) => void
-  go: Go
+  /** Absent on a system's map, where a part has no page of its own to open. */
+  go?: Go
 }) {
   const b = props.box
   // A link to this box, where an address can be shared: on this machine it opens only here.
-  const shareable = useCapabilities().place !== 'local'
+  const shareable = useCapabilities().place !== 'local' && !!props.go
   const out = props.arrows.filter((a) => a.from === b.id)
   const into = props.arrows.filter((a) => a.to === b.id)
   const row = (a: Drawing['arrows'][number], other: string) => {
@@ -342,8 +356,8 @@ function Selected(props: {
           <span className="whole-selected-what">{[b.tech, b.host].filter(Boolean).join(' · ')}</span>
         </div>
         <div className="whole-selected-tools">
-          {opensAsPart(b) && (
-            <button className="tool" onClick={() => props.go({ screen: 'part', focus: b.id, question: 'touches' })}>
+          {opensAsPart(b) && props.go && (
+            <button className="tool" onClick={() => props.go!({ screen: 'part', focus: b.id, question: 'touches' })}>
               Open in Architecture
             </button>
           )}
@@ -376,11 +390,11 @@ function Selected(props: {
 }
 
 /** Download: the overview as the file generate commits — SVG, or a PNG drawn from it at twice its size. */
-function Download(props: { q: string }) {
+function Download(props: { svg: string }) {
   const source = useSource()
   const [open, setOpen] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
-  const svg = `/api/overview${props.q ? props.q + '&' : '?'}format=svg`
+  const svg = props.svg
   const png = async () => {
     setProblem(null)
     try {

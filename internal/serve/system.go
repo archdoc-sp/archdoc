@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 
 	"github.com/cruzambrociogl/archdoc/internal/core"
+	"github.com/cruzambrociogl/archdoc/internal/render"
 	"github.com/cruzambrociogl/archdoc/internal/system"
 )
 
@@ -43,6 +44,30 @@ func systemMux(dir string, up Updater) (*http.ServeMux, error) {
 			return
 		}
 		send(w, systemJSON(sys))
+	})
+	// The system's overview: every repository by where it runs, the outside services they reach
+	// shared — laid out for the app to draw, or with format=svg as a file to keep.
+	mux.HandleFunc("GET /api/system/overview", func(w http.ResponseWriter, r *http.Request) {
+		sys, err := system.Read(abs)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		var repos []render.OverviewRepo
+		for _, repo := range sys.Repos {
+			repos = append(repos, render.OverviewRepo{Name: repo.Name, Model: repo.Model})
+		}
+		d, err := render.SystemOverviewLayout(r.Context(), repos)
+		if err != nil {
+			notFound(w, err.Error())
+			return
+		}
+		if r.URL.Query().Get("format") == "svg" {
+			w.Header().Set("Content-Type", "image/svg+xml; charset=utf-8")
+			w.Write([]byte(render.OverviewSVG(core.Model{Name: sys.Name}, d)))
+			return
+		}
+		send(w, map[string]any{"title": "Overview of " + sys.Name, "drawing": d, "marks": render.MarksOf(d)})
 	})
 	mux.HandleFunc("/repos/{name}/api/", func(w http.ResponseWriter, r *http.Request) {
 		s, ok := repos[r.PathValue("name")]

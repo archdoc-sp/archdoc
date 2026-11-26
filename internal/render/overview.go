@@ -262,6 +262,14 @@ type overviewModel struct {
 	zoneOf map[string]string // box → compose, closed, straddle, machine, outside, person
 	closed []string          // the internal networks, for the closed zone's note
 	more   int               // outside services past MainExternals, not drawn
+	repoOf map[string]string // in a system: box → the repository it is in; outside services and people are shared
+}
+
+// overviewPart is one repository's place in a drawing: its name, where its Compose file is, and its
+// networks with no way out. A single repository's overview is one part with no name.
+type overviewPart struct {
+	name, source string
+	closed       []string
 }
 
 func buildOverview(m core.Model) overviewModel {
@@ -718,16 +726,158 @@ func place(cells map[string][2]int, boxes map[string]*OverviewBox, x, y float64)
 // in a column at the edge, people above what they reach.
 func OverviewLayout(ctx context.Context, m core.Model) (OverviewDrawing, error) {
 	om := buildOverview(m)
+	return layOut(ctx, om, []overviewPart{{source: m.Source, closed: om.closed}})
+}
+
+// OverviewRepo is one repository of a system, as its latest version documents it.
+type OverviewRepo struct {
+	Name  string
+	Model core.Model
+}
+
+// SystemOverviewLayout lays several repositories out as one system: each its own zones, named after
+// it, side by side in the order given; the outside services they reach shared, in one column — one
+// Anthropic box for the two that call it — and the people too. What ties the repositories at run time
+// is what their own models say, an arrow from one to a service the other runs where both name it.
+func SystemOverviewLayout(ctx context.Context, repos []OverviewRepo) (OverviewDrawing, error) {
+	merged := overviewModel{boxes: map[string]*OverviewBox{}, zoneOf: map[string]string{}, repoOf: map[string]string{}}
+	var parts []overviewPart
+	seen := map[string]bool{}
+	for _, r := range repos {
+		if !HasOverview(r.Model) {
+			continue
+		}
+		om := buildOverview(r.Model)
+		parts = append(parts, overviewPart{name: r.Name, source: r.Model.Source, closed: om.closed})
+		local := func(id string) string {
+			if z := om.zoneOf[id]; z == "outside" || z == "person" {
+				return id
+			}
+			return r.Name + "/" + id
+		}
+		for _, id := range om.order {
+			nid := local(id)
+			b := *om.boxes[id]
+			b.ID = nid
+			if have := merged.boxes[nid]; have != nil { // an outside service or a person both name
+				have.Host = joinUnique(have.Host, b.Host, 3)
+				for _, mk := range b.Marks {
+					if !contains(have.Marks, mk) && len(have.Marks) < 3 {
+						have.Marks = append(have.Marks, mk)
+					}
+				}
+				if have.Tag == "" {
+					have.Tag = b.Tag
+				}
+				continue
+			}
+			merged.boxes[nid] = &b
+			merged.order = append(merged.order, nid)
+			merged.zoneOf[nid] = om.zoneOf[id]
+			if nid != id {
+				merged.repoOf[nid] = r.Name
+			}
+		}
+		for _, a := range om.arrows {
+			a.From, a.To = local(a.From), local(a.To)
+			if k := a.From + ">" + a.To; !seen[k] {
+				seen[k] = true
+				merged.arrows = append(merged.arrows, a)
+			}
+		}
+		merged.more += om.more
+	}
+	if len(parts) == 0 {
+		return OverviewDrawing{}, fmt.Errorf("no repository of the system runs anything")
+	}
+	foldIntoFamilies(&merged)
+	return layOut(ctx, merged, parts)
+}
+
+// foldIntoFamilies puts a provider one repository reached alone into its family's box where another
+// repository's is drawn: Anthropic, for the platform, into AI models, for the engine that also calls
+// OpenAI and Gemini — one box for one kind of service, across the system.
+func foldIntoFamilies(om *overviewModel) {
+	familyOf := map[string]string{}
+	for _, p := range providers {
+		if p.family != "" {
+			familyOf["out:"+p.key] = "out:" + p.family
+		}
+	}
+	into := map[string]string{}
+	for _, id := range om.order {
+		if fam, ok := familyOf[id]; ok && om.boxes[fam] != nil {
+			into[id] = fam
+		}
+	}
+	if len(into) == 0 {
+		return
+	}
+	var order []string
+	for _, id := range om.order {
+		fam, folds := into[id]
+		if !folds {
+			order = append(order, id)
+			continue
+		}
+		have, b := om.boxes[fam], om.boxes[id]
+		have.Host = joinUnique(have.Host, b.Host, 3)
+		if have.Tag == "" {
+			have.Tag = b.Tag
+		}
+		delete(om.boxes, id)
+	}
+	om.order = order
+	seen := map[string]bool{}
+	var arrows []OverviewArrow
+	for _, a := range om.arrows {
+		if fam, ok := into[a.To]; ok {
+			a.To = fam
+		}
+		if fam, ok := into[a.From]; ok {
+			a.From = fam
+		}
+		if k := a.From + ">" + a.To; !seen[k] {
+			seen[k] = true
+			arrows = append(arrows, a)
+		}
+	}
+	om.arrows = arrows
+}
+
+// joinUnique joins the " · "-separated items of two host lines, each once, at most n.
+func joinUnique(a, b string, n int) string {
+	var out []string
+	for _, line := range []string{a, b} {
+		for _, h := range strings.Split(line, " · ") {
+			if h != "" && !contains(out, h) && len(out) < n {
+				out = append(out, h)
+			}
+		}
+	}
+	return strings.Join(out, " · ")
+}
+
+// layOut places an overview's parts — each repository's client column and Compose project — side by
+// side, then the outside column and the people, and routes the arrows.
+func layOut(ctx context.Context, om overviewModel, parts []overviewPart) (OverviewDrawing, error) {
 	var d OverviewDrawing
-	in := func(zone string) []string {
+	repoOf := func(id string) string {
+		if om.repoOf == nil {
+			return ""
+		}
+		return om.repoOf[id]
+	}
+	inPart := func(zone, repo string) []string {
 		var out []string
 		for _, id := range om.order {
-			if om.zoneOf[id] == zone {
+			if om.zoneOf[id] == zone && repoOf(id) == repo {
 				out = append(out, id)
 			}
 		}
 		return out
 	}
+	in := func(zone string) []string { return inPart(zone, "") }
 	// A zone of n boxes about as tall as wide: rows grow with the square root, three at least.
 	rowsFor := func(n int) int { return max(3, int(math.Ceil(math.Sqrt(float64(n))))) }
 
@@ -761,111 +911,127 @@ func OverviewLayout(ctx context.Context, m core.Model) (OverviewDrawing, error) 
 		return n
 	}
 
-	// The client column: each place that has a part, stacked.
-	var client block
-	y := 0.0
-	for _, cz := range clientZones {
-		ids := in(cz.id)
-		if len(ids) == 0 {
-			continue
-		}
-		cells := grid(ids, om.arrows, max(4, rowsFor(len(ids))))
-		w, h := gridSize(cells, ovBoxW)
-		place(cells, om.boxes, ovPad, y+ovHead)
-		for _, id := range ids {
-			om.boxes[id].Zone = cz.id
-		}
-		client.zones = append(client.zones, OverviewZone{ID: cz.id, Kind: cz.id, Label: cz.label,
-			Rect: core.Rect{X: 0, Y: y, W: w + 2*ovPad, H: h + ovHead + ovPad}})
-		client.boxes = append(client.boxes, ids...)
-		client.w = math.Max(client.w, w+2*ovPad)
-		y += h + ovHead + ovPad + 32
-	}
-	for i := range client.zones { // one width for the column
-		client.zones[i].Rect.W = client.w
-	}
-	client.h = math.Max(0, y-32)
-	client.out = outward(client.boxes)
-
-	// The Compose project: what it runs, a network with no way out inside it, and a proxy on that
-	// network's border.
-	var compose block
-	open, closed, straddle := in("compose"), in("closed"), in("straddle")
-	if len(open)+len(closed)+len(straddle) > 0 {
-		if len(closed) == 0 {
-			open, straddle = append(open, straddle...), nil
-		}
-		openCells := grid(open, om.arrows, rowsFor(len(open)))
-		closedCells := grid(closed, om.arrows, rowsFor(len(closed)))
-		ow, oh := gridSize(openCells, ovBoxW)
-		cw, ch := gridSize(closedCells, ovBoxW)
-		inner := math.Max(ow, cw+2*ovPad)
-		y := ovHead
-		place(openCells, om.boxes, ovPad, y)
-		for _, id := range open {
-			om.boxes[id].Zone = "compose"
-		}
-		if oh > 0 {
-			y += oh + ovRowGap - 12
-		}
-		zoneH := 0.0
-		if len(closed) > 0 {
-			cz := core.Rect{X: ovPad, Y: y, W: inner, H: ovHead + ch + ovPad}
-			if len(straddle) > 0 {
-				cz.H += ovBoxH/2 + 4
-			}
-			place(closedCells, om.boxes, cz.X+ovPad, cz.Y+ovHead)
-			for _, id := range closed {
-				om.boxes[id].Zone = "closed"
-			}
-			// A proxy across the bottom border, under what sends through it.
-			used := map[float64]bool{}
-			for _, id := range straddle {
-				cx := cz.X + ovPad
-				for _, a := range om.arrows {
-					if a.To == id && om.zoneOf[a.From] == "closed" {
-						cx = om.boxes[a.From].Rect.X
-						break
-					}
-				}
-				for used[cx] {
-					cx += ovBoxW + ovColGap
-				}
-				used[cx] = true
-				om.boxes[id].Rect = core.Rect{X: cx, Y: cz.Y + cz.H - ovBoxH/2, W: ovBoxW, H: ovBoxH}
-				om.boxes[id].Zone = "compose"
-			}
-			compose.zones = append(compose.zones, OverviewZone{ID: "closed", Kind: "closed", Parent: "compose",
-				Label: "No internet access", Note: strings.Join(om.closed, ", ") + " · internal: true", Rect: cz})
-			zoneH = cz.Y + cz.H
-			if len(straddle) > 0 {
-				zoneH += ovBoxH / 2
-			}
-		} else {
-			zoneH = y
-		}
-		zoneH = math.Max(zoneH+ovPad, ovHead+oh+ovPad)
-		compose.zones = append([]OverviewZone{{ID: "compose", Kind: "compose", Label: "Docker Compose", Note: m.Source,
-			Rect: core.Rect{X: 0, Y: 0, W: inner + 2*ovPad, H: zoneH}}}, compose.zones...)
-		compose.boxes = append(append(append(compose.boxes, open...), closed...), straddle...)
-		compose.w, compose.h = inner+2*ovPad, zoneH
-		compose.out = outward(compose.boxes)
-	}
-
-	// Side by side, the one with more arrows to outside services nearer them.
 	top := 32.0 + ovPersonH + 56 // below the people
-	blocks := []*block{&client, &compose}
-	if client.out > compose.out {
-		blocks = []*block{&compose, &client}
-	}
 	x := 32.0
-	for _, b := range blocks {
-		if b.w == 0 {
-			continue
+	for _, part := range parts {
+		in := func(zone string) []string { return inPart(zone, part.name) }
+		zid := func(id string) string { // a zone's id and label, named after its repository in a system
+			if part.name == "" {
+				return id
+			}
+			return part.name + "/" + id
 		}
-		shift(b, x, top)
-		d.Zones = append(d.Zones, b.zones...)
-		x += b.w + ovZoneGap
+		label := func(l string) string {
+			if part.name == "" {
+				return l
+			}
+			return part.name + " · " + l
+		}
+
+		// The client column: each place that has a part, stacked.
+		var client block
+		y := 0.0
+		for _, cz := range clientZones {
+			ids := in(cz.id)
+			if len(ids) == 0 {
+				continue
+			}
+			cells := grid(ids, om.arrows, max(4, rowsFor(len(ids))))
+			w, h := gridSize(cells, ovBoxW)
+			place(cells, om.boxes, ovPad, y+ovHead)
+			for _, id := range ids {
+				om.boxes[id].Zone = zid(cz.id)
+			}
+			client.zones = append(client.zones, OverviewZone{ID: zid(cz.id), Kind: cz.id, Label: label(cz.label),
+				Rect: core.Rect{X: 0, Y: y, W: w + 2*ovPad, H: h + ovHead + ovPad}})
+			client.boxes = append(client.boxes, ids...)
+			client.w = math.Max(client.w, w+2*ovPad)
+			y += h + ovHead + ovPad + 32
+		}
+		for i := range client.zones { // one width for the column
+			client.zones[i].Rect.W = client.w
+		}
+		client.h = math.Max(0, y-32)
+		client.out = outward(client.boxes)
+
+		// The Compose project: what it runs, a network with no way out inside it, and a proxy on that
+		// network's border.
+		var compose block
+		open, closed, straddle := in("compose"), in("closed"), in("straddle")
+		if len(open)+len(closed)+len(straddle) > 0 {
+			if len(closed) == 0 {
+				open, straddle = append(open, straddle...), nil
+			}
+			openCells := grid(open, om.arrows, rowsFor(len(open)))
+			closedCells := grid(closed, om.arrows, rowsFor(len(closed)))
+			ow, oh := gridSize(openCells, ovBoxW)
+			cw, ch := gridSize(closedCells, ovBoxW)
+			inner := math.Max(ow, cw+2*ovPad)
+			y := ovHead
+			place(openCells, om.boxes, ovPad, y)
+			for _, id := range open {
+				om.boxes[id].Zone = zid("compose")
+			}
+			if oh > 0 {
+				y += oh + ovRowGap - 12
+			}
+			zoneH := 0.0
+			if len(closed) > 0 {
+				cz := core.Rect{X: ovPad, Y: y, W: inner, H: ovHead + ch + ovPad}
+				if len(straddle) > 0 {
+					cz.H += ovBoxH/2 + 4
+				}
+				place(closedCells, om.boxes, cz.X+ovPad, cz.Y+ovHead)
+				for _, id := range closed {
+					om.boxes[id].Zone = zid("closed")
+				}
+				// A proxy across the bottom border, under what sends through it.
+				used := map[float64]bool{}
+				for _, id := range straddle {
+					cx := cz.X + ovPad
+					for _, a := range om.arrows {
+						if a.To == id && om.zoneOf[a.From] == "closed" {
+							cx = om.boxes[a.From].Rect.X
+							break
+						}
+					}
+					for used[cx] {
+						cx += ovBoxW + ovColGap
+					}
+					used[cx] = true
+					om.boxes[id].Rect = core.Rect{X: cx, Y: cz.Y + cz.H - ovBoxH/2, W: ovBoxW, H: ovBoxH}
+					om.boxes[id].Zone = zid("compose")
+				}
+				compose.zones = append(compose.zones, OverviewZone{ID: zid("closed"), Kind: "closed", Parent: zid("compose"),
+					Label: "No internet access", Note: strings.Join(part.closed, ", ") + " · internal: true", Rect: cz})
+				zoneH = cz.Y + cz.H
+				if len(straddle) > 0 {
+					zoneH += ovBoxH / 2
+				}
+			} else {
+				zoneH = y
+			}
+			zoneH = math.Max(zoneH+ovPad, ovHead+oh+ovPad)
+			compose.zones = append([]OverviewZone{{ID: zid("compose"), Kind: "compose", Label: label("Docker Compose"), Note: part.source,
+				Rect: core.Rect{X: 0, Y: 0, W: inner + 2*ovPad, H: zoneH}}}, compose.zones...)
+			compose.boxes = append(append(append(compose.boxes, open...), closed...), straddle...)
+			compose.w, compose.h = inner+2*ovPad, zoneH
+			compose.out = outward(compose.boxes)
+		}
+
+		// Side by side, the one with more arrows to outside services nearer them.
+		blocks := []*block{&client, &compose}
+		if client.out > compose.out {
+			blocks = []*block{&compose, &client}
+		}
+		for _, b := range blocks {
+			if b.w == 0 {
+				continue
+			}
+			shift(b, x, top)
+			d.Zones = append(d.Zones, b.zones...)
+			x += b.w + ovZoneGap
+		}
 	}
 	x -= ovZoneGap
 
