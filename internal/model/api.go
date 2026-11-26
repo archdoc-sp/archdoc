@@ -18,6 +18,10 @@ import (
 // that does. Every link in that chain is a line: the dependency, the client, the document.
 //
 // Nothing is drawn from a document no container's routes match, nor to a client nobody uses.
+//
+// A caller and its provider may already be joined by an arrow of another kind — the Compose file's
+// API_URL: http://api:3000 — and then no second arrow is drawn. The client still calls the API, and
+// what its pages and requests reach rests on that: apiCalls returns every pair, drawn or not.
 
 var pathParam = regexp.MustCompile(`\{[^}]*\}|:[A-Za-z_][A-Za-z0-9_]*`)
 
@@ -61,9 +65,10 @@ func provider(m *core.Model, api core.API) (string, int) {
 	return best, matched
 }
 
-func apiCalls(m *core.Model, f *core.FactSet) {
+func apiCalls(m *core.Model, f *core.FactSet) map[string]bool {
+	calls := map[string]bool{} // caller + "\x00" + provider: the containers a client ties to an API
 	if len(f.APIs) == 0 {
-		return
+		return calls
 	}
 	containerOf := map[string]string{} // application directory → its container
 	for _, n := range m.Nodes {
@@ -144,7 +149,11 @@ func apiCalls(m *core.Model, f *core.FactSet) {
 			}
 			sort.Slice(callers, func(i, j int) bool { return callers[i].id < callers[j].id })
 			for _, from := range callers {
-				if from.id == provider || drawn[from.id+"\x00"+provider] {
+				if from.id == provider {
+					continue
+				}
+				calls[from.id+"\x00"+provider] = true
+				if drawn[from.id+"\x00"+provider] {
 					continue
 				}
 				drawn[from.id+"\x00"+provider] = true
@@ -155,6 +164,7 @@ func apiCalls(m *core.Model, f *core.FactSet) {
 			}
 		}
 	}
+	return calls
 }
 
 // pageCalls (F-12): what a page calls, where its code imports a generated client's functions. A client
@@ -164,7 +174,9 @@ func apiCalls(m *core.Model, f *core.FactSet) {
 // function), the operationId, the route. A page's own files are read, the page and the +page load
 // SvelteKit keeps beside it, not the components it uses, which pages share. The flow is the page's: a
 // step to each route it calls, whose handler has a flow of its own.
-func pageCalls(m *core.Model, f *core.FactSet, componentOf map[string]string) {
+//
+// calls are the containers a client ties to an API (apiCalls), whether or not an arrow says so.
+func pageCalls(m *core.Model, f *core.FactSet, componentOf map[string]string, calls map[string]bool) {
 	if len(f.APIs) == 0 {
 		return
 	}
@@ -179,12 +191,6 @@ func pageCalls(m *core.Model, f *core.FactSet, componentOf map[string]string) {
 	appAt := map[string]core.App{}
 	for _, a := range f.Apps {
 		appAt[a.Dir] = a
-	}
-	calls := map[string]bool{} // the containers apiCalls found calling another's API
-	for _, e := range m.Edges {
-		if e.Label == "calls the API of" {
-			calls[e.From+"\x00"+e.To] = true
-		}
 	}
 	// A page's own files: the page, and beside a SvelteKit +page.svelte the +page load files.
 	own := func(file string) []string {
@@ -372,8 +378,27 @@ func pageCalls(m *core.Model, f *core.FactSet, componentOf map[string]string) {
 		m.Flows = append(m.Flows, flow)
 	}
 	sort.SliceStable(m.Flows, func(i, j int) bool { return m.Flows[i].Entry < m.Flows[j].Entry })
+	// A request tied to a route names its target after all: it is no longer an address computed at
+	// run time, and leaves that list.
+	type at struct {
+		file      string
+		line, col int
+	}
+	tied := map[at]bool{}
 	for id, cs := range requests(m, f, files, containerOf, calls) {
 		callers[id] = append(callers[id], cs...)
+		for _, c := range cs {
+			tied[at{c.Prov.File, c.Prov.Line, c.Prov.Column}] = true
+		}
+	}
+	if len(tied) > 0 {
+		kept := m.Unresolved[:0]
+		for _, u := range m.Unresolved {
+			if !tied[at{u.Prov.File, u.Prov.Line, u.Prov.Column}] {
+				kept = append(kept, u)
+			}
+		}
+		m.Unresolved = kept
 	}
 	for i, e := range m.Entries {
 		cs := callers[e.ID]

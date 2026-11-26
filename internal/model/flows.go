@@ -16,7 +16,7 @@ import (
 // methods are found through the classes a class extends. A query builder's table — .selectFrom
 // ('album') — is a step to that table; an HTTP call to a computed address is a step to an
 // unresolved participant. What happens out of line is followed by name too: emit('AlbumInvite')
-// continues in the methods @OnEvent({ name: 'AlbumInvite' }) marks, and an object named after a
+// continues in the methods @OnEvent({ name: 'AlbumInvite' }) — or @OnEvent('AlbumInvite') — marks, and an object named after a
 // job — { name: JobName.AssetDelete } — is a step to that job, which has a flow of its own.
 // What is queued when a job is done is followed by name as well: a switch on job names whose case for
 // a job queues another — JobService.onDone's case JobName.SidecarCheck queues AssetExtractMetadata — ends
@@ -84,7 +84,12 @@ func flows(m *core.Model, sources []core.Source, componentOf map[string]string, 
 			for _, c := range f.Classes {
 				for _, meth := range c.Methods {
 					for _, d := range meth.Decorators {
-						if name := d.Options["name"]; d.Name == "OnEvent" && name != "" && c.Name != "" {
+						// @OnEvent({ name: 'AlbumInvite' }), or Nest's own @OnEvent('order.paid').
+						name := d.Options["name"]
+						if name == "" && d.HasArg {
+							name = d.Arg
+						}
+						if d.Name == "OnEvent" && name != "" && c.Name != "" {
 							out.events[name] = append(out.events[name], handler{name, c.Name, meth.Name})
 						}
 					}

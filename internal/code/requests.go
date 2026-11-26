@@ -60,7 +60,39 @@ func requestOf(n, fn, args *ts.Node, l *ts.Language, src []byte, at func(*ts.Nod
 	if i := strings.LastIndex(callee, "."); r.Method == "" && i >= 0 && httpMethods[strings.ToUpper(callee[i+1:])] {
 		r.Method = strings.ToUpper(callee[i+1:])
 	}
+	// fetch('/events') sends GET when it is told no method, as do got, ky and axios called bare — but
+	// only where nothing else could tell it one: no options at all, or options written out in full.
+	if r.Method == "" && bareGets[callee] && untold(args, l, src) {
+		r.Method = "GET"
+	}
 	return r, true
+}
+
+// bareGets are the request functions that send GET when they are not told a method.
+var bareGets = map[string]bool{"fetch": true, "got": true, "ky": true, "axios": true}
+
+// untold reports whether a request's arguments leave no room for a method: the address alone, or with
+// an options object written out that names no method and spreads nothing in.
+func untold(args *ts.Node, l *ts.Language, src []byte) bool {
+	for i := 1; i < args.NamedChildCount(); i++ {
+		a := args.NamedChild(i)
+		if a.Type(l) != "object" {
+			return false // fetch(url, init): what init holds is not read
+		}
+		for j := 0; j < a.NamedChildCount(); j++ {
+			p := a.NamedChild(j)
+			if p.Type(l) == "spread_element" {
+				return false
+			}
+			if p.Type(l) == "pair" && p.NamedChildCount() == 2 && unquote(p.NamedChild(0).Text(src)) == "method" {
+				return false
+			}
+			if p.Type(l) == "shorthand_property_identifier" && p.Text(src) == "method" {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // pairValue is the value an object literal gives a key.

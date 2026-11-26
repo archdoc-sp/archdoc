@@ -293,3 +293,28 @@ export const uploadRequest = async <T>(options: Options): Promise<T> => {
 		t.Errorf("the methods helpers send unasked: %v", sends)
 	}
 }
+
+// fetch sends GET when it is told no method — but archdoc says so only where nothing could tell it one:
+// options it cannot read, a spread, or a method named by a variable leave the method unknown.
+func TestBareFetchSendsGet(t *testing.T) {
+	src := []byte(`export const load = async (method: string, init: RequestInit) => {
+  await fetch('/events');
+  await fetch('/events', { headers: { accept: 'application/json' } });
+  await fetch('/events', init);
+  await fetch('/events', { ...init });
+  await fetch('/events', { method });
+  await fetch('/events', { method: 'POST' });
+  await got('/tickets');
+  await send({ url: '/orders' });
+};
+`)
+	f, _ := scriptFacts(src, "web/src/lib/api.ts", "TypeScript", 0)
+	var got []string
+	for _, r := range f.reqs {
+		got = append(got, fmt.Sprintf("%s %s :%d", r.Callee, r.Method, r.Prov.Line))
+	}
+	want := []string{"fetch GET :2", "fetch GET :3", "fetch  :4", "fetch  :5", "fetch  :6", "fetch POST :7", "got GET :8", "send  :9"}
+	if !slices.Equal(got, want) {
+		t.Errorf("requests %q, want %q", got, want)
+	}
+}

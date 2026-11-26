@@ -6,6 +6,18 @@ what is different for a user.
 
 ## Unreleased
 
+- **A web app's pages reach the API even when Compose already joins them.** A front end that holds a
+  client of the API's OpenAPI document calls that API — but where the Compose file also gives it the
+  API's address (`API_URL: http://api:3000`), the arrow it drew stopped archdoc from knowing so: pages had
+  no flows, routes no callers, and the pages joined no feature. The arrow stays as Compose draws it; the
+  pages, the requests and the features now follow the API. A request archdoc ties to a route also leaves
+  the list of addresses computed at run time. Found on Box office, a new test subject.
+- **`fetch('/events')` is a GET.** A bare `fetch`, `got`, `ky` or `axios` with no method is read as the
+  GET it sends, where nothing else could set one: options archdoc cannot read, a spread, or a method from
+  a variable leave it unknown.
+- **NestJS's own `@OnEvent('order.paid')`** is followed like `@OnEvent({ name: 'order.paid' })`: what
+  emits the event continues in its listeners.
+
 - **OpenAI and Gemini, beside Claude.** Enhance with AI, Ask and the plan check run online on whichever
   key is set where archdoc starts — `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY`, read from
   the terminal, never from a file. **Where AI runs** lists the three, says which keys it found (never a

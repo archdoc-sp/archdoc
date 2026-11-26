@@ -2090,3 +2090,12 @@ same day). No sentence about training for Claude or OpenAI: that waits on the tr
 - Checked in Chrome on a fixture, with only a fake `OPENAI_API_KEY`: OpenAI chosen by default, the
   estimate at its price, Gemini's steps, OpenAI's stronger model remembered; nothing sent.
 → `web/app/src/ai.ts`, `api.ts`, `shell/Enhance.tsx`, `screens/Ask.tsx`, `NetworkRuns.tsx`, `styles/shell.css`; `README.md`, `CHANGELOG.md`, `docs/how-it-works.md`; `web/app/test/ai.test.ts`
+
+
+
+**2026-11-26 — A bare fetch is a GET, only where nothing could say otherwise**
+`fetch(url)` sends GET by the standard, so a request with no options, or options written out naming no
+method, is read as GET and tied to its route. A spread, an options variable or a method from a variable
+leave it unknown: archdoc does not read what they hold, and a guess would tie the wrong route. Same for
+`got`, `ky` and `axios` called bare. Found on Box office, where `fetch('/api/events')` sat beside a POST.
+→ `internal/code/requests.go`, test `TestBareFetchSendsGet`

@@ -206,6 +206,20 @@ func TestFlowsFollowEventsAndQueuedJobs(t *testing.T) {
 	if len(m.Flows) != 2 {
 		t.Errorf("%d flows, want the route's and the job's own", len(m.Flows))
 	}
+
+	// NestJS's own decorator names the event as its first argument: @OnEvent('AlbumInvite').
+	fs.Sources[0].Files[3].Classes[0].Methods[0].Decorators = []core.Decorator{{Name: "OnEvent", Arg: "AlbumInvite", HasArg: true, Prov: cite(note, 9)}}
+	got = nil
+	for _, f := range Derive(fs).Flows {
+		if strings.HasPrefix(f.Entry, "route:") {
+			for _, s := range f.Steps {
+				got = append(got, s.From+">"+s.To+":"+s.Call)
+			}
+		}
+	}
+	if strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Errorf("with @OnEvent('AlbumInvite'): steps %v, want %v", got, want)
+	}
 }
 
 // A Python route followed through a class: a typed parameter's method, the method it calls on
@@ -594,6 +608,74 @@ func TestPagesCallRoutesThroughAGeneratedClient(t *testing.T) {
 	}
 	if p := flow.Participants; len(p) != 3 || p[0].Name != "/albums" || p[1].Kind != "route" || p[1].Element != "route:server POST /api/albums" {
 		t.Errorf("participants %+v", p)
+	}
+}
+
+// A client of the API whose application is already joined to the server by another arrow — the address
+// a Compose file or the code gives it, http://server:3000 — still calls the API: no second arrow is
+// drawn, but its pages call the routes and its requests reach them. A request tied to a route leaves
+// the list of addresses computed at run time; one that is not stays.
+func TestAnAPIClientAlreadyJoinedByAnotherArrow(t *testing.T) {
+	api, hooks := "web/src/lib/api.ts", "web/src/hooks.server.ts"
+	page, load := "web/src/routes/albums/+page.svelte", "web/src/routes/albums/+page.ts"
+	fs := immichLike()
+	fs.Apps = append(fs.Apps, core.App{Name: "web", Dir: "web", Manifest: "web/package.json", Role: core.RoleWeb, Framework: "SvelteKit",
+		Language: "TypeScript", FrameworkProv: cite("web/package.json", 4), Prov: cite("web/package.json", 1)})
+	fs.APIs = []core.API{{File: "server/openapi.json", Prov: cite("server/openapi.json", 3),
+		Operations: []core.Operation{{Method: "GET", Path: "/api/albums", ID: "getAllAlbums", Prov: cite("server/openapi.json", 7)}},
+		Clients:    []core.APIClient{{App: "web", Dir: "web/src/lib", How: "its code names 1 of the 1 paths", Prov: cite(api, 1)}}}}
+	fs.Sources = append(fs.Sources, core.Source{App: "web", Root: "web/src", Framework: "SvelteKit", Files: []core.SourceFile{
+		{Path: api, Language: "TypeScript", Lines: 9,
+			Requests: []core.Request{{Callee: "fetch", Method: "GET", Path: "/api/albums", Prov: core.Provenance{File: api, Line: 4, Column: 3}}},
+			Calls:    []core.Call{{Callee: "fetch", Target: "'/api/albums'", Prov: core.Provenance{File: api, Line: 4, Column: 3}}}},
+		{Path: hooks, Language: "TypeScript", Lines: 9,
+			Hosts: []core.HostRef{{Host: "server", Port: "3000", Scheme: "http", Value: "http://server:3000", Prov: cite(hooks, 3)}},
+			Calls: []core.Call{{Callee: "fetch", Target: "target", Prov: cite(hooks, 6)}}},
+		{Path: page, Language: "TypeScript", Lines: 9},
+		{Path: load, Language: "TypeScript", Lines: 4, Imports: []core.Import{
+			{Spec: "$lib/api", Target: api, How: core.ByAlias, Names: []string{"getAllAlbums"}, Prov: cite(load, 1)}}},
+	}})
+	m := Derive(fs)
+
+	var arrows []string
+	for _, e := range m.Edges {
+		if e.From == "app:web" && e.To == "svc:server" {
+			arrows = append(arrows, e.Label)
+		}
+	}
+	if len(arrows) != 1 || arrows[0] == "calls the API of" {
+		t.Errorf("web → server drawn as %q, want the one arrow its address gives", arrows)
+	}
+	var steps []string
+	for _, f := range m.Flows {
+		if f.Entry == "page:web /albums" {
+			for _, s := range f.Steps {
+				steps = append(steps, s.To)
+			}
+		}
+	}
+	if strings.Join(steps, " ") != "route:server GET /api/albums" {
+		t.Errorf("the page calls %v", steps)
+	}
+	var callers []string
+	for _, e := range m.Entries {
+		if e.ID == "route:server GET /api/albums" {
+			for _, c := range e.Callers {
+				callers = append(callers, fmt.Sprintf("%s:%d", c.Prov.File, c.Prov.Line))
+			}
+		}
+	}
+	if !strings.Contains(" "+strings.Join(callers, " ")+" ", " "+api+":4 ") {
+		t.Errorf("the route's callers %v, want the request at %s:4", callers, api)
+	}
+	var unresolved []string
+	for _, u := range m.Unresolved {
+		if u.Container == "app:web" {
+			unresolved = append(unresolved, u.What)
+		}
+	}
+	if strings.Join(unresolved, " ") != "fetch(target)" {
+		t.Errorf("computed at run time: %v, want only the one no route explains", unresolved)
 	}
 }
 
