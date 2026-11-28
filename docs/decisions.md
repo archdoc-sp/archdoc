@@ -2189,3 +2189,13 @@ was first written (Interpretation.LeftOut) instead of only counted. No new instr
 Tried on box-office with Haiku, about 3 cents: nothing taken out, 10 sentences rewritten.
 → `internal/semantic/interpret_depth.go` (`applyCheck`), `web/app/src/screens/trust/Trust.tsx`, tests `TestDepthTellsEachFeatureThenItsScenarioThenChecks`, facts.test.ts
 
+
+**2026-11-28 — A rewrite keeps no fact's label; Coverage's diagram on asking**
+The check is shown each fact as "[code:19] …", and its rewrites sometimes copied the label into the
+sentence: "a draft (code:19), and…". Taken out in code, not by a new instruction: a bracketed group
+holding only labels of the facts that sentence cites goes; any other brackets stay; the citations stay
+with the sentence. Coverage's diagram is now shown on asking — the user found it took the page and
+added little — so What the AI wrote lists its words part by part; the tabs align with the page; the ⋯
+menu dropped the version (the bar's picker) and What archdoc knows (Coverage).
+→ `internal/semantic/interpret_depth.go` (`withoutLabels`), test `TestRewritesKeepNoLabels`
+

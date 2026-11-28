@@ -249,3 +249,21 @@ func TestAChainNamedByItsEntryOrItsLineIsThatChain(t *testing.T) {
 		t.Errorf("processes %+v, fixes %v", g.Processes, fixes)
 	}
 }
+
+// A rewrite keeps no fact's label in its words: the check was shown "[code:19] …" and wrote
+// "(code:19)" into the sentence, which a reader can't use. Only a group of the sentence's own cites
+// goes; anything else in brackets stays.
+func TestRewritesKeepNoLabels(t *testing.T) {
+	cites := []string{"code:19", "code:26", "svc:api", "table:orders"}
+	for in, want := range map[string]string{
+		"An organiser creates an event as a draft (code:19), and the event is put on sale.": "An organiser creates an event as a draft, and the event is put on sale.",
+		"The API [svc:api, table:orders] keeps orders.":                                     "The API keeps orders.",
+		"It keeps the hold for 10 minutes (by default).":                                    "It keeps the hold for 10 minutes (by default).",
+		"A refund (code:26) is recorded (code:19).":                                         "A refund is recorded.",
+		"A buyer asks for a refund (code:99).":                                              "A buyer asks for a refund (code:99).",
+	} {
+		if got := withoutLabels(in, cites); got != want {
+			t.Errorf("%q:\n got %q\nwant %q", in, got, want)
+		}
+	}
+}

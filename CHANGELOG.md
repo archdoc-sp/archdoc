@@ -6,6 +6,15 @@ what is different for a user.
 
 ## Unreleased
 
+- **Explanations no longer carry a fact's label in their words.** When archdoc's check rewrote a
+  sentence it sometimes kept the label of a fact it was shown — "A buyer asks for a refund (code:26)".
+  Those labels now leave the words; the citations stay with the sentence. Explanations written before
+  keep them until explained again.
+- **Coverage is lighter.** Each tab opens on its sentence and its detail; the diagram is there on
+  asking, behind *Show it on the diagram*. What the AI wrote lists, part by part, what it wrote. The
+  tabs line up with the page. The ⋯ menu no longer repeats the version — the bar's picker has it — or
+  What archdoc knows, which is Coverage.
+
 - **Coverage, in the menu: what was read, what the AI wrote, and what wasn't.** What archdoc knows is
   now *Coverage*, under In detail, in three tabs, each the same diagram marked a different way. *What
   was read*: what archdoc read and proved, with every application's code and file. *What the AI

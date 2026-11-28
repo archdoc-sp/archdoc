@@ -322,19 +322,7 @@ export function TopBar(props: {
         </button>
         {open === 'more' && (
           <div className="pop more-pop">
-            <button className="more-item" onClick={() => go(can.history ? { screen: 'changes', v: route.v } : { screen: 'about' })}>
-              <span>
-                <span className="more-label">Showing · version {shown?.id ?? s.latest_version}</span>
-                <span className="more-sub">{can.history ? 'Every version, in Changes' : 'The one this site was built from'}</span>
-              </span>
-              <span className="mono more-right">{commit.slice(0, 7)}</span>
-            </button>
-            <button className="more-item" onClick={() => go({ screen: 'about' })}>
-              <span>
-                <span className="more-label">What archdoc knows</span>
-                <span className="more-sub">What archdoc could and couldn't read</span>
-              </span>
-            </button>
+            {/* The version is the bar's own picker, and what archdoc knows is Coverage, in the menu. */}
             <button className="more-item" onClick={() => (setOpen(null), props.onKeys())}>
               <span className="more-label">Keyboard shortcuts</span>
               <kbd>?</kbd>

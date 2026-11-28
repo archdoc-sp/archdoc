@@ -1822,7 +1822,8 @@ takes them up: each is first-draft UI.
    work; Changes shows the version it records with nothing saying why.
 4. **Coverage, a menu entry** under *In detail*, beside Reference — a circle with a share filled. It
    is What archdoc knows, renamed, in three tabs: *What was read*, *What the AI wrote*, *What wasn't
-   read* (with its count). Each is the same diagram with its own marks and one sentence in the band:
+   read* (with its count). Each has one sentence in the band and the same diagram with its own marks,
+   shown on asking (*Show it on the diagram*); What the AI wrote lists its words part by part:
    the third tags each box ("2 folders not read · 7 in part · ? 3") and says under the picture what
    has no box (the Terraform in deployment/). Below it, the third tab's report: a row of jumps, then
    sections with serif headings and counts — not read at all, read in part, couldn't follow, what the

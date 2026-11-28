@@ -3,6 +3,7 @@ package semantic
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -425,6 +426,30 @@ func (c sentence) text() string {
 	}
 }
 
+// labelGroup is a bracketed group in a sentence's words — "(code:19)", "[svc:api, table:orders]" —
+// with the space before it.
+var labelGroup = regexp.MustCompile(`\s*[(\[]([^()\[\]]+)[)\]]`)
+
+// withoutLabels takes out of a sentence's words what the check copied from the facts it was shown:
+// a bracketed group holding nothing but the labels of the facts the sentence cites, which a reader
+// can't use — "a draft (code:19), and" reads "a draft, and". Its citations stay with the sentence.
+func withoutLabels(text string, cites []string) string {
+	known := map[string]bool{}
+	for _, id := range cites {
+		known[id] = true
+	}
+	out := labelGroup.ReplaceAllStringFunc(text, func(g string) string {
+		inner := labelGroup.FindStringSubmatch(g)[1]
+		for _, id := range strings.Split(inner, ",") {
+			if !known[strings.TrimSpace(id)] {
+				return g
+			}
+		}
+		return ""
+	})
+	return strings.Join(strings.Fields(strings.NewReplacer(" ,", ",", " .", ".", " ;", ";").Replace(out)), " ")
+}
+
 func (c sentence) cites() []string {
 	switch {
 	case c.claim != nil:
@@ -566,7 +591,7 @@ func applyCheck(out *Interpretation, cs []sentence, a checkAnswerJSON, fixes map
 			continue
 		}
 		delete(byID, c.id)
-		text := strings.TrimSpace(v.Text)
+		text := withoutLabels(strings.TrimSpace(v.Text), c.cites())
 		switch {
 		case v.Verdict == "rewrite" && text != "":
 			fixes["check: rewritten"]++

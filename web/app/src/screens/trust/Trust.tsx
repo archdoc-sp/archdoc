@@ -1,11 +1,11 @@
-import { useEffect, useMemo } from 'react'
-import type { CoverageResponse, ModelResponse, SceneResponse, Session, Summary } from '../../api'
+import { useEffect, useMemo, useState } from 'react'
+import type { CoverageResponse, Model, ModelResponse, SceneResponse, Session, Summary } from '../../api'
 import { useApi } from '../../api'
 import type { Route } from '../../route'
 import { Failure, Loading } from '../../ui/marks'
 import { ViewDiagram } from '../explorer/ViewDiagram'
 import { NotReadReport, ReadDetail, notReadSays } from '../Coverage'
-import { aiHighlight, aiSentence, and, outsideThePicture, readHighlight, readSentence, unreadHighlight } from './facts'
+import { aiHighlight, aiSentence, aiWritten, and, outsideThePicture, readHighlight, readSentence, unreadHighlight } from './facts'
 
 type Go = (r: Partial<Route>, o?: { keep?: boolean; replace?: boolean }) => void
 
@@ -29,6 +29,8 @@ export function Trust(props: { route: Route; go: Go; version: number | null; sum
 
   const nodes = useMemo(() => new Map((scene.data?.model.nodes ?? []).map((n) => [n.id, n])), [scene.data])
   const name = (id: string) => nodes.get(id)?.name ?? id.replace(/^[a-z]+:/, '')
+  // The diagram is there on asking: the tab's sentence and its detail say what it holds.
+  const [diagram, setDiagram] = useState(false)
   const onNames = props.onNames
   useEffect(() => {
     if (!scene.data || !onNames) return
@@ -53,7 +55,7 @@ export function Trust(props: { route: Route; go: Go; version: number | null; sum
   const highlight = { read: () => readHighlight(c, ids), ai: () => aiHighlight(drawn), unread: () => unreadHighlight(c, ids) }[tab]()
 
   return (
-    <div className="part-view">
+    <div className="part-view coverage-view">
       <div className="explorer-toolbar part-bar">
         <div className="map-group" role="tablist" aria-label="Coverage">
           <button role="tab" aria-selected={tab === 'read'} className={`lens-btn ${tab === 'read' ? 'on' : ''}`} onClick={() => go({ screen: 'about' })}>
@@ -80,15 +82,22 @@ export function Trust(props: { route: Route; go: Go; version: number | null; sum
           </p>
         </div>
 
-        {tab === 'ai' ? <AIKey /> : tab === 'unread' ? <UnreadKey /> : <ReadKey />}
-
-        <ViewDiagram scene={scene.data} find={route.q ?? ''} highlight={highlight} onFind={(v) => move({ q: v || undefined }, true)} />
-
-        {outside.length > 0 && (
-          <p className="cov-outside">
-            Not on the picture: {and(outside.map((l) => `the ${l.language} in ${l.folders.map((f) => (f === '.' ? 'the top folder' : f + '/')).join(', ')}`))}.
-          </p>
+        <button className="link-btn cov-diagram-toggle" aria-expanded={diagram} onClick={() => setDiagram((d) => !d)}>
+          {diagram ? 'Hide the diagram' : 'Show it on the diagram'}
+        </button>
+        {diagram && (
+          <>
+            {tab === 'ai' ? <AIKey /> : tab === 'unread' ? <UnreadKey /> : <ReadKey />}
+            <ViewDiagram scene={scene.data} find={route.q ?? ''} highlight={highlight} onFind={(v) => move({ q: v || undefined }, true)} />
+            {outside.length > 0 && (
+              <p className="cov-outside">
+                Not on the picture: {and(outside.map((l) => `the ${l.language} in ${l.folders.map((f) => (f === '.' ? 'the top folder' : f + '/')).join(', ')}`))}.
+              </p>
+            )}
+          </>
         )}
+
+        {ai && <AIWords m={drawn} />}
 
         {tab === 'read' && (
           <>
@@ -112,6 +121,37 @@ export function Trust(props: { route: Route; go: Go; version: number | null; sum
           <span aria-hidden="true">→</span>
         </button>
       </div>
+    </div>
+  )
+}
+
+/** What the AI wrote, part by part: its description of the part, and the first thing it says the part does. */
+function AIWords({ m }: { m: Model }) {
+  const { boxes } = aiWritten(m)
+  const parts = (m.nodes ?? []).filter((x) => boxes.has(x.id))
+  const said = new Map((m.explanations ?? []).map((x) => [x.element, x]))
+  return (
+    <div className="cov-report">
+      <section className="coverage-part">
+        <h2 className="cov-head">
+          <span>What the AI wrote, part by part</span>
+          <span className="cov-count">{parts.length}</span>
+        </h2>
+        <p className="cov-sub">Written from what archdoc read, and marked wherever it shows. The parts and the arrows themselves are proven.</p>
+        {parts.length === 0 && <p className="lede-quiet">Nothing: every word here comes from the code, its configuration or archdoc’s catalog.</p>}
+        {parts.map((x) => {
+          const ex = said.get(x.id)
+          return (
+            <div key={x.id} className="read-row">
+              <div className="small">
+                <strong>{x.name}</strong> {ex?.stale && <span className="muted">· written for an earlier version of it</span>}
+              </div>
+              {x.description_provenance?.origin === 'model' && x.description && <div className="read-why">{x.description}</div>}
+              {ex?.claims[0] && <div className="read-why muted">{ex.claims[0].text}</div>}
+            </div>
+          )
+        })}
+      </section>
     </div>
   )
 }

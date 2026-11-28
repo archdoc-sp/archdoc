@@ -3273,4 +3273,23 @@ button.projects-card-title:focus-visible {
 .cov-report {
   margin-top: 8px;
 }
+.cov-diagram-toggle {
+  justify-self: start;
+  margin: 0;
+  font-size: 12.5px;
+}
+/* Coverage lines up with itself: the tabs over the band, and no space but the page's own between blocks. */
+.coverage-view .part-bar {
+  padding-left: 16px;
+  padding-right: 16px;
+}
+.coverage-view .cov-report {
+  margin-top: 0;
+}
+.coverage-view .cov-jumps {
+  margin-top: 0;
+}
+.coverage-view .coverage-part {
+  margin: 0 0 18px;
+}
 
