@@ -6,6 +6,11 @@ what is different for a user.
 
 ## Unreleased
 
+- **A repository read again with nothing changed no longer loops.** On the website, a branch whose
+  latest commit was read and found the same architecture is not said to have moved on — before, its
+  notice and the "nothing changed" answer took turns forever. And Got it and Later stay answered in
+  this browser after a reload; a new read or commit asks again.
+
 - **Enhance with AI where archdoc is hosted is offered, not done for you.** A version read free shows *Enhance
   with AI*, filled; its panel says what the AI would write and what is sent, and *Enhance* asks for it.
   The button follows it while it is written, and offers to read the page again when it's done.

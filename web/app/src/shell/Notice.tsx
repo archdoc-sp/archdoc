@@ -9,6 +9,19 @@ import { useCapabilities, useSource } from '../source'
 import { behind, lookNow, loadedAt, useUpdating } from './updating'
 import { notEnhancedWhy, openEnhance, usePlatformAI } from './Enhance'
 
+const DISMISSED = 'archdoc.notices.answered'
+const DISMISSED_KEPT = 200
+
+/** The notices answered in this browser, by id. */
+function readDismissed(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(DISMISSED) ?? '[]')
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+
 /**
  * A notice above the page (platform-surface §4.8; App.dc.html): what happened, in one sentence;
  * what is still true; what to do, if anything. The page under it never changes on its own — a
@@ -71,8 +84,19 @@ export function NoticeBand({ summary }: { summary: Summary }) {
   // new version has a notice of its own.
   const end = !busy && updating?.last && Date.parse(updating.last.finished) > loadedAt ? updating.last : undefined
   const newer = useNewer(summary, busy?.since)
-  const [dismissed, setDismissed] = useState<string[]>([])
-  const dismiss = (id: string) => () => setDismissed((d) => [...d, id])
+  // What the reader answered — Got it, Later — kept in this browser: each notice's id names its event
+  // (a read, a commit, a version), so a new one shows again and an answered one stays answered.
+  const [dismissed, setDismissed] = useState<string[]>(readDismissed)
+  const dismiss = (id: string) => () =>
+    setDismissed((d) => {
+      const next = [...d.filter((x) => x !== id), id].slice(-DISMISSED_KEPT)
+      try {
+        localStorage.setItem(DISMISSED, JSON.stringify(next))
+      } catch {
+        /* storage off: answered for this page only */
+      }
+      return next
+    })
 
   const notices: Notice[] = []
   if (down) notices.push(downNotice(down, can.place))

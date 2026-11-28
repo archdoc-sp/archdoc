@@ -127,7 +127,12 @@ function RepositoryPage(props: { owner: string; name: string; at?: At; runs: Run
   const notices = useMemo(() => {
     const list = repo ? latestRead(repo, props.onRun) : []
     const shown = repo?.versions[0]?.commit
-    if (repo && head && shown && !running && !head.startsWith(shown) && !shown.startsWith(head)) {
+    // The last commit archdoc read: a read that found the same architecture makes no new version, but
+    // the line has not moved on past it — else this notice and its "nothing changed" answer take turns.
+    const r = repo?.latest_run
+    const read = r && finished(r) && r.status !== 'failed' ? r.commit : undefined
+    const same = (a: string, b: string) => a.startsWith(b) || b.startsWith(a)
+    if (repo && head && shown && !running && !same(head, shown) && !(read && same(head, read))) {
       const line = at?.tree ?? repo.default_branch ?? 'the branch'
       list.push({
         id: `moved-${head}`,
