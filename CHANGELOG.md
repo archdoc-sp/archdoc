@@ -6,15 +6,20 @@ what is different for a user.
 
 ## Unreleased
 
-- **What archdoc couldn't read, in the menu.** *Not read*, under In detail, is the report of where the
-  reading stopped, opening with one sentence — "archdoc read 5 applications: 1,761 files of code. It
+- **Coverage, in the menu: what was read, what the AI wrote, and what wasn't.** What archdoc knows is
+  now *Coverage*, under In detail, in three tabs, each the same diagram marked a different way. *What
+  was read*: what archdoc read and proved, with every application's code and file. *What the AI
+  wrote*: the words AI wrote, marked. *What wasn't read*: each box tagged with its folders not read,
+  its files read in part and the calls it couldn't follow, what has no box said under the picture, and
+  the whole report, opening with one sentence — "archdoc read 5 applications: 1,761 files of code. It
   couldn't read the Kotlin, C and Java in mobile/android/app, the SQL in server/src/queries and the
-  Swift in mobile/ios, and 9 more…". Then, by reason: code not read at all — a language archdoc
-  doesn't read, or code outside every application it reads — by folder, with its files and why; files
-  read only in part; calls, imports and connections it couldn't follow; what it left out on purpose
-  (tests, tools' configuration, libraries); and what reading code can't tell. Home and What archdoc
-  knows link to it with a count. An Android build is now said to be a phone app's native code, not a
-  library. The committed coverage document opens the same way.
+  Swift in mobile/ios, and 9 more…" — then by reason: code not read at all, by folder and why; files
+  read only in part; calls, imports and connections it couldn't follow; what the AI didn't write —
+  whether it was asked, the parts it hasn't written about, a whole system explained for an earlier
+  version, parts with no description, and the sentences it wrote that archdoc's check took out or
+  rewrote to say only what the facts support, with what it first said; what was left out on purpose;
+  and what reading code can't tell. Home and the tour link to it. An Android build is now said to be
+  a phone app's native code, not a library. The committed coverage document opens the same way.
 
 - **A project's card is quieter.** Open and Update stay as words; Show in folder, Share with your team,
   Start over and Remove from the list are icons at the card's right, each named on hover, and the

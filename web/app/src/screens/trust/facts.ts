@@ -3,7 +3,7 @@
 // model's own; this only counts and says them. Pure: the screen draws what this returns, and the
 // tests read it.
 
-import type { CodeRead, CoverageResponse, Model, Provenance } from '../../api'
+import type { CodeRead, CoverageResponse, Model, NotReadLine, Provenance } from '../../api'
 import type { Highlight } from '../explorer/scene'
 
 /** How much of one application archdoc read. */
@@ -164,4 +164,55 @@ export function aiSentence(m: Model): string {
 export function aiHighlight(m: Model): Highlight {
   const { boxes } = aiWritten(m)
   return { lit: new Set((m.nodes ?? []).map((x) => x.id)), tags: new Map([...boxes].map((id) => [id, 'Written by AI'])), tone: 'interp' }
+}
+
+/** The box a folder is in: the application whose directory holds it, the deepest one; none outside them all. */
+export function boxOfFolder(code: CodeRead[], folder: string): string | undefined {
+  let best: CodeRead | undefined
+  for (const x of code) {
+    if (!x.container) continue
+    const inside = x.app === '.' || folder === x.app || folder.startsWith(x.app + '/')
+    if (inside && (!best || x.app.length > best.app.length)) best = x
+  }
+  return best?.container
+}
+
+/**
+ * What wasn't read, on the diagram: each box tagged with how many of its folders weren't read, how
+ * many of its files were read only in part, and the calls it makes that couldn't be followed; hatched
+ * where code wasn't read. Nothing dimmed.
+ */
+export function unreadHighlight(c: CoverageResponse, ids: string[]): Highlight {
+  const code = c.code ?? []
+  const folders = new Map<string, number>()
+  for (const line of c.not_read ?? [])
+    for (const f of line.folders) {
+      const box = boxOfFolder(code, f)
+      if (box) folders.set(box, (folders.get(box) ?? 0) + 1)
+    }
+  const calls = new Map<string, number>()
+  for (const u of c.unresolved ?? []) calls.set(u.container, (calls.get(u.container) ?? 0) + 1)
+  const tags = new Map<string, string>()
+  const hatched = new Set<string>()
+  for (const id of ids) {
+    const parts: string[] = []
+    const f = folders.get(id) ?? 0
+    const x = code.find((y) => y.container === id)
+    const partial = x?.partial.length ?? 0
+    if (x && !x.read) parts.push('not read')
+    else if (f) parts.push(`${plural(f, 'folder', 'folders')} not read`)
+    if (partial) parts.push(`${n(partial)} in part`)
+    const k = calls.get(id) ?? 0
+    if (k) parts.push(`? ${n(k)}`)
+    if (!parts.length) continue
+    tags.set(id, parts.join(' · '))
+    if (f || partial || (x && !x.read)) hatched.add(id)
+  }
+  return { lit: new Set(ids), tags, tone: 'muted', hatched }
+}
+
+/** The lines of what wasn't read that belong to no box on the picture: infrastructure, scripts at the top. */
+export function outsideThePicture(c: CoverageResponse): NotReadLine[] {
+  const code = c.code ?? []
+  return (c.not_read ?? []).filter((line) => line.folders.every((f) => !boxOfFolder(code, f)))
 }

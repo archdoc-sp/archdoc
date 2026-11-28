@@ -408,6 +408,7 @@ func saysNothing(text string) bool {
 // sentence is one sentence the check reads: its id in the request, what it is, and where it is kept.
 type sentence struct {
 	id, what string
+	about    string // what it is, for a reader: LeftOut's About
 	claim    *Claim // the thesis, an overview, a process's fails or background
 	point    *Point
 	note     *Note
@@ -448,18 +449,18 @@ func toCheck(out *Interpretation) []sentence {
 			cs = append(cs, c)
 		}
 	}
-	add(sentence{what: "the thesis", claim: &out.Thesis})
+	add(sentence{what: "the thesis", about: "what the system is", claim: &out.Thesis})
 	for i := range out.Features {
 		f := &out.Features[i]
 		if p := f.Process; p != nil {
-			add(sentence{what: fmt.Sprintf("feature:%d %s — what it does", i+1, f.Name), claim: &p.Overview})
+			add(sentence{what: fmt.Sprintf("feature:%d %s — what it does", i+1, f.Name), about: "what the feature " + f.Name + " does", claim: &p.Overview})
 		}
 	}
 	for i := range out.Review {
-		add(sentence{what: "a review point (" + out.Review[i].Kind + ")", point: &out.Review[i]})
+		add(sentence{what: "a review point (" + out.Review[i].Kind + ")", about: "a point of the review", point: &out.Review[i]})
 	}
 	for i := range out.Notes {
-		add(sentence{what: "a note on the diagram " + out.Notes[i].Diagram, note: &out.Notes[i]})
+		add(sentence{what: "a note on the diagram " + out.Notes[i].Diagram, about: "a note on a diagram", note: &out.Notes[i]})
 	}
 	return cs
 }
@@ -556,6 +557,8 @@ func applyCheck(out *Interpretation, cs []sentence, a checkAnswerJSON, fixes map
 		byID[c.id] = c
 	}
 	dropPoint, dropNote := map[*Point]bool{}, map[*Note]bool{}
+	dropped := map[string]string{} // by sentence id, its words before it went
+	narrowed := map[string]string{}
 	for _, v := range a.Verdicts {
 		c, ok := byID[strings.Trim(strings.TrimSpace(v.ID), "[]")]
 		if !ok {
@@ -567,6 +570,9 @@ func applyCheck(out *Interpretation, cs []sentence, a checkAnswerJSON, fixes map
 		switch {
 		case v.Verdict == "rewrite" && text != "":
 			fixes["check: rewritten"]++
+			if old := c.text(); strings.TrimSpace(old) != text {
+				narrowed[c.id] = old
+			}
 			switch {
 			case c.claim != nil:
 				c.claim.Text = text
@@ -579,6 +585,7 @@ func applyCheck(out *Interpretation, cs []sentence, a checkAnswerJSON, fixes map
 			fixes["check: the thesis kept, never dropped"]++
 		case v.Verdict == "drop":
 			fixes["check: dropped"]++
+			dropped[c.id] = c.text()
 			switch {
 			case c.claim != nil:
 				c.claim.Text = "" // an overview, how it fails or what it sets off: emptied, then left out
@@ -587,6 +594,15 @@ func applyCheck(out *Interpretation, cs []sentence, a checkAnswerJSON, fixes map
 			default:
 				dropNote[c.note] = true
 			}
+		}
+	}
+	// What the check took out, kept with why, in the order the sentences were written (AC-7).
+	for _, c := range cs {
+		if text, ok := dropped[c.id]; ok && strings.TrimSpace(text) != "" {
+			out.LeftOut = append(out.LeftOut, LeftOut{About: c.about, Text: text, Why: "its facts don't support it"})
+		}
+		if old, ok := narrowed[c.id]; ok && strings.TrimSpace(old) != "" {
+			out.LeftOut = append(out.LeftOut, LeftOut{About: c.about, Text: old, Now: c.text(), Why: "it said more than its facts; rewritten to say only what they support"})
 		}
 	}
 	for i := range out.Features {

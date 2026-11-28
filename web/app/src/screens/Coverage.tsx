@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import type { CodeRead, CoverageResponse, NotReadLine } from '../api'
-import { componentLevel, useApi } from '../api'
+import { componentLevel, useInterpretation } from '../api'
 import { Cite } from '../ui/Cite'
 import type { Route } from '../route'
-import { Eyebrow, Failure, Loading, TruthMark } from '../ui/marks'
+import { useCapabilities } from '../source'
+import { useEnhanced } from '../shell/Enhance'
+import { useUpdating } from '../shell/updating'
+import { TruthMark } from '../ui/marks'
 
 const ruleNames: Record<string, string> = {
   'VAL-03': 'Relationships that state no protocol',
@@ -101,19 +104,17 @@ function NotReadRow({ n }: { n: NotReadLine }) {
 }
 
 /**
- * What archdoc couldn't read (Not read, in the menu): the edge of the map, by reason — code not read
- * at all (a language archdoc doesn't read, or code outside every application it reads), code read
- * only in part, what was read but couldn't be followed, what was left out by design, and what reading
- * code can't tell. One sentence first. Nothing here is interpretation: every line is a count of files,
- * a finding of the checks, or a stated limit — the same report as docs/architecture's coverage page,
- * read from .archdoc/coverage.json.
+ * What wasn't read (Coverage's third tab): the edge of the map, by reason — code not read at all (a
+ * language archdoc doesn't read, or code outside every application it reads), code read only in part,
+ * what was read but couldn't be followed, what the AI didn't write and what it was taken out, what was
+ * left out by design, and what reading code can't tell. The tab's band says the first sentence. Every
+ * line is a count of files, a finding of the checks, or a stated limit — the same report as
+ * docs/architecture's coverage page — and the AI's part is its own record.
  */
-export function Coverage(props: { go: (r: Partial<Route>) => void }) {
-  const c = useApi<CoverageResponse>('/api/coverage')
+export function NotReadReport(props: { c: CoverageResponse; go: (r: Partial<Route>) => void; version: number | null }) {
   const [open, setOpen] = useState<Record<string, boolean>>({})
-  if (c.error) return <Failure error={c.error} />
-  if (!c.data) return <Loading what="what archdoc couldn’t read" />
-  const r = c.data
+  const r = props.c
+  const ai = useAIUnsaid(r, props.version)
   const notRead = r.not_read ?? []
   const partial = (r.code ?? []).filter((x) => x.partial.length > 0)
   const partialCount = partial.reduce((n, x) => n + x.partial.length, 0)
@@ -135,18 +136,13 @@ export function Coverage(props: { go: (r: Partial<Route>) => void }) {
       </button>
     )
   return (
-    <div className="reading wide">
-      <Eyebrow>Not read · the edge of the map</Eyebrow>
-      <h1 className="page-title">What archdoc couldn’t read</h1>
-      <p className="lede">
-        {r.summary ?? 'Everything in the other screens is proven. This page says where the proof stops.'} Everything else in these docs is proven, each
-        fact with the file that says so.
-      </p>
-      <nav className="cov-jumps" aria-label="Sections of this page">
+    <div className="cov-report">
+      <nav className="cov-jumps" aria-label="Sections of this tab">
         {[
           ['cov-not-read', 'Not read at all', r.not_read ? String(notRead.length) : ''],
           ...(partialCount > 0 ? [['cov-partial', 'Read in part', String(partialCount)]] : []),
           ['cov-follow', 'Couldn’t follow', String(followCount)],
+          ['cov-ai', 'The AI didn’t write', ai.rows.length ? String(ai.rows.length) : ''],
           ...(leftOut.length > 0 ? [['cov-left-out', 'Left out on purpose', leftOut.reduce((n, l) => n + l.files, 0).toLocaleString()]] : []),
           ['cov-limits', 'Beyond what code can tell', ''],
         ].map(([id, label, n]) => (
@@ -260,6 +256,28 @@ export function Coverage(props: { go: (r: Partial<Route>) => void }) {
         )}
       </section>
 
+      <section className="coverage-part">
+        <Head id="cov-ai" title="What the AI didn’t write" count={ai.rows.length ? String(ai.rows.length) : undefined} sub={ai.sub} />
+        {ai.rows.map((row, i) => (
+          <div key={i} className="read-row">
+            <div className="small">
+              <TruthMark state="unresolved" /> {row.title}
+            </div>
+            {row.why && <div className="read-why">{row.why}</div>}
+            {row.items && row.items.length > 0 && (
+              <div className="read-why small">
+                {(open['ai:' + i] ? row.items : row.items.slice(0, 8)).map((t, k) => (
+                  <div key={k} className={row.quoted ? 'cov-quote' : 'mono'}>
+                    {t}
+                  </div>
+                ))}
+                {more('ai:' + i, row.items.length, 8)}
+              </div>
+            )}
+          </div>
+        ))}
+      </section>
+
       {leftOut.length > 0 && (
         <section className="coverage-part">
           <details>
@@ -289,25 +307,87 @@ export function Coverage(props: { go: (r: Partial<Route>) => void }) {
         ))}
       </section>
 
+    </div>
+  )
+}
+
+/** What archdoc read (Coverage's first tab, below its diagram): each application's code, and every file it looked at. */
+export function ReadDetail(props: { c: CoverageResponse; go: (r: Partial<Route>) => void }) {
+  const r = props.c
+  return (
+    <div className="cov-report">
       <section className="coverage-part">
-        <details>
-          <summary>
-            <Head id="cov-read" title="What archdoc read" folds />
-          </summary>
-          {(r.code ?? []).map((x) => (
-            <CodeRow key={x.app} c={x} go={props.go} />
-          ))}
-          <div className="eyebrow coverage-sub">Files</div>
-          {r.read.map((f) => (
-            <div key={f.file} className="read-row">
-              <div className="mono small">
-                {f.file} <span className={f.used ? '' : 'muted'}>· {f.used ? 'used' : 'passed over'}</span>
-              </div>
-              <div className="read-why">{f.why}</div>
+        <Head id="cov-read" title="What archdoc read" sub="Each running application’s code, parsed, and every file archdoc looked at — used, or passed over and why." />
+        {(r.code ?? []).map((x) => (
+          <CodeRow key={x.app} c={x} go={props.go} />
+        ))}
+        <div className="eyebrow coverage-sub">Files</div>
+        {r.read.map((f) => (
+          <div key={f.file} className="read-row">
+            <div className="mono small">
+              {f.file} <span className={f.used ? '' : 'muted'}>· {f.used ? 'used' : 'passed over'}</span>
             </div>
-          ))}
-        </details>
+            <div className="read-why">{f.why}</div>
+          </div>
+        ))}
       </section>
     </div>
   )
+}
+
+/** One thing the AI didn't write: a title, why, and what it names. */
+interface AIRow {
+  title: string
+  why?: string
+  items?: string[]
+  /** Its items are the AI's own words, quoted. */
+  quoted?: boolean
+}
+
+/**
+ * What the AI didn't write: whether it was asked at all, or failed; the parts it hasn't written about;
+ * a whole-system explanation of an earlier architecture, or none; the parts with no description from
+ * the code or the AI; and what it wrote that archdoc took out rather than show. On this machine from
+ * Enhance with AI's record; elsewhere from the explanation alone.
+ */
+function useAIUnsaid(c: CoverageResponse, version: number | null): { rows: AIRow[]; sub: string } {
+  const can = useCapabilities()
+  const e = useEnhanced()
+  const updating = useUpdating()
+  const { interpretation: it } = useInterpretation(version)
+  const rows: AIRow[] = []
+  const asked = can.update ? !!e?.history.length : !!it
+  const failed = updating?.last?.ai && updating.last.error
+  if (failed) rows.push({ title: 'The last time the AI was asked, it failed', why: `${updating!.last!.error}. What it wrote before is kept.` })
+  if (can.update && e && !asked)
+    rows.push({ title: 'The AI hasn’t been asked here', why: 'These docs come from the code alone. Enhance with AI, at the top, writes what the code can’t say: what each part is for and does, the features, key scenarios and a review.' })
+  if (!can.update && !it) rows.push({ title: 'This version isn’t explained by AI', why: 'What it is for, its features and scenarios aren’t written here.' })
+  const missing = e?.missing?.parts ?? []
+  if (asked && missing.length)
+    rows.push({ title: `${missing.length} ${missing.length === 1 ? 'part' : 'parts'} the AI hasn’t written about`, why: 'Added since it was last asked, or not answered then. Enhance with AI writes about them, and asks only about these.', items: missing.map((p) => p.name || p.id) })
+  if (asked && e?.system && !e.system.current)
+    rows.push({ title: 'The whole system is explained for an earlier version', why: 'The architecture changed since: what it is for, its features and scenarios may be out of date until it is explained again.' })
+  if (can.update && asked && e && !e.system)
+    rows.push({ title: 'The whole system isn’t explained yet', why: 'What it is for, its features, key scenarios and a review: Enhance with AI writes them.' })
+  const bare = c.gaps.flatMap((g) => g.gaps.filter((x) => x.message === 'no description').map((x) => x.element))
+  if (bare.length)
+    rows.push({ title: `${bare.length} ${bare.length === 1 ? 'part has' : 'parts have'} no description`, why: 'Neither the code nor the AI says what it is.', items: bare })
+  const out = (it?.left_out ?? []).filter((x) => !x.now)
+  if (out.length)
+    rows.push({
+      title: `${out.length} ${out.length === 1 ? 'sentence' : 'sentences'} the AI wrote, taken out`,
+      why: 'Its check found the facts under them don’t support them, so they are not shown — left out rather than invented.',
+      items: out.map((x) => `${opening(x.about)}: “${x.text}”`),
+      quoted: true,
+    })
+  const narrowed = (it?.left_out ?? []).filter((x) => x.now)
+  if (narrowed.length)
+    rows.push({
+      title: `${narrowed.length} ${narrowed.length === 1 ? 'sentence' : 'sentences'} rewritten to say only what the facts support`,
+      why: 'The AI said more than the facts under them; its check rewrote them to say only what those facts support. What it first wrote, then what is shown:',
+      items: narrowed.map((x) => `${opening(x.about)}: “${x.text}” → “${x.now}”`),
+      quoted: true,
+    })
+  const sub = rows.length ? 'What the AI hasn’t explained here, and what it wrote that was taken out rather than shown.' : 'Nothing: the AI has written about every part and the whole system, and nothing it wrote was taken out.'
+  return { rows, sub }
 }

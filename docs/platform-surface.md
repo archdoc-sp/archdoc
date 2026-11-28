@@ -1820,11 +1820,15 @@ takes them up: each is first-draft UI.
    wrote here and what stays (the facts, every version, What was sent to AI's record). The button then
    reads *Enhance with AI* again. Open questions: a link in small text for something that removes
    work; Changes shows the version it records with nothing saying why.
-4. **Not read, a menu entry** under *In detail*, beside Reference — an eye struck through. Its page,
-   *What archdoc couldn't read*, opens with one sentence and then five groups: not read at all (by
-   folder, with its files, why and a few names), read in part, read but couldn't follow, left out on
-   purpose (closed), beyond what reading code can tell; and, closed, what archdoc read. Home links it
-   under the trust sentence ("12 things archdoc couldn't read →"), and What archdoc knows has a row
-   for it above About these docs, which now links to it instead of holding it. Open questions: the
-   menu's word ("Not read"); whether a reader wants the folders' file names, shown three per line;
-   and whether Home's link and the trust sentence should be one.
+4. **Coverage, a menu entry** under *In detail*, beside Reference — a circle with a share filled. It
+   is What archdoc knows, renamed, in three tabs: *What was read*, *What the AI wrote*, *What wasn't
+   read* (with its count). Each is the same diagram with its own marks and one sentence in the band:
+   the third tags each box ("2 folders not read · 7 in part · ? 3") and says under the picture what
+   has no box (the Terraform in deployment/). Below it, the third tab's report: a row of jumps, then
+   sections with serif headings and counts — not read at all, read in part, couldn't follow, what the
+   AI didn't write (whether it was asked; parts not written about; an explanation of an earlier
+   version; parts with no description; sentences its check took out or rewrote, quoted), left out on
+   purpose (closed), beyond what code can tell. The first tab keeps what archdoc read, by application
+   and file. Home's trust sentence and the tour link to it. Open questions: the name; whether the
+   rewritten sentences, quoted before and after, help a reader or alarm them; and the tags' length on
+   a crowded diagram.

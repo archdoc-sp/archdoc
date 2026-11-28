@@ -996,6 +996,8 @@ export interface Interpretation {
   /** Features that look drawn by container or by kind rather than purpose: said, not changed. */
   flags?: string[]
   fixes?: Record<string, number>
+  /** What the AI wrote and archdoc took out rather than show: each sentence its check found unsupported. Absent before 28 Nov. */
+  left_out?: { about: string; text: string; now?: string; why: string }[]
   calls: { stage: string; model: string; input_tokens: number; output_tokens: number; cost: number; cost_known: boolean }[]
   cost: number
   cost_known: boolean

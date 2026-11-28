@@ -75,7 +75,11 @@ type Interpretation struct {
 	Flags []string `json:"flags,omitempty"`
 	// Fixes counts what was corrected in code, by kind of correction.
 	Fixes map[string]int `json:"fixes,omitempty"`
-	Calls []Call         `json:"calls"`
+	// LeftOut is what the AI wrote and archdoc took out rather than show: each sentence the check
+	// found its facts don't support, and each it narrowed to say only what they do — in the order
+	// written. Kept so a reader knows what was not invented (Coverage, What wasn't read).
+	LeftOut []LeftOut `json:"left_out,omitempty"`
+	Calls   []Call    `json:"calls"`
 	// Fingerprint is the architecture it explains: when the model's changes, it is out of date.
 	Fingerprint string `json:"fingerprint,omitempty"`
 	// Cost is the run's cost in US dollars; CostKnown is false when a model's price is unknown.
@@ -160,6 +164,15 @@ type Note struct {
 	Text    string   `json:"text"`
 	Cites   []string `json:"cites"`
 	Mark    string   `json:"mark"`
+}
+
+// LeftOut is one sentence the AI wrote that was taken out: what it was about, its words, and why.
+type LeftOut struct {
+	About string `json:"about"` // "what the system is", "what the feature Uploads does", "a point of the review"
+	Text  string `json:"text"`  // what the AI wrote
+	// Now is what it says instead, when it was narrowed rather than taken out.
+	Now string `json:"now,omitempty"`
+	Why string `json:"why"`
 }
 
 // Call is one request a run sent.

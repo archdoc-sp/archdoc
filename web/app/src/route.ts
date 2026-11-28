@@ -189,7 +189,7 @@ const paths: Record<Exclude<Screen, 'architecture' | 'part' | 'data' | 'usage' |
   changes: '/changes',
   plan: '/plan',
   reference: '/reference',
-  unread: '/not-read',
+  unread: '/about/what-was-not-read',
   entries: '/reference/entry-points',
   deps: '/reference/dependencies',
   docs: '/reference/documentation',
@@ -352,13 +352,13 @@ export const titles: Record<Screen, string> = {
   change: 'One change',
   plan: 'Plan',
   reference: 'Reference',
-  unread: 'Not read',
+  unread: 'What wasn’t read',
   entries: 'Every entry point',
   component: 'A component',
   deps: 'What it relies on',
   docs: 'Documentation',
-  about: 'What archdoc knows',
-  written: 'What archdoc knows',
+  about: 'Coverage',
+  written: 'What the AI wrote',
   report: 'About these docs',
   runs: 'What was sent to AI',
   settings: 'Settings',
@@ -384,9 +384,10 @@ export function sectionOf(screen: Screen): Screen {
       return 'reference'
     case 'about':
     case 'written':
+    case 'unread':
     case 'report':
     case 'runs':
-      return 'home'
+      return 'about'
     default:
       return screen
   }

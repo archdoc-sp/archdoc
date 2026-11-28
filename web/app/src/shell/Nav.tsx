@@ -30,8 +30,8 @@ const icons: Partial<Record<Screen, string>> = {
   changes: 'M8 2v4M8 10v4M5 8a3 3 0 106 0 3 3 0 00-6 0',
   plan: 'M2.5 8.5l3.5 3.5 7.5-8',
   reference: 'M3 2.5h8.5v11H3zM5.5 5.5h4M5.5 8h4M5.5 10.5h2.5',
-  // An eye, struck through: what archdoc didn't see.
-  unread: 'M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8zM8 6.2a1.8 1.8 0 100 3.6 1.8 1.8 0 000-3.6zM2.5 13.5l11-11',
+  // A circle with a share of it filled: how much archdoc read, and what it didn't.
+  about: 'M8 1.5a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM8 1.5V8h6.5',
   settings: 'M8 5.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5zM8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4',
 }
 
@@ -95,7 +95,7 @@ export function Nav(props: { summary: Summary; route: Route; go: (r: Partial<Rou
       label: 'In detail',
       entries: [
         { screen: 'reference', q: 'Every part, route and table' },
-        { screen: 'unread', q: 'What couldn’t archdoc read, and why?', badge: undefined },
+        { screen: 'about', q: 'What did archdoc read, what did the AI write, and what wasn’t read?' },
       ],
     },
   ]

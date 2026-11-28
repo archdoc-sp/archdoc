@@ -255,8 +255,8 @@ export function Tour(props: { it: Interpretation; summary: Summary; version: num
           <button className="link-btn" onClick={() => go({ screen: 'reference' })}>
             Every part, in Reference →
           </button>
-          <button className="link-btn" onClick={() => go({ screen: 'about' })}>
-            What archdoc couldn't read →
+          <button className="link-btn" onClick={() => go({ screen: 'unread' })}>
+            What archdoc couldn’t read, or the AI write →
           </button>
         </div>
       </section>

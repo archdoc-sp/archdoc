@@ -2172,6 +2172,20 @@ as is, copies a tool made, packages that are no running part). Reported by folde
 reason is one line, a folder inside another folds into it, small folders of one language are gathered.
 An Android build is native code, not a library. "No description" left this report for the AI's.
 A menu entry, *Not read*, beside Reference — the user's call; drawn without a design round (spec §18).
+**Reversed the same day:** no menu entry of its own — the report is Coverage's third tab (below).
 Tried on Immich first, read, then built.
 → `internal/extract/unread.go`, `internal/render/coverage.go`, tests `TestUnreadSaysWhatWasNotReadAndWhy`, `TestNotReadLines`
+
+
+**2026-11-28 — Coverage: three tabs; what the AI's check took out is kept**
+What archdoc knows became *Coverage*, a menu entry under In detail, with three tabs: what was read,
+what the AI wrote, what wasn't read — the user's choice over a separate *Not read* entry. Each tab is
+the same diagram marked differently, so they read as one place; the third tags each box with its
+folders not read, files read in part and calls not followed, and says under the picture what has no
+box. The AI's part of the report: whether it was asked, parts not written about, a whole system
+explained for an earlier architecture, parts with no description ("no description" left the checks'
+list for here), and — new in the engine — the sentences the check took out or rewrote, kept with what
+was first written (Interpretation.LeftOut) instead of only counted. No new instruction to the model.
+Tried on box-office with Haiku, about 3 cents: nothing taken out, 10 sentences rewritten.
+→ `internal/semantic/interpret_depth.go` (`applyCheck`), `web/app/src/screens/trust/Trust.tsx`, tests `TestDepthTellsEachFeatureThenItsScenarioThenChecks`, facts.test.ts
 

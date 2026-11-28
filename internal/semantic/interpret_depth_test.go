@@ -111,6 +111,21 @@ func TestDepthTellsEachFeatureThenItsScenarioThenChecks(t *testing.T) {
 	if got.Thesis.Text == "" || len(got.Review) != 2 {
 		t.Errorf("the thesis kept, one review point dropped: %q, %d points", got.Thesis.Text, len(got.Review))
 	}
+	// What the check took out is kept, said as a reader would: what it was, its words, why.
+	var drops, narrowed []LeftOut
+	for _, x := range got.LeftOut {
+		if x.Now == "" {
+			drops = append(drops, x)
+		} else {
+			narrowed = append(narrowed, x)
+		}
+	}
+	if len(drops) != 1 || drops[0].About != "a point of the review" || drops[0].Text == "" || drops[0].Why != "its facts don't support it" {
+		t.Errorf("what was taken out: %+v — want the dropped review point, its words and why", drops)
+	}
+	if len(narrowed) != 1 || narrowed[0].Now != "An upload is kept, and its thumbnails are made later." || narrowed[0].Text == narrowed[0].Now || !strings.HasPrefix(narrowed[0].About, "what the feature") {
+		t.Errorf("what was narrowed: %+v — want the overview, as written and as rewritten", narrowed)
+	}
 	check := d.by["check"][0]
 	if strings.Contains(check, "what it sets off") || strings.Contains(check, "how it fails") {
 		t.Errorf("the check reads what is told from the flow:\n%s", check)

@@ -4,7 +4,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { aiHighlight, aiSentence, aiWritten, readHighlight, readOf, readSentence, unreadRows, unresolvedRows } from '../src/screens/trust/facts.ts'
+import { aiHighlight, aiSentence, aiWritten, boxOfFolder, outsideThePicture, readHighlight, readOf, readSentence, unreadHighlight, unreadRows, unresolvedRows } from '../src/screens/trust/facts.ts'
 
 const at = (file: string, line: number) => ({ file, line })
 const code = (app: string, container: string, files: number, lines: number, partial: string[] = [], extra: object = {}) => ({
@@ -149,3 +149,29 @@ test('one box written, the arrows from a rule', () => {
   const m = model({ edges: [] })
   assert.equal(aiSentence(m), 'The boxes and the arrows are proven. What 1 of the 3 boxes says about itself was written by AI from what archdoc read, and is marked. The words on the arrows come from a rule, not from AI.')
 })
+
+// What wasn't read, on the diagram (Coverage's third tab): each box tagged with its folders not read,
+// its files read in part and its calls not followed, hatched where code wasn't read; what belongs to
+// no box — the Terraform in deployment/ — is said under the picture.
+test('what wasn’t read, on the diagram, and what has no box', () => {
+  const c = {
+    ...immich,
+    unresolved: [call('svc:immich-server', 'fetch(url)', 'server/src/a.ts', 3), call('svc:immich-server', 'fetch(x)', 'server/src/b.ts', 9)],
+    not_read: [
+      { folders: ['mobile/android/app'], language: 'Kotlin, C and Java', files: 38, why: 'Android code' },
+      { folders: ['mobile/ios'], language: 'Swift', files: 28, why: 'archdoc doesn’t read Swift yet' },
+      { folders: ['server/src/queries'], language: 'SQL', files: 36, why: 'SQL archdoc doesn’t read' },
+      { folders: ['deployment'], language: 'Terraform', files: 14, why: 'infrastructure as code' },
+    ],
+  }
+  assert.equal(boxOfFolder(c.code, 'mobile/android/app'), 'app:mobile')
+  assert.equal(boxOfFolder(c.code, 'deployment'), undefined)
+  const h = unreadHighlight(c, ['app:mobile', 'svc:immich-server', 'app:web', 'svc:immich-machine-learning'])
+  assert.equal(h.tags?.get('app:mobile'), '2 folders not read')
+  assert.equal(h.tags?.get('svc:immich-server'), '1 folder not read · 7 in part · ? 2')
+  assert.equal(h.tags?.get('app:web'), '26 in part')
+  assert.equal(h.tags?.has('svc:immich-machine-learning'), false)
+  assert.deepEqual([...(h.hatched ?? [])].sort(), ['app:mobile', 'app:web', 'svc:immich-server'])
+  assert.deepEqual(outsideThePicture(c).map((l) => l.folders[0]), ['deployment'])
+})
+
