@@ -5,6 +5,7 @@ import type { SceneResponse } from '../../api'
 import { Markers, edgeTypes, nodeTypes } from './parts'
 import type { Highlight } from './scene'
 import { findParts, toFlow } from './scene'
+import { Lens } from '../../ui/Lens'
 
 const none = new Set<string>()
 
@@ -73,7 +74,7 @@ function Diagram(props: Parameters<typeof ViewDiagram>[0]) {
       {!props.small && (
         <div className="canvas-tools">
           <label className="find">
-            <span>/</span>
+            <Lens />
             <input
               ref={findRef}
               value={props.find}

@@ -48,6 +48,15 @@ export function OneChange(props: { route: Route; go: Go; versions: Version[]; su
 
   return (
     <div className="part-view">
+      <div className="explorer-toolbar part-bar">
+        <nav className="crumbs" aria-label="Where this is">
+          <button className="link-btn" onClick={() => go({ screen: 'changes', v: latest ? undefined : to })}>
+            Changes
+          </button>
+          <span className="crumb-sep">›</span>
+          <span className="crumb-here">{group.title}</span>
+        </nav>
+      </div>
       <div className="part-body">
         <div className="band">
           <div className="band-kind">

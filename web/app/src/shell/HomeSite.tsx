@@ -115,7 +115,15 @@ export function HomeSite({ home, Repository }: { home: Homes; Repository: Compon
       onOpen={(p) => open(p)}
       onAdded={added}
       onForget={forget}
-      onStartOver={(p, yours) => home.startOver(p.id, yours).then((r) => added(r.id ?? p.id))}
+      // Start over stays on Projects (Projects on this machine): the list read anew, the project marked
+      // opened, and the card says where its files went.
+      onStartOver={(p, yours) =>
+        home.startOver(p.id, yours).then(async (r) => {
+          await home.opened(r.id ?? p.id).catch(() => {})
+          setData(await home.get())
+          return r
+        })
+      }
       onHome={() => goTo('/')}
     />
   )

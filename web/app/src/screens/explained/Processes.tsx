@@ -464,13 +464,16 @@ export function OneFeature(props: { it?: Interpretation; missing?: string; route
 
   return (
     <div className="part-view process-view">
-      <div className="part-body">
-        <nav className="crumbs small" aria-label="Where this is">
+      <div className="explorer-toolbar part-bar">
+        <nav className="crumbs" aria-label="Where this is">
           <button className="link-btn" onClick={() => go({ screen: 'features' })}>
             Features
-          </button>{' '}
-          › <span>{name}</span>
+          </button>
+          <span className="crumb-sep">›</span>
+          <span className="crumb-here">{name}</span>
         </nav>
+      </div>
+      <div className="part-body">
         {!it && props.missing !== undefined && <NotExplained why={props.missing} go={go} onFeatures />}
         <div className="band">
           <div className="band-kind">{feature ? 'Feature · a process, end to end' : 'A chain · entry points joined by how data moves'}</div>

@@ -55,47 +55,48 @@ export function Trust(props: { route: Route; go: Go; version: number | null; sum
   const highlight = { read: () => readHighlight(c, ids), ai: () => aiHighlight(drawn), unread: () => unreadHighlight(c, ids) }[tab]()
 
   return (
-    <div className="part-view coverage-view">
-      <div className="explorer-toolbar part-bar">
-        <div className="map-group" role="tablist" aria-label="Coverage">
-          <button role="tab" aria-selected={tab === 'read'} className={`lens-btn ${tab === 'read' ? 'on' : ''}`} onClick={() => go({ screen: 'about' })}>
-            What was read
-          </button>
-          <button role="tab" aria-selected={ai} className={`lens-btn ${ai ? 'on' : ''}`} onClick={() => go({ screen: 'written' })}>
-            What the AI wrote
-          </button>
-          <button role="tab" aria-selected={tab === 'unread'} className={`lens-btn ${tab === 'unread' ? 'on' : ''}`} onClick={() => go({ screen: 'unread' })}>
-            What wasn’t read{unreadCount ? <span className="lens-count">{unreadCount}</span> : null}
-          </button>
-        </div>
+    <div className="reading wide coverage-view">
+      {/* The common header (UI consistency, 2): the tab's question, the page's name, its tabs, then
+          the answer in a sentence — as Nav F draws Coverage. */}
+      <div className="page-q">{title}</div>
+      <h1 className="page-title">Coverage</h1>
+      <div className="tabs cov-tabs" role="tablist" aria-label="Coverage">
+        <button role="tab" aria-selected={tab === 'read'} className={`tab ${tab === 'read' ? 'on' : ''}`} onClick={() => go({ screen: 'about' })}>
+          What was read
+        </button>
+        <button role="tab" aria-selected={ai} className={`tab ${ai ? 'on' : ''}`} onClick={() => go({ screen: 'written' })}>
+          What the AI wrote
+        </button>
+        <button role="tab" aria-selected={tab === 'unread'} className={`tab ${tab === 'unread' ? 'on' : ''}`} onClick={() => go({ screen: 'unread' })}>
+          What wasn’t read{unreadCount ? <span className="tab-count">{unreadCount}</span> : null}
+        </button>
       </div>
+      <p className="lede">{line}</p>
+      <p className="cov-meta">
+        Version {props.session?.version ?? props.summary.latest_version}
+        {commit ? ` from commit ${commit.slice(0, 7)}` : ''}
+        {c.source ? `, read from ${c.source}` : ''}.
+      </p>
 
-      <div className="part-body">
-        <div className="band">
-          <div className="band-kind">Coverage · an archdoc view</div>
-          <h1 className="band-title">{title}</h1>
-          <p className="band-line">{line}</p>
-          <p className="band-meta">
-            Version {props.session?.version ?? props.summary.latest_version}
-            {commit ? ` from commit ${commit.slice(0, 7)}` : ''}
-            {c.source ? `, read from ${c.source}` : ''}.
-          </p>
-        </div>
-
-        <button className="link-btn cov-diagram-toggle" aria-expanded={diagram} onClick={() => setDiagram((d) => !d)}>
+      <div className="cov-diagram-row">
+        <button className="tool cov-diagram-toggle" aria-expanded={diagram} onClick={() => setDiagram((d) => !d)}>
+          <svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
+            <path d="M1.5 2.5h5v4h-5zM9.5 9.5h5v4h-5zM4 6.5v5h5.5" />
+          </svg>
           {diagram ? 'Hide the diagram' : 'Show it on the diagram'}
         </button>
-        {diagram && (
-          <>
-            {tab === 'ai' ? <AIKey /> : tab === 'unread' ? <UnreadKey /> : <ReadKey />}
-            <ViewDiagram scene={scene.data} find={route.q ?? ''} highlight={highlight} onFind={(v) => move({ q: v || undefined }, true)} />
-            {outside.length > 0 && (
-              <p className="cov-outside">
-                Not on the picture: {and(outside.map((l) => `the ${l.language} in ${l.folders.map((f) => (f === '.' ? 'the top folder' : f + '/')).join(', ')}`))}.
-              </p>
-            )}
-          </>
-        )}
+      </div>
+      {diagram && (
+        <div className="cov-diagram">
+          {tab === 'ai' ? <AIKey /> : tab === 'unread' ? <UnreadKey /> : <ReadKey />}
+          <ViewDiagram scene={scene.data} find={route.q ?? ''} highlight={highlight} onFind={(v) => move({ q: v || undefined }, true)} />
+          {outside.length > 0 && (
+            <p className="cov-outside">
+              Not on the picture: {and(outside.map((l) => `the ${l.language} in ${l.folders.map((f) => (f === '.' ? 'the top folder' : f + '/')).join(', ')}`))}.
+            </p>
+          )}
+        </div>
+      )}
 
         {ai && <AIWords m={drawn} />}
 
@@ -120,7 +121,6 @@ export function Trust(props: { route: Route; go: Go; version: number | null; sum
           </span>
           <span aria-hidden="true">→</span>
         </button>
-      </div>
     </div>
   )
 }

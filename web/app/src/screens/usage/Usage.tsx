@@ -7,6 +7,7 @@ import { Failure, Loading, TruthMark } from '../../ui/marks'
 import { ViewDiagram } from '../explorer/ViewDiagram'
 import type { Face } from './faces'
 import { addressOf, countOf, faceHeading, faceMark, faceName, faceOfEntry, facesOf, matches, nameOf, setsOff, setsOffSentence, usedSentence } from './faces'
+import { Lens } from '../../ui/Lens'
 
 type Go = (r: Partial<Route>, o?: { keep?: boolean; replace?: boolean }) => void
 
@@ -51,12 +52,14 @@ export function Usage(props: { route: Route; go: Go; version: number | null; sum
         </p>
       ) : (
         <>
-          <div className="usage-tabs" role="tablist" aria-label="How it is used">
+          <div className="tabs usage-tabs" role="tablist" aria-label="How it is used">
             {faces.map((f) => (
-              <button key={f.key} role="tab" aria-selected={f.key === face.key} className={`usage-tab ${f.key === face.key ? 'on' : ''}`} onClick={() => go({ screen: 'usage', face: f.key })}>
-                <span className="usage-tab-name">{faceName[f.how]}</span>
-                <span className="usage-tab-sub">
-                  {name(f.container)} · {countOf(f)}
+              <button key={f.key} role="tab" aria-selected={f.key === face.key} className={`tab ${f.key === face.key ? 'on' : ''}`} onClick={() => go({ screen: 'usage', face: f.key })}>
+                <span className="tab-two">
+                  <span>{faceName[f.how]}</span>
+                  <span className="tab-sub">
+                    {name(f.container)} · {countOf(f)}
+                  </span>
                 </span>
               </button>
             ))}
@@ -89,13 +92,15 @@ function Columns(props: {
       <section className="usage-list" aria-label={faceHeading[face.how]}>
         <div className="usage-list-head">
           <h2>{faceHeading[face.how]}</h2>
-          <input
-            className="usage-filter"
-            value={route.q ?? ''}
-            placeholder="Filter by name, address or handler"
-            aria-label="Filter"
-            onChange={(e) => props.open({ q: e.target.value || undefined, focus: route.focus }, true)}
-          />
+          <label className="features-find usage-filter">
+            <Lens />
+            <input
+              value={route.q ?? ''}
+              placeholder="Filter by name, address or handler"
+              aria-label="Filter"
+              onChange={(e) => props.open({ q: e.target.value || undefined, focus: route.focus }, true)}
+            />
+          </label>
         </div>
         <div className="usage-rows">
           {shown.map((e) => (

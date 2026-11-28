@@ -112,8 +112,8 @@
 }
 .fact-key {
   font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.06em;
+  font-size: var(--t-eyebrow);
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted);
 }

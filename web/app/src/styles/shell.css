@@ -240,7 +240,7 @@ kbd {
 }
 .shell-main.page {
   /* Named, so what must sit flush with the page's edge — the tour's strip — can undo them. */
-  --page-top: 28px;
+  --page-top: 30px;
   --page-side: 36px;
   padding: var(--page-top) var(--page-side) 56px;
 }
@@ -367,10 +367,12 @@ kbd {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
+  height: 34px;
+  box-sizing: border-box;
+  padding: 0 10px;
   border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  background: var(--chip);
+  border-radius: 0;
+  background: var(--surface);
   color: var(--muted);
   font: 12.5px var(--font-sans);
   cursor: pointer;
@@ -822,6 +824,11 @@ button.crumb:hover {
   border: 1.3px solid var(--interp);
   transform: rotate(45deg);
 }
+/* AI hidden: the same mark, dashed and muted, so shown and hidden never look alike. */
+.enh-diamond.hid {
+  border-style: dashed;
+  border-color: var(--muted);
+}
 .enh-square {
   width: 9px;
   height: 9px;
@@ -976,46 +983,116 @@ button.crumb:hover {
   border-top: 1px solid var(--hair);
 }
 /* Show the AI's work: a switch, a view — what AI wrote is kept either way. */
+/* Show the AI's work: a bordered row, the switch square like every other control (Enhance with AI). */
 .enh-switch {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  padding: 10px 12px;
-  border: 1px solid var(--rule-soft);
-  cursor: pointer;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 3px 12px;
+  align-items: start;
+  padding: 11px 12px;
+  border: 1px solid var(--rule);
 }
-.enh-switch input {
-  appearance: none;
-  flex: none;
+.enh-switch-state {
+  font-weight: 400;
+  color: var(--muted);
+}
+.switch {
   position: relative;
-  width: 30px;
-  height: 17px;
-  margin: 2px 0 0;
-  border-radius: 9px;
-  background: var(--rule);
+  width: 32px;
+  height: 18px;
+  box-sizing: border-box;
+  margin-top: 1px;
+  padding: 0;
+  border: 1.3px solid var(--muted);
+  border-radius: 0;
+  background: transparent;
   cursor: pointer;
-  transition: background 0.15s;
 }
-.enh-switch input::after {
-  content: '';
+.switch > span {
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 13px;
-  height: 13px;
-  border-radius: 50%;
-  background: var(--surface);
-  transition: transform 0.15s;
+  width: 11px;
+  height: 11px;
+  background: var(--muted);
+  transition: left 0.15s;
 }
-.enh-switch input:checked {
+.switch.on {
+  border-color: var(--ink);
   background: var(--ink);
 }
-.enh-switch input:checked::after {
-  transform: translateX(13px);
+.switch.on > span {
+  left: 16px;
+  background: var(--on-ink);
 }
-.enh-switch input:focus-visible {
-  outline: 2px solid var(--ink);
+.switch:focus-visible {
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .switch > span {
+    transition: none;
+  }
+}
+/* Remove the AI's work: a row of its own, above a rule; its link in ink, underlined. */
+.enh-forget-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule-soft);
+}
+.enh-forget-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 12.5px var(--font-sans);
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.enh-forget-what {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 10px;
+  align-items: start;
+  padding: 11px 12px;
+  border: 1px solid var(--rule);
+  background: var(--panel);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.enh-forget-what .enh-diamond {
+  margin-top: 6px;
+}
+.enh-forget-marks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.enh-forget-marks li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--rule-soft);
+}
+.enh-mark {
+  font-size: 12px;
+  font-weight: 700;
+}
+.enh-mark.ok {
+  color: var(--ok);
+}
+.enh-mark.warn {
+  color: var(--unres);
+}
+.nowrap {
+  white-space: nowrap;
 }
 .enh-sent {
   list-style: none;
@@ -1154,7 +1231,7 @@ button.crumb:hover {
 }
 .pop-q {
   font-weight: 600;
-  font-size: 10px;
+  font-size: var(--t-eyebrow);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted);
@@ -1502,7 +1579,7 @@ button.legend-row:hover {
 .page-notice {
   flex: 0 0 auto;
   display: grid;
-  grid-template-columns: 16px minmax(0, 1fr);
+  grid-template-columns: 16px minmax(0, 1fr) auto;
   gap: 12px;
   padding: 12px clamp(16px, 4vw, 28px) 13px;
   background: var(--st);
@@ -1631,4 +1708,39 @@ a.more-item {
   color: var(--ink);
   white-space: nowrap;
   align-self: center;
+}
+
+/* A breadcrumb at a diagram view's toolbar's left (UI consistency, 8 and 10): › between places to go
+   back to; where it is, last, in ink. */
+.explorer-toolbar .crumbs {
+  font-size: 13px;
+}
+.explorer-toolbar .crumbs .link-btn {
+  padding: 0;
+  font-size: 13px;
+}
+.crumb-here {
+  color: var(--ink);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page-notice-done {
+  align-self: start;
+  white-space: nowrap;
+}
+
+/* A toast: one line at the bottom of the page, for a moment. */
+.toast {
+  position: fixed;
+  z-index: 90;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: 12.5px;
 }

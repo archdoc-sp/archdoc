@@ -1,4 +1,5 @@
-import { FirstNotice } from '../shell/Enhance'
+import { FirstNotice, enhancedAny, useEnhanced } from '../shell/Enhance'
+import { useAIView } from '../aiview'
 import { Fragment, useState } from 'react'
 import type { CoverageResponse, Model, ModelResponse, Node, Summary, Version } from '../api'
 import { useApi } from '../api'
@@ -24,6 +25,8 @@ export function Overview(props: { summary: Summary; versions: Version[]; version
   const [evidence, setEvidence] = useState(false)
   // The picture as a list (§4.8, a text alternative for every diagram): on request, and always for a screen reader.
   const [asList, setAsList] = useState(false)
+  const { shown, setShown } = useAIView()
+  const enhanced = useEnhanced()
 
   if (m.error) return <Failure error={m.error} />
   if (!m.data) return <Loading q="What is this?" what="its parts and how they connect" />
@@ -45,6 +48,7 @@ export function Overview(props: { summary: Summary; versions: Version[]; version
   const open = (id: string) => props.go({ screen: 'architecture', level: props.summary.tiny ? 'context' : 'container', focus: id })
   const parts = (container.nodes ?? []).filter((n) => ['application', 'datastore', 'queue'].includes(n.kind))
 
+  const hidden = !shown && enhancedAny(enhanced)
   return (
     <div className="reading overview">
       <h1 className="visually-hidden">{props.summary.name}</h1>
@@ -103,6 +107,25 @@ export function Overview(props: { summary: Summary; versions: Version[]; version
               ))}
             </ul>
           )}
+        </>
+      )}
+
+      {/* Show the AI's work, off (Enhance with AI): where "What is it for?" stood, one notice, and the
+          way back with it. */}
+      {hidden && (
+        <>
+          <div className="code-alone-tag">Read from the code alone · the AI’s work is hidden</div>
+          <div className="hidden-notice" role="note">
+            <span className="enh-diamond hid" aria-hidden="true" />
+            <strong>The AI’s work is hidden.</strong>
+            <button className="btn btn-outline" onClick={() => setShown(true)}>
+              Show it
+            </button>
+            <span className="muted">
+              What the system is for, its features and key scenarios are kept, and back at once, free. This page reads as from the code alone.{' '}
+              <strong className="ink">Enhance with AI</strong>, at the top.
+            </span>
+          </div>
         </>
       )}
 

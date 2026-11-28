@@ -3,7 +3,7 @@
 .eyebrow {
   font-weight: 600;
   font-size: var(--t-eyebrow);
-  letter-spacing: 0.1em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -198,3 +198,85 @@ a.cite:hover {
   }
 }
 
+
+/* ——— tabs (UI consistency, 1): what switches what a page shows — Coverage, Data, Architecture's
+   levels, Usage's faces, a scenario's three ways, a part's questions. Underlined, never filled; an
+   option on what is shown is the small-caps toggle (`.segmented`) instead. ——— */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
+  border-bottom: 1px solid var(--rule);
+}
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  margin-bottom: -1px;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  font: 400 13.5px var(--font-sans);
+  color: var(--muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tab:hover {
+  color: var(--ink);
+}
+.tab.on {
+  color: var(--ink);
+  font-weight: 600;
+  border-bottom-color: var(--accent);
+}
+.tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.tab-count,
+.tab-sub {
+  font: 400 10.5px var(--font-mono);
+  color: var(--muted);
+}
+/* In a diagram's toolbar the tabs stand on its bottom rule, the toolbar's full height. */
+.explorer-toolbar .tabs {
+  align-self: stretch;
+  flex-wrap: nowrap;
+  border-bottom: 0;
+  gap: 0 18px;
+}
+.explorer-toolbar .tab {
+  min-height: 47px;
+  margin-bottom: 0;
+}
+/* A tab with its C4 term under its plain name: Apps and services, containers. */
+.tab-two {
+  display: grid;
+  gap: 1px;
+  text-align: left;
+  line-height: 1.2;
+}
+.tab-two .tab-sub {
+  font-size: 9.5px;
+}
+.map-tabs {
+  position: relative;
+}
+
+/* A page's section (UI consistency, 3): serif at 22px, its count in mono beside it. A group inside a
+   panel or a card takes the small-caps label instead. */
+.section-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 28px 0 10px;
+  font: 400 22px/1.3 var(--font-serif);
+  color: var(--ink);
+}
+.section-count {
+  font: 400 11px var(--font-mono);
+  color: var(--muted);
+}

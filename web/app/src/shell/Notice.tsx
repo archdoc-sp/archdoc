@@ -33,7 +33,7 @@ export interface Notice {
   what: ReactNode
   still?: ReactNode
   todo?: ReactNode
-  acts?: { label: string; on: () => void; primary?: boolean }[]
+  acts?: { label: string; on: () => void; primary?: boolean; dismiss?: boolean }[]
   /** Folded to its first sentence, with "What still works" to open the rest. */
   fold?: boolean
   /** A few words beside the actions: "free · a few seconds" (Banners, 24 Nov). */
@@ -127,7 +127,7 @@ export function NoticeBand({ summary }: { summary: Summary }) {
                 ? aiFailure(end.error, 'Enhancing with AI')
                 : `The update stopped: ${end.error.replace(/\.$/, '')}.`,
             still: end.ai ? 'What was written before it stopped is kept.' : 'These docs are as they were.',
-            acts: [{ label: 'Got it', on: dismiss(id), primary: true }],
+            acts: [{ label: 'Got it', on: dismiss(id), dismiss: true }],
           }
         : {
             id,
@@ -138,7 +138,7 @@ export function NoticeBand({ summary }: { summary: Summary }) {
             still: 'This page shows what it loaded until you choose.',
             acts: [
               { label: 'Show it', on: () => location.reload(), primary: true },
-              { label: 'Later', on: dismiss(id) },
+              { label: 'Later', on: dismiss(id), dismiss: true },
             ],
           },
     )
@@ -155,7 +155,7 @@ export function NoticeBand({ summary }: { summary: Summary }) {
       still: `This page stays on version ${summary.latest_version} until you choose.`,
       acts: [
         { label: 'Show it', on: () => location.reload(), primary: true },
-        { label: 'Later', on: dismiss(`newer-${newer.id}`) },
+        { label: 'Later', on: dismiss(`newer-${newer.id}`), dismiss: true },
       ],
     })
   }
@@ -183,7 +183,7 @@ export function NoticeBand({ summary }: { summary: Summary }) {
               () => lookNow(source),
             ),
         },
-        { label: 'Later', on: dismiss(id) },
+        { label: 'Later', on: dismiss(id), dismiss: true },
       ],
     })
   }
@@ -201,7 +201,7 @@ export function NoticeBand({ summary }: { summary: Summary }) {
       acts: [{ label: 'Details', on: openEnhance }],
     })
   }
-  notices.push(...given.filter((n) => !dismissed.includes(n.id)).map((n) => ({ ...n, acts: n.acts ?? [{ label: 'Got it', on: dismiss(n.id) }] })))
+  notices.push(...given.filter((n) => !dismissed.includes(n.id)).map((n) => ({ ...n, acts: n.acts ?? [{ label: 'Got it', on: dismiss(n.id), dismiss: true }] })))
 
   const top = notices[0]
   return top ? <Band key={top.id} n={top} /> : null
@@ -209,6 +209,8 @@ export function NoticeBand({ summary }: { summary: Summary }) {
 
 export function Band({ n }: { n: Notice }) {
   const [open, setOpen] = useState(!n.fold)
+  const done = n.acts?.find((a) => a.dismiss)
+  const acts = (n.acts ?? []).filter((a) => !a.dismiss)
   return (
     <div className={`page-notice is-${n.glyph}`} role="status" aria-live="polite">
       <span className={`page-notice-glyph glyph-${n.glyph}`} aria-hidden="true">
@@ -225,9 +227,9 @@ export function Band({ n }: { n: Notice }) {
         </div>
         {open && n.still && <div>{n.still}</div>}
         {open && n.todo && <div className="muted">{n.todo}</div>}
-        {open && n.acts && n.acts.length > 0 && (
+        {open && acts.length > 0 && (
           <div className="page-notice-acts">
-            {n.acts.map((a) => (
+            {acts.map((a) => (
               <button key={a.label} className={a.primary ? 'btn btn-ink' : 'link-btn'} onClick={a.on}>
                 {a.label}
               </button>
@@ -236,6 +238,12 @@ export function Band({ n }: { n: Notice }) {
           </div>
         )}
       </div>
+      {/* Every dismissal is the bordered button at the notice's right (UI consistency, 9). */}
+      {done && (
+        <button className="tool page-notice-done" onClick={done.on}>
+          {done.label}
+        </button>
+      )}
     </div>
   )
 }

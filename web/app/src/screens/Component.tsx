@@ -7,6 +7,7 @@ import { KindTile } from '../ui/KindTile'
 import { Eyebrow, Failure, Loading, TruthMark } from '../ui/marks'
 import { Gone } from './Gone'
 import { useCapabilities } from '../source'
+import { useAIView } from '../aiview'
 
 /**
  * A component's page (surface-spec §5.4, F-19): what this part of the system is, where it is in
@@ -18,6 +19,7 @@ export function Component(props: { version: number | null; route: Route; go: (r:
   const m = useApi<ModelResponse>(`/api/model${q}`)
   const can = useCapabilities()
   const enhanced = useEnhanced()
+  const { shown } = useAIView()
   if (m.error) return <Failure error={m.error} />
   if (!m.data) return <Loading what="the component" />
   const model = m.data.model
@@ -52,12 +54,13 @@ export function Component(props: { version: number | null; route: Route; go: (r:
 
   return (
     <div className="reading wide component-page">
-      <Eyebrow>
-        Component ·{' '}
+      <div className="page-q">
+        What does it do inside{' '}
         <button className="text-link" onClick={() => props.go({ screen: 'architecture', level: componentLevel(container) })}>
           {name(container)}
         </button>
-      </Eyebrow>
+        ?
+      </div>
       <h1 className="page-title">
         <KindTile kind="component" /> {node.name}
       </h1>
@@ -100,12 +103,26 @@ export function Component(props: { version: number | null; route: Route; go: (r:
         can.update &&
         enhancedAny(enhanced) && (
           <div className="enh-notice" role="note">
-            <span className="enh-square" aria-hidden="true" />
-            <div>
-              <span>
-                <strong>No description:</strong> nothing in the code states one. <strong>Enhance with AI</strong>, at the top, writes it.
-              </span>
-            </div>
+            {shown ? (
+              <>
+                <span className="enh-square" aria-hidden="true" />
+                <div>
+                  <span>
+                    <strong>No description:</strong> nothing in the code states one. <strong>Enhance with AI</strong>, at the top, writes it.
+                  </span>
+                </div>
+              </>
+            ) : (
+              // Show the AI's work, off: the description is there, and set aside — never "not enhanced".
+              <>
+                <span className="enh-diamond hid" aria-hidden="true" />
+                <div>
+                  <span>
+                    <strong>The AI’s work is hidden:</strong> its description of this part is kept. <strong>Enhance with AI</strong>, at the top, shows it again.
+                  </span>
+                </div>
+              </>
+            )}
           </div>
         )
       )}

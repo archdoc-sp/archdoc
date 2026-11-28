@@ -468,9 +468,9 @@ export function OneScenario(props: { it?: Interpretation; missing?: string; rout
   return (
     <div className="part-view scenario-view">
       <div className="explorer-toolbar part-bar">
-        <div className="map-group" role="tablist" aria-label="How it is read">
+        <div className="tabs" role="tablist" aria-label="How it is read">
           {(['played', 'seq', 'steps'] as const).map((w) => (
-            <button key={w} role="tab" aria-selected={way === w} className={`lens-btn ${way === w ? 'on' : ''}`} onClick={() => move({ way: w }, false)}>
+            <button key={w} role="tab" aria-selected={way === w} className={`tab ${way === w ? 'on' : ''}`} onClick={() => move({ way: w }, false)}>
               {wayNames[w]}
             </button>
           ))}
@@ -787,9 +787,9 @@ export function Dynamic(props: { it?: Interpretation; missing?: string; route: R
   return (
     <div className="part-view">
       <div className="explorer-toolbar part-bar">
-        <div className="map-group" role="tablist" aria-label="The scenario">
+        <div className="segmented" role="group" aria-label="The scenario">
           {(it.scenarios ?? []).map((x, i) => (
-            <button key={slugs[i]} role="tab" aria-selected={slugs[i] === slugs[found.index]} className={`lens-btn ${slugs[i] === slugs[found.index] ? 'on' : ''}`} onClick={() => go({ screen: 'architecture', level: `dynamic:${slugs[i]}` })}>
+            <button key={slugs[i]} aria-pressed={slugs[i] === slugs[found.index]} className={slugs[i] === slugs[found.index] ? 'on' : ''} onClick={() => go({ screen: 'architecture', level: `dynamic:${slugs[i]}` })}>
               {x.title}
             </button>
           ))}

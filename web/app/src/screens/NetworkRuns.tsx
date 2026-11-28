@@ -23,7 +23,7 @@ export function NetworkRuns(props: { route: Route; go: (r: Partial<Route>, o?: {
   if (!list.length) {
     return (
       <div className="reading">
-        <Eyebrow>What was sent to AI</Eyebrow>
+        <div className="page-q">What was sent to AI?</div>
         <p className="statement">archdoc hasn’t asked AI anything about this project yet.</p>
         <p className="lede-quiet">
           Everything here so far came from reading the code, on this machine. AI is used only when you ask for it — Enhance with AI,
@@ -40,7 +40,7 @@ export function NetworkRuns(props: { route: Route; go: (r: Partial<Route>, o?: {
 
   return (
     <div className="reading wide">
-      <Eyebrow>What was sent to AI</Eyebrow>
+      <div className="page-q">What was sent to AI?</div>
       <h1 className="page-title small">
         AI was asked {list.length} {list.length === 1 ? 'time' : 'times'} · {bytes(sent)} sent
       </h1>

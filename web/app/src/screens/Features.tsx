@@ -5,6 +5,7 @@ import type { Route } from '../route'
 import { Cite } from '../ui/Cite'
 import { Eyebrow, Failure, Loading, TruthMark } from '../ui/marks'
 import { Sequence } from '../ui/Sequence'
+import { Lens } from '../ui/Lens'
 
 /**
  * What the system does (F-13), read from where its code says so: every route a container serves,
@@ -61,7 +62,7 @@ export function Features(props: { version: number | null; route: Route; go: (r: 
 
   return (
     <div className="reading wide">
-      <Eyebrow>Reference · every entry point</Eyebrow>
+      <div className="page-q">How does anything get in?</div>
       <h1 className="page-title">The ways in</h1>
       {entries.length === 0 ? (
         <p className="lede">
@@ -77,7 +78,7 @@ export function Features(props: { version: number | null; route: Route; go: (r: 
 
       {entries.length > 0 && (
         <label className="features-find">
-          <span>/</span>
+          <Lens />
           <input value={props.route.q ?? ''} placeholder="Filter by path, handler or description" onChange={(e) => setFind(e.target.value)} />
           {find && <span className="mono small muted">{shown} shown</span>}
         </label>
@@ -85,7 +86,12 @@ export function Features(props: { version: number | null; route: Route; go: (r: 
 
       {groups.map((g) => (
         <section key={g.container} className="features-container">
-          {containers > 1 && <h2 className="section-title">{name(g.container)}</h2>}
+          {containers > 1 && (
+            <h2 className="section-title">
+              {name(g.container)}
+              <span className="section-count">{g.classes.reduce((n, [, es]) => n + es.length, 0)}</span>
+            </h2>
+          )}
           {g.classes.map(([cls, es]) => (
             <div key={cls} className="feature-group">
               <div className="feature-head">

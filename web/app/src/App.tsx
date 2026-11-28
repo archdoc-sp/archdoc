@@ -41,6 +41,7 @@ import { HomeSite } from './shell/HomeSite'
 import { NoticeBand } from './shell/Notice'
 import { useReconnect } from './connection'
 import { AIView } from './aiview'
+import { Toaster } from './shell/Toast'
 
 
 /**
@@ -133,6 +134,9 @@ function Shell() {
   if (!summary.data) return <main className="boot"><Loading what="the repository" /></main>
   const s = summary.data
   const version = route.v ?? null
+  // One notice at a time (§14.9): on this machine the marks wait for the first enhancement, when
+  // "These docs come from the code alone" has been answered; and they name only the marks there are.
+  const marksShown = !bandSeen && (!can.update || enhancedAny(enhanced))
   // A link to a version this place doesn't have says so, rather than showing another (§4.8).
   const versionGone = route.v !== undefined && !!versions.data && !versions.data.some((v) => v.id === route.v)
 
@@ -155,17 +159,14 @@ function Shell() {
           onMark={(mark) => setRail({ kind: 'mark', mark })}
           it={it}
         />
-        {/* One notice at a time (§14.9): on this machine the marks wait for the first enhancement, when
-            "These docs come from the code alone" has been answered; and they name only the marks there are. */}
-        {!bandSeen && (!can.update || enhancedAny(enhanced)) && (
-          <MarksBand onOpen={setRail} onDismiss={() => setBandSeen(true)} ai={can.update || !!it} />
-        )}
+        {marksShown && <MarksBand onOpen={setRail} onDismiss={() => setBandSeen(true)} ai={can.update || !!it} />}
         <div className="shell-body">
           <Nav summary={s} route={route} go={go} open={navOpen} coverage={coverage.data} scenarios={(it?.scenarios ?? []).length} newer={seen === undefined ? 0 : (versions.data ?? []).filter((v) => v.id > seen).length} />
           {navOpen && <div className="nav-scrim" onClick={() => setNavOpen(false)} />}
           <div className="main-col">
-          <NoticeBand summary={s} />
-          <main className={`shell-main ${canvas || ['part', 'about', 'written', 'unread', 'change', 'overview'].includes(route.screen) ? 'full' : 'page'}`}>
+          {/* Two notices never stack (UI consistency, 9): the marks' hint goes first, the next waits. */}
+          {!marksShown && <NoticeBand summary={s} />}
+          <main className={`shell-main ${canvas || ['part', 'change', 'overview', 'feature', 'scenario'].includes(route.screen) ? 'full' : 'page'}`}>
             {unknownPath ? (
               <Gone kind="page" address={unknownPath} go={go} />
             ) : versionGone ? (
@@ -223,6 +224,7 @@ function Shell() {
       </div>
       <Palette open={searching} onClose={() => setSearching(false)} go={go} views={views.data?.views ?? []} version={version} onAsk={can.ask ? (question) => setRail({ kind: 'ask', question }) : undefined} />
       {keys && <Shortcuts onClose={() => setKeys(false)} />}
+      <Toaster />
       </RailProvider>
     </RootContext.Provider>
   )

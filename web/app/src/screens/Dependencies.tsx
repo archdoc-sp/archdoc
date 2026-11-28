@@ -3,6 +3,7 @@ import { componentLevel, useApi } from '../api'
 import type { Route } from '../route'
 import { Cite } from '../ui/Cite'
 import { Eyebrow, Failure, Loading, TruthMark } from '../ui/marks'
+import { Lens } from '../ui/Lens'
 
 /**
  * What the system relies on (F-14): the packages each container's manifest declares — each at its
@@ -26,14 +27,14 @@ export function Dependencies(props: { version: number | null; route: Route; go: 
 
   return (
     <div className="reading wide">
-      <Eyebrow>Dependencies · what it relies on</Eyebrow>
+      <div className="page-q">What does it rely on?</div>
       <h1 className="page-title">Other people's code</h1>
       <p className="lede">
         {deps.length} packages, declared by {new Set(deps.map((d) => d.container)).size} manifests. Each is cited at the line that declares it, with how often
         the code imports it and from which components; build-only tools that nothing imports are left out.
       </p>
       <label className="features-find">
-        <span>/</span>
+        <Lens />
         <input value={props.route.q ?? ''} placeholder="Filter by package name" onChange={(e) => props.go({ screen: 'deps', q: e.target.value || undefined }, { replace: true })} />
       </label>
       {[...byContainer.entries()].map(([container, list]) => (

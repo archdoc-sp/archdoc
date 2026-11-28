@@ -145,7 +145,8 @@ app/src/                 @archdoc/app
                          band above the page: unreachable, offline, an update running or ended, a newer
                          version, what a host says), Update (Update, and Update with AI's choice and
                          cost) and updating (one watch of the repository's updates, which the status pill
-                         and the band share)
+                         and the band share), ThemeButton (the theme, which every bar ends with — a
+                         place's own pages too) and Toast (one line, for a moment, after something done)
   screens/               Overview, Changes, Features (What it does), Reference, About (with Coverage), Documents,
                          Dependencies, Component, Corrections (Settings), NetworkRuns, Inspector;
                          Start and Generating, the website's; Gone (a page, version or part a link names
@@ -155,7 +156,7 @@ app/src/                 @archdoc/app
   screens/explorer/      Explorer, scene.ts (scene → React Flow; the draft preview; the change overlay),
                          parts.tsx (element, table, boundary, routed edge, tags, ghosts), Legend, SaveView
   ui/                    Cite, TruthMark/TruthChip, markInfo (the four marks, what each means), KindTile,
-                         kinds (icons and hues), Sequence (a flow)
+                         kinds (icons and hues), Sequence (a flow), Lens (what a search or filter box starts with)
   styles/                tokens, fonts, base, shell, ui, inspector, explorer, page
 host/                    the build the binary embeds
   index.html, vite.config.ts

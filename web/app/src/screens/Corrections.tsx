@@ -41,7 +41,7 @@ export function Corrections() {
   if (!r.data.exists) {
     return (
       <div className="reading wide">
-        <Eyebrow>Corrections · .archdoc/rules.yaml</Eyebrow>
+        <div className="page-q">What has a person corrected?</div>
         <h1 className="page-title small">Nothing has been corrected</h1>
         <p className="lede">
           This repository has no <span className="mono">.archdoc/rules.yaml</span>. A rule is a correction that survives every
@@ -58,11 +58,11 @@ export function Corrections() {
 
   return (
     <div className="reading wide">
-      <Eyebrow>
-        Corrections · {link(file) ? <a href={link(file)} {...target}>{file}</a> : file} · {rules.length} {rules.length === 1 ? 'rule' : 'rules'}
-      </Eyebrow>
+      <div className="page-q">What has a person corrected?</div>
       <div className="page-title-row">
-        <h1 className="page-title small">What a person corrected</h1>
+        <h1 className="page-title small">
+          {rules.length} {rules.length === 1 ? 'rule' : 'rules'}, in {link(file) ? <a href={link(file)} {...target}>{file}</a> : file}
+        </h1>
         <p className="title-note">Rules are applied after the model, so a person's correction always wins, and they survive every regeneration.</p>
       </div>
 

@@ -82,9 +82,9 @@ export function Part(props: { route: Route; go: Go; version: number | null; onNa
   return (
     <div className="part-view">
       <div className="explorer-toolbar part-bar">
-        <div className="map-group" role="tablist" aria-label="The question">
+        <div className="tabs" role="tablist" aria-label="The question">
           {questions.map((w) => (
-            <button key={w} role="tab" aria-selected={question === w} className={`lens-btn ${question === w ? 'on' : ''}`} onClick={() => move({ question: w, all: undefined })}>
+            <button key={w} role="tab" aria-selected={question === w} className={`tab ${question === w ? 'on' : ''}`} onClick={() => move({ question: w, all: undefined })}>
               {tabs[w]}
             </button>
           ))}

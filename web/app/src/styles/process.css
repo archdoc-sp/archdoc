@@ -5,7 +5,7 @@
 
 .eyebrow-sm {
   font-weight: 600;
-  font-size: 9.5px;
+  font-size: var(--t-eyebrow);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted);
@@ -49,7 +49,7 @@
 .proc-head {
   padding: 8px 0;
   font-weight: 600;
-  font-size: 9.5px;
+  font-size: var(--t-eyebrow);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted);
@@ -133,8 +133,7 @@
 }
 .supporting-head h2 {
   margin: 0;
-  font-size: 15px;
-  font-weight: 600;
+  font: 400 22px/1.3 var(--font-serif);
 }
 .supporting-rows {
   display: grid;
@@ -233,11 +232,14 @@
   align-items: baseline;
   gap: 6px 12px;
 }
+/* Groups inside a panel take the small-caps label, never a heading (UI consistency, 3). */
 .proc-main-head h2,
 .proc-side h2 {
   margin: 0;
-  font-size: 15px;
-  font-weight: 600;
+  font: 600 var(--t-eyebrow) var(--font-sans);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 .proc-lit {
   display: flex;
@@ -529,8 +531,8 @@
 }
 .rail-lane-name {
   font-weight: 600;
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
+  font-size: var(--t-eyebrow);
+  letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 

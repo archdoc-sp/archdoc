@@ -41,20 +41,22 @@ export function WhatChanged(props: { versions: Version[]; route: Route; go: (r: 
   return (
     <div className="reading what-changed">
       <div className="page-q">What changed since you last looked?</div>
+      <h1 className="page-title">Changes</h1>
 
       {sorted.length > 1 && (
         <div className="version-strip" role="group" aria-label="Versions">
           {since && <div className="version-strip-since">{since}</div>}
-          <div className="version-strip-row">
+          {/* A date is an option on what is shown: the small-caps toggle (UI consistency, 1). */}
+          <div className="segmented version-strip-row">
             {sorted.slice(0, 8).map((v) => (
               <button
                 key={v.id}
-                className={`version-chip ${v.id === to ? 'on' : ''} ${seen !== undefined && v.id > seen ? 'new' : ''}`}
+                className={`${v.id === to ? 'on' : ''} ${seen !== undefined && v.id > seen ? 'new' : ''}`}
                 aria-pressed={v.id === to}
+                title={`Version ${v.id}${v.commit ? ` · ${v.commit.slice(0, 7)}` : ''}${seen !== undefined && v.id > seen ? ' · new since you last looked' : ''}`}
                 onClick={() => props.go({ screen: 'changes', v: v.id === sorted[0].id ? undefined : v.id })}
               >
-                <span className="version-chip-day">{day(v.created_at)}</span>
-                <span className="mono version-chip-commit">{v.commit ? v.commit.slice(0, 7) : `v${v.id}`}</span>
+                {day(v.created_at)}
               </button>
             ))}
           </div>

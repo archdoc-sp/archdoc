@@ -7,9 +7,17 @@
 .whole {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 16px 20px 24px;
   min-height: 0;
+}
+.whole-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 16px 24px;
+  min-height: 0;
+}
+.whole-head {
+  border: 1px solid var(--rule-soft);
 }
 
 .whole-tools {
@@ -217,9 +225,11 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 8px;
+  height: 34px;
+  box-sizing: border-box;
+  padding: 0 10px;
   border: 1px solid var(--rule);
-  border-radius: var(--radius);
+  border-radius: 0;
   background: var(--surface);
   font: 400 var(--t-small) var(--font-sans);
   color: var(--muted, var(--canvas-muted));
@@ -279,7 +289,7 @@
 .whole-selected-lists h4 {
   margin: 0 0 4px;
   font: 600 var(--t-eyebrow) var(--font-sans);
-  letter-spacing: 0.06em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted, inherit);
 }

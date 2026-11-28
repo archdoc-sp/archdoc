@@ -15,9 +15,10 @@ export function About(props: { summary: Summary; session?: Session; go: (r: Part
   const version = session?.version ?? s.latest_version
 
   return (
-    <>
+    <div className="reading wide">
       <section className="about-head">
         <div className="page-q">Can I trust these docs?</div>
+        <h1 className="page-title">About these docs</h1>
         <p className="about-facts">
           Version {version}
           {commit && (
@@ -51,6 +52,6 @@ export function About(props: { summary: Summary; session?: Session; go: (r: Part
           </button>
         </p>
       </section>
-    </>
+    </div>
   )
 }

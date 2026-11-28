@@ -22,6 +22,7 @@ import type { Look } from './look'
 import { rememberLook, rememberedLook } from './look'
 import { pngOf, save } from '../../ui/download'
 import { styleOf } from '../../ui/kinds'
+import { Lens } from '../../ui/Lens'
 
 /** "context", "container", or "component:<container id>" — one container's components. */
 export type Level = string
@@ -250,19 +251,23 @@ function Toolbar(props: {
       {/* Architecture holds C4 alone and Data its own two diagrams (platform-surface §17.4): each
           shows only its own. */}
       {!isData && (
-        <div className="map-group" role="group" aria-label="Zoom">
-          <span className="map-group-label">Zoom</span>
-          {zoom.map((z, i) => (
-            <span key={z.id} className="zoom-step">
-              {i > 0 && <span className="crumb-sep">›</span>}
-              <button className={`zoom-btn ${lens === z.id ? 'on' : ''}`} aria-pressed={lens === z.id} onClick={() => (z.picks && lens === 'component' ? setOpen(open === 'part' ? null : 'part') : z.on?.())}>
-                <span className="zoom-plain">
+        <div className="tabs map-tabs" role="tablist" aria-label="Level">
+          {zoom.map((z) => (
+            <button
+              key={z.id}
+              role="tab"
+              aria-selected={lens === z.id}
+              className={`tab ${lens === z.id ? 'on' : ''}`}
+              onClick={() => (z.picks && lens === 'component' ? setOpen(open === 'part' ? null : 'part') : z.on?.())}
+            >
+              <span className="tab-two">
+                <span>
                   {z.plain}
                   {z.picks && <span className="caret"> ▾</span>}
                 </span>
-                <span className="zoom-term">{z.term}</span>
-              </button>
-            </span>
+                <span className="tab-sub">{z.term}</span>
+              </span>
+            </button>
           ))}
           {open === 'part' && (
             <div className="pop map-pop">
@@ -284,12 +289,13 @@ function Toolbar(props: {
         </div>
       )}
       {isData && lenses.length > 0 && (
-        <div className="map-group" role="group" aria-label="Data">
-          <span className="map-group-label">Show</span>
+        <div className="tabs map-tabs" role="tablist" aria-label="Data">
           {lenses.map((l) => (
-            <button key={l.id} className={`lens-btn ${lens === l.id ? 'on' : ''}`} aria-pressed={lens === l.id} onClick={l.on}>
-              {l.plain}
-              <span className="zoom-term">{l.term}</span>
+            <button key={l.id} role="tab" aria-selected={lens === l.id} className={`tab ${lens === l.id ? 'on' : ''}`} onClick={l.on}>
+              <span className="tab-two">
+                <span>{l.plain}</span>
+                <span className="tab-sub">{l.term}</span>
+              </span>
             </button>
           ))}
         </div>
@@ -813,7 +819,7 @@ function Canvas(props: {
       <Markers />
       <div className="canvas-tools">
         <label className="find">
-          <span>/</span>
+          <Lens />
           <input
             ref={findRef}
             value={find}

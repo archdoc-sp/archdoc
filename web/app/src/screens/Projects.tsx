@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { useEffect, useState } from 'react'
-import type { FolderListing, HomePlace, HomeRepo, HomeResponse, PickFolder, Removable } from '../api'
+import { useEffect, useRef, useState } from 'react'
+import type { FolderListing, HomePlace, HomeRepo, HomeResponse, PickFolder, Removable, RemovableRepo, StartedOver } from '../api'
 import { movedOn } from '../api'
 import { oursSays, yoursSays } from '../removal'
 import { number } from '../sentence'
@@ -15,20 +15,44 @@ const changed = (p: HomePlace) => (p.repos ?? []).some((r) => r.since > 0)
 const stale = (p: HomePlace) => (p.repos ?? []).some((r) => movedOn(r.commit, r.head))
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
-const initials = (name: string) =>
-  (name.match(/[A-Za-z0-9]+/g) ?? [name])
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join('')
-    .toUpperCase()
+
+/** Whether the page is phone-wide: a card a row, and the icons named. */
+function usePhone(): boolean {
+  const q = '(max-width: 640px)'
+  const [on, setOn] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(q).matches)
+  useEffect(() => {
+    if (typeof matchMedia === 'undefined') return
+    const m = matchMedia(q)
+    const change = () => setOn(m.matches)
+    m.addEventListener('change', change)
+    return () => m.removeEventListener('change', change)
+  }, [])
+  return on
+}
+
+/** A card's panel: Start over, Share with your team, or Remove from the list. */
+type PanelKind = 'again' | 'share' | 'remove'
+interface Open {
+  id: string
+  kind: PanelKind
+  /** Where its notch points: the middle of the icon that opened it, from the grid's left edge. */
+  notch: number
+}
+/** What Start over did, kept on the card afterwards. */
+interface Started {
+  moved: number
+  to: string[]
+  yours: boolean
+}
 
 /**
  * Projects, on this machine (the platform's docs/local-version.md §6; the library until 23 Nov 2026,
  * and Home before that): every project archdoc has documented here — a repository, or a folder of
- * them read as one system — drawn after the platform's Projects screen, without its organisation and
- * people. One sentence across them all, Add a project, and a card each: what changed since it was
- * last opened here, whether the code has moved on, and what to do — Open, Update, Show in folder,
- * Share with your team, Start over, Remove from the list.
+ * them read as one system — with the hosted Projects card's look (UI consistency, 6; Projects on this
+ * machine): one centred column, two cards a row, a serif name, its folder in mono, its lines, and its
+ * actions as links over a rule — Open, Update — with the occasional ones as icons. An icon's panel —
+ * Start over, Share with your team, Remove from the list — opens under the card's row, the row's
+ * width, with a notch at the icon, so the cards keep lining up.
  */
 export function Projects(props: {
   data?: HomeResponse
@@ -40,17 +64,33 @@ export function Projects(props: {
   onOpen: (p: HomePlace) => void
   onAdded: (id: string) => void
   onForget: (p: HomePlace) => Promise<void>
-  /** Start over: archdoc’s files to the Trash — a person’s too, when yours — then read again and opened. */
-  onStartOver: (p: HomePlace, yours: boolean) => Promise<void>
+  /** Start over: archdoc’s files to the Trash — a person’s too, when yours — then read again; the list read anew. */
+  onStartOver: (p: HomePlace, yours: boolean) => Promise<StartedOver>
   onHome: () => void
 }) {
   const [adding, setAdding] = useState(false)
+  const [open, setOpen] = useState<Open | null>(null)
+  const [started, setStarted] = useState<Record<string, Started>>({})
+  const grid = useRef<HTMLDivElement>(null)
+  const phone = usePhone()
+  const perRow = phone ? 1 : 2
   const places = props.data?.places ?? []
   const add = (
-    <button className="btn btn-ink" onClick={() => setAdding(true)}>
-      + Add a project
+    <button className="btn btn-ink projects-add" onClick={() => setAdding(true)}>
+      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6">
+        <path d="M6 1.5v9M1.5 6h9" />
+      </svg>
+      Add a project
     </button>
   )
+  const toggle = (p: HomePlace, kind: PanelKind, icon: HTMLElement) => {
+    if (open?.id === p.id && open.kind === kind) return setOpen(null)
+    const g = grid.current?.getBoundingClientRect()
+    const r = icon.getBoundingClientRect()
+    setOpen({ id: p.id, kind, notch: g ? r.left + r.width / 2 - g.left : 40 })
+  }
+  const at = open ? places.findIndex((p) => p.id === open.id) : -1
+  const openPlace = at >= 0 ? places[at] : undefined
   return (
     <div className="shell">
       <WebsiteBar onStart={props.onHome}>
@@ -62,7 +102,7 @@ export function Projects(props: {
       </WebsiteBar>
       {props.band}
       <main className="shell-main page">
-        <div className="reading wide home">
+        <div className="projects-page">
           {props.error ? (
             <Failure error={props.error.message} whole />
           ) : !props.data ? (
@@ -75,17 +115,39 @@ export function Projects(props: {
                 <>
                   <h1 className="projects-head">{headSentence(places)}</h1>
                   <div className="projects-acts">{add}</div>
-                  <div className="projects-cards">
-                    {places.map((p) => (
+                  <div className="projects-cards" ref={grid}>
+                    {places.map((p, i) => (
                       <Card
                         key={p.id}
                         p={p}
+                        order={i * 2}
                         home={props.home}
+                        open={open?.id === p.id ? open.kind : undefined}
+                        started={started[p.id]}
+                        onPanel={(kind, icon) => toggle(p, kind, icon)}
                         onOpen={() => props.onOpen(p)}
-                        onForget={() => props.onForget(p)}
-                        onStartOver={(yours) => props.onStartOver(p, yours)}
+                        onFind={() => setAdding(true)}
                       />
                     ))}
+                    {open && openPlace && (
+                      <Panel
+                        key={`${open.id} ${open.kind}`}
+                        p={openPlace}
+                        kind={open.kind}
+                        notch={open.notch}
+                        // After the last card of the row that holds the card: (its row + 1) · perRow cards, each two apart.
+                        order={(Math.floor(at / perRow) + 1) * perRow * 2 - 1}
+                        home={props.home}
+                        onClose={() => setOpen(null)}
+                        onForget={() => props.onForget(openPlace).then(() => setOpen(null))}
+                        onStartOver={(yours) =>
+                          props.onStartOver(openPlace, yours).then((r) => {
+                            setStarted((s) => ({ ...s, [openPlace.id]: { moved: r.moved, to: r.to, yours } }))
+                            setOpen(null)
+                          })
+                        }
+                      />
+                    )}
                   </div>
                 </>
               ) : (
@@ -120,7 +182,8 @@ function headSentence(places: HomePlace[]): string {
   const moved = there.filter(changed).map((p) => p.name)
   const never = there.filter((p) => !p.opened).map((p) => p.name)
   const gone = places.filter((p) => p.kind === 'missing').map((p) => p.name)
-  const out: string[] = [`${places.length === 1 ? 'One project' : `${number(places.length)} projects`} on this machine.`]
+  const many = `${number(places.length)} projects`
+  const out: string[] = [`${places.length === 1 ? 'One project' : many[0].toUpperCase() + many.slice(1)} on this machine.`]
   if (moved.length) out.push(`${and(moved)} changed the architecture since you last opened ${moved.length === 1 ? 'it' : 'them'}.`)
   else if (there.length > never.length) out.push(`Nothing changed the architecture since you last opened ${there.length - never.length === 1 ? 'it' : 'each one'}.`)
   if (never.length) out.push(`${and(never)} ${never.length === 1 ? 'hasn’t' : 'haven’t'} been opened here yet.`)
@@ -165,14 +228,25 @@ const ICONS = {
   again: 'M2.75 8a5.25 5.25 0 1 0 1.6-3.8M2.75 2.5v3h3',
   remove: 'M4.5 4.5l7 7M11.5 4.5l-7 7',
 }
+/** What a project is, in its tile: a repository's folder, or a system's several boxes. */
+const GLYPHS = {
+  repository: 'M2 3.5h4.5l1.5 1.5H14v8H2z',
+  system: 'M1.5 3h5v4h-5zM9.5 3h5v4h-5zM5.5 9h5v4h-5zM4 7v2M12 7v2',
+}
 
-/** An icon with its name as its tooltip and its label, for a card action that opens a panel or acts at once. */
-function IconButton(props: { name: string; icon: string; open?: boolean; onClick: () => void }) {
+/**
+ * An icon for a card action. With a mouse its name is its tooltip and its label; on a touch screen,
+ * and at phone width, the name shows under it (styles: `.projects-icon-name`).
+ */
+function IconButton(props: { name: string; short: string; icon: string; open?: boolean; onClick: (e: React.MouseEvent<HTMLButtonElement>) => void }) {
   return (
-    <button className="projects-icon" title={props.name} aria-label={props.name} aria-expanded={props.open} onClick={props.onClick}>
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <button className={`projects-icon ${props.open ? 'on' : ''}`} title={props.name} aria-label={props.name} aria-expanded={props.open} onClick={props.onClick}>
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d={props.icon} />
       </svg>
+      <span className="projects-icon-name" aria-hidden="true">
+        {props.short}
+      </span>
     </button>
   )
 }
@@ -180,21 +254,27 @@ function IconButton(props: { name: string; icon: string; open?: boolean; onClick
 /** One project: what it is, where it is, a line per repository, and what to do. */
 function Card({
   p,
+  order,
   home,
+  open,
+  started,
+  onPanel,
   onOpen,
-  onForget,
-  onStartOver,
+  onFind,
 }: {
   p: HomePlace
+  order: number
   home: Homes
+  open?: PanelKind
+  started?: Started
+  onPanel: (kind: PanelKind, icon: HTMLElement) => void
   onOpen: () => void
-  onForget: () => Promise<void>
-  onStartOver: (yours: boolean) => Promise<void>
+  onFind: () => void
 }) {
   const repos = p.repos ?? []
   const last = [...repos].sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
   const gone = p.kind === 'missing'
-  const [state, setState] = useState<{ updating?: boolean; said?: string; error?: string; sharing?: boolean; removing?: boolean; clearing?: boolean }>({})
+  const [state, setState] = useState<{ updating?: boolean; said?: string; error?: string }>({})
   const act = (f: () => Promise<string | void>) => () =>
     f().then(
       (said) => setState((s) => ({ ...s, updating: false, said: said || undefined, error: undefined })),
@@ -204,62 +284,64 @@ function Card({
     setState((s) => ({ ...s, updating: true, said: undefined, error: undefined }))
     return updateAll(repoSources(home, p))
   })
+  const panel = (kind: PanelKind) => (e: React.MouseEvent<HTMLButtonElement>) => onPanel(kind, e.currentTarget)
   return (
-    <div className={`projects-card ${gone ? 'gone' : ''}`}>
+    <div className={`projects-card ${gone ? 'gone' : ''} ${open ? 'open' : ''}`} style={{ order }}>
       <div className="projects-card-head">
-        <span className="projects-av" aria-hidden="true">
-          {initials(p.name)}
+        <span className="projects-glyph" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
+            <path d={p.kind === 'system' ? GLYPHS.system : GLYPHS.repository} />
+          </svg>
         </span>
         {gone ? (
-          <span className="projects-card-title mono">{p.name}</span>
+          <span className="projects-card-title">{p.name}</span>
         ) : (
-          <button className="projects-card-title mono" onClick={onOpen}>
+          <button className="projects-card-title" onClick={onOpen}>
             {p.name}
           </button>
         )}
-        <span className={`projects-tag ${gone ? 'quiet' : ''}`}>{p.kind === 'system' ? `System · ${number(repos.length)} repositories` : p.kind === 'repository' ? 'Repository' : 'Gone'}</span>
+        {p.kind === 'system' && <span className="projects-tag">System</span>}
       </div>
       <div className="projects-card-sub mono" title={p.path}>
         {p.shown ?? p.path}
+        {p.kind === 'system' && ` · ${number(repos.length)} repositories`}
       </div>
-      {gone ? <div className="projects-card-line">{p.problem}</div> : repos.map((r) => <Lines key={r.root} r={r} system={p.kind === 'system'} />)}
-      {last && (
-        <div className="projects-card-line muted mono">
-          last changed {day(last.created_at)} · version {last.version} · {last.commit.slice(0, 7)}
+      <div className="projects-card-lines">
+        {gone ? (
+          <div className="projects-card-line is-stale">
+            <span className="home-glyph" aria-hidden="true">
+              !
+            </span>
+            <span>{p.problem ?? 'isn’t where it was — moved, renamed or deleted'}</span>
+          </div>
+        ) : started ? (
+          <div className="projects-card-line">
+            <span className="home-glyph" aria-hidden="true">
+              •
+            </span>
+            <span>version 1, from the code alone · opened just now</span>
+          </div>
+        ) : (
+          repos.map((r) => <Lines key={r.root} r={r} system={p.kind === 'system'} />)
+        )}
+        {last && !started && !gone && (
+          <div className="projects-card-line muted mono">
+            <span />
+            <span>
+              last changed {day(last.created_at)} · version {last.version} · {last.commit.slice(0, 7)}
+            </span>
+          </div>
+        )}
+      </div>
+      {started && (
+        <div className="projects-card-notice" role="status">
+          <span className="strong">Started over.</span>
+          <span className="muted">
+            archdoc’s {number(started.moved)} {started.moved === 1 ? 'file is' : 'files are'} in the Trash
+            {started.to.length ? `, in ${and(started.to.map((t) => `“${t}”`))}` : ''}; {started.yours ? 'what you wrote went with them.' : 'what you wrote stayed.'}
+          </span>
         </div>
       )}
-      <div className="projects-card-acts">
-        {!gone && (
-          <>
-            <button className="projects-link" onClick={onOpen}>
-              Open →
-            </button>
-            <button className="projects-link" disabled={state.updating} onClick={update}>
-              {state.updating ? 'Updating…' : 'Update'}
-            </button>
-          </>
-        )}
-        <span className="projects-icons">
-          {!gone && (
-            <>
-              <IconButton name="Show in folder" icon={ICONS.folder} onClick={act(() => home.reveal(p.id))} />
-              <IconButton name="Share with your team" icon={ICONS.team} open={!!state.sharing} onClick={() => setState((s) => ({ ...s, sharing: !s.sharing }))} />
-              <IconButton
-                name="Start over…"
-                icon={ICONS.again}
-                open={!!state.clearing}
-                onClick={() => setState((s) => ({ ...s, clearing: !s.clearing, removing: false }))}
-              />
-            </>
-          )}
-          <IconButton
-            name="Remove from the list"
-            icon={ICONS.remove}
-            open={!!state.removing}
-            onClick={() => setState((s) => ({ ...s, removing: !s.removing, clearing: false }))}
-          />
-        </span>
-      </div>
       {state.said && (
         <p className="projects-card-note" role="status">
           {state.said}
@@ -270,9 +352,61 @@ function Card({
           {state.error}
         </p>
       )}
-      {state.sharing && <Share p={p} />}
-      {state.removing && <Forget name={p.name} gone={gone} onForget={onForget} onCancel={() => setState((s) => ({ ...s, removing: false }))} />}
-      {state.clearing && <StartOver p={p} home={home} onStartOver={onStartOver} onCancel={() => setState((s) => ({ ...s, clearing: false }))} />}
+      <div className="projects-card-acts">
+        {gone ? (
+          <button className="projects-link" onClick={onFind}>
+            Find it…
+          </button>
+        ) : (
+          <>
+            <button className="projects-link" onClick={onOpen}>
+              Open →
+            </button>
+            <button className="projects-link" disabled={state.updating} onClick={update}>
+              {state.updating ? 'Updating…' : 'Update'}
+            </button>
+          </>
+        )}
+        <span className="projects-icons" role="group" aria-label={`More for ${p.name}`}>
+          {!gone && (
+            <>
+              <IconButton name="Show in folder" short="Folder" icon={ICONS.folder} onClick={act(() => home.reveal(p.id))} />
+              <IconButton name="Share with your team" short="Share" icon={ICONS.team} open={open === 'share'} onClick={panel('share')} />
+              <IconButton name="Start over…" short="Start over" icon={ICONS.again} open={open === 'again'} onClick={panel('again')} />
+            </>
+          )}
+          <IconButton name="Remove from the list" short="Remove" icon={ICONS.remove} open={open === 'remove'} onClick={panel('remove')} />
+        </span>
+      </div>
+    </div>
+  )
+}
+
+/** A card's panel, under its row: the row's width, its notch at the icon that opened it. */
+function Panel(props: {
+  p: HomePlace
+  kind: PanelKind
+  notch: number
+  order: number
+  home: Homes
+  onClose: () => void
+  onForget: () => Promise<void>
+  onStartOver: (yours: boolean) => Promise<void>
+}) {
+  const { p } = props
+  const title = { again: `Start ${p.name} over`, share: `Share ${p.name} with your team`, remove: `Remove ${p.name} from the list` }[props.kind]
+  return (
+    <div className="projects-panel" role="group" aria-label={title} style={{ order: props.order }}>
+      <span className="projects-notch" aria-hidden="true" style={{ left: props.notch - 6 }} />
+      <div className="projects-panel-head">
+        <span className="projects-panel-title">{title}</span>
+        <button className="link-btn muted" onClick={props.onClose}>
+          Close
+        </button>
+      </div>
+      {props.kind === 'again' && <StartOver p={p} home={props.home} onStartOver={props.onStartOver} onCancel={props.onClose} />}
+      {props.kind === 'share' && <Share p={p} />}
+      {props.kind === 'remove' && <Forget name={p.name} gone={p.kind === 'missing'} onForget={props.onForget} onCancel={props.onClose} />}
     </div>
   )
 }
@@ -285,27 +419,25 @@ function Card({
 function Share({ p }: { p: HomePlace }) {
   const repos = p.repos ?? []
   return (
-    <div className="projects-share">
-      <p>
-        On the platform your team reads the documentation without installing anything. Its CI runs archdoc on every push and publishes each version; your code
-        stays where it is.
+    <>
+      <p className="projects-panel-line">
+        Your team reads {p.name} on the platform, published from its CI: the code never leaves it. Set it up there, once, for {repos.length === 1 ? 'its repository' : 'each repository'}.
       </p>
-      <ul>
+      <div className="projects-rows">
         {repos.map((r) => (
-          <li key={r.root}>
+          <div key={r.root} className="projects-row two">
+            <span className="mono">{r.name}</span>
             {r.share ? (
               <a className="projects-link" href={r.share} target="_blank" rel="noopener noreferrer">
-                Set up {r.name} on the platform ↗
+                Set it up on the platform →
               </a>
             ) : (
-              <span className="muted">
-                <span className="mono">{r.name}</span>: its remote isn’t on GitHub, GitLab or Bitbucket, so the platform can’t publish it from CI yet.
-              </span>
+              <span className="muted">its remote isn’t on GitHub, GitLab or Bitbucket, so the platform can’t publish it from CI yet.</span>
             )}
-          </li>
+          </div>
         ))}
-      </ul>
-    </div>
+      </div>
+    </>
   )
 }
 
@@ -318,8 +450,10 @@ function Lines({ r, system }: { r: HomeRepo; system: boolean }) {
         <span className="home-glyph" aria-hidden="true">
           {r.since > 0 ? 'Δ' : '•'}
         </span>
-        {who}
-        {r.since > 0 ? `the architecture changed ${times(r.since)} since you last opened it` : r.since === 0 ? 'unchanged since you last opened it' : 'not opened here yet'}
+        <span>
+          {who}
+          {r.since > 0 ? `the architecture changed ${times(r.since)} since you last opened it` : r.since === 0 ? 'unchanged since you last opened it' : 'not opened here yet'}
+        </span>
       </div>
       {movedOn(r.commit, r.head) && (
         <div className="projects-card-line is-stale">
@@ -332,9 +466,12 @@ function Lines({ r, system }: { r: HomeRepo; system: boolean }) {
         </div>
       )}
       {r.unresolved > 0 && (
-        <div className="projects-card-line">
-          <TruthMark state="unresolved" /> {who}
-          {r.unresolved} {r.unresolved === 1 ? 'thing' : 'things'} couldn’t be resolved
+        <div className="projects-card-line is-unres">
+          <TruthMark state="unresolved" />
+          <span>
+            {who}
+            {r.unresolved} {r.unresolved === 1 ? 'thing' : 'things'} couldn’t be resolved
+          </span>
         </div>
       )}
     </>
@@ -343,45 +480,70 @@ function Lines({ r, system }: { r: HomeRepo; system: boolean }) {
 
 /**
  * Remove from the list (local-version.md §6): the list only — the folder's .archdoc/ stays, and
- * archdoc . there brings it back. Asked once, on the card, before it goes.
+ * archdoc . there brings it back. Asked once, in the card's panel, before it goes.
  */
 function Forget({ name, gone, onForget, onCancel }: { name: string; gone: boolean; onForget: () => Promise<void>; onCancel: () => void }) {
   const [state, setState] = useState<{ busy?: boolean; error?: string }>({})
   return (
-    <div className="home-forget-ask" role="group" aria-label={`Remove ${name} from the list`}>
-      <span>{gone ? `Remove ${name} from the list?` : `Remove ${name} from the list? Its .archdoc/ stays in the folder; archdoc . there brings it back.`}</span>
-      <button
-        className="btn btn-ink"
-        disabled={state.busy}
-        onClick={() => {
-          setState({ busy: true })
-          onForget().catch((e: unknown) => setState({ error: message(e) }))
-        }}
-      >
-        Remove
-      </button>
-      <button className="link-btn" onClick={onCancel}>
-        Cancel
-      </button>
+    <>
+      <p className="projects-panel-line">
+        {gone ? (
+          `Takes ${name} off this list. archdoc can’t find its folder; if it turns up, archdoc . there brings it back.`
+        ) : (
+          <>
+            Takes {name} off this list only. Its folder and what archdoc keeps in it, <span className="mono">.archdoc/</span>, stay; <span className="mono">archdoc .</span> there brings
+            it back as it was.
+          </>
+        )}
+      </p>
+      <div className="projects-panel-acts">
+        <button
+          className="btn btn-outline"
+          disabled={state.busy}
+          onClick={() => {
+            setState({ busy: true })
+            onForget().catch((e: unknown) => setState({ error: message(e) }))
+          }}
+        >
+          Remove from the list
+        </button>
+        <button className="link-btn" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
       {state.error && (
-        <span className="pop-note" role="alert">
+        <p className="pop-note" role="alert">
           {state.error}
-        </span>
+        </p>
       )}
-    </div>
+    </>
   )
+}
+
+/** What one repository's own files are, in the rows of Start over: .archdoc/, and what archdoc wrote in docs/architecture/. */
+function oursRows(r: RemovableRepo, versions: number | undefined, system: boolean): { path: string; says: string }[] {
+  const at = system ? `${r.name}/` : ''
+  const rows: { path: string; says: string }[] = []
+  if (r.ours.some((x) => x === '.archdoc' || x.startsWith('.archdoc/'))) {
+    rows.push({ path: `${at}.archdoc/`, says: `${versions ? `its ${number(versions)} ${versions === 1 ? 'version' : 'versions'}` : 'its versions'}, the model and the AI’s explanations` })
+  }
+  const docs = r.ours.filter((x) => x.startsWith('docs/architecture/')).length
+  if (docs) rows.push({ path: `${at}docs/architecture/`, says: `${docs === 1 ? 'one file' : `${number(docs)} files`} archdoc wrote, as it wrote ${docs === 1 ? 'it' : 'them'}` })
+  if (!rows.length && r.ours.length) rows.push({ path: at || './', says: oursSays(r.ours) })
+  return rows
 }
 
 /**
  * Start over: the project as on its first day. What archdoc wrote in it and no one changed —
  * .archdoc/ with its history and AI explanations, the generated documents and diagrams, the chapters
  * still as archdoc created them — moved to the Trash, never deleted; what a person wrote only when
- * ticked. Then archdoc reads it again, free and offline, and opens it: version 1, no AI.
+ * ticked. Then archdoc reads it again, free and offline: version 1, no AI.
  */
 function StartOver({ p, home, onStartOver, onCancel }: { p: HomePlace; home: Homes; onStartOver: (yours: boolean) => Promise<void>; onCancel: () => void }) {
   const [what, setWhat] = useState<{ data?: Removable; error?: string }>({})
   const [yours, setYours] = useState(false)
-  const [state, setState] = useState<{ busy?: boolean; error?: string }>({})
+  const [state, setState] = useState<{ since?: number; error?: string }>({})
+  const [now, setNow] = useState(Date.now())
   useEffect(() => {
     let live = true
     home.removable(p.id).then(
@@ -392,65 +554,87 @@ function StartOver({ p, home, onStartOver, onCancel }: { p: HomePlace; home: Hom
       live = false
     }
   }, [home, p.id])
+  useEffect(() => {
+    if (!state.since) return
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [state.since])
   if (what.error) {
     return (
-      <p className="projects-card-note pop-note" role="alert">
+      <p className="pop-note" role="alert">
         {what.error}
       </p>
     )
   }
-  if (!what.data) return <p className="projects-card-note muted">Looking at what archdoc wrote in {p.name}…</p>
+  if (!what.data) return <p className="projects-panel-line muted">Looking at what archdoc wrote in {p.name}…</p>
   const repos = what.data.repos
   const system = p.kind === 'system'
-  const ours = repos.filter((r) => r.ours.length)
+  const versions = new Map((p.repos ?? []).map((r) => [r.name, r.version]))
+  const rows = repos.flatMap((r) => oursRows(r, versions.get(r.name), system))
   const mine = repos.flatMap((r) => r.yours.map((y) => (system ? `${r.name}: ${yoursSays(y)}` : yoursSays(y))))
-  const nothing = !ours.length && !mine.length
-  const folders = system ? 'a folder per repository' : `a folder named “${p.name} — archdoc files”`
+  const files = repos.reduce((n, r) => n + r.ours.length + (yours ? r.yours.length : 0), 0)
+  const nothing = !rows.length && !mine.length
+  const folder = system ? 'a folder per repository' : `“${p.name} — archdoc files”`
+  const busy = state.since !== undefined
   return (
-    <div className="projects-share" role="group" aria-label={`Start ${p.name} over`}>
-      <p>
-        Starts {p.name} over, as on its first day: archdoc reads it again, free and offline, and opens it — version 1, no AI.
-      </p>
+    <>
+      <p className="projects-panel-line">As on its first day: archdoc reads {p.name} again, free and offline — version 1, no AI.</p>
       {nothing ? (
-        <p>archdoc has no files left in it to move first.</p>
+        <p className="projects-panel-line">archdoc has no files left in it to move first.</p>
       ) : (
         <>
-          <p>First, to the Trash, in {folders}, where you can put them back:</p>
-          <ul>
-            {ours.map((r) => (
-              <li key={r.name}>
-                {system && <span className="mono">{r.name}: </span>}
-                {oursSays(r.ours)}
-              </li>
+          <div className="projects-rows">
+            <div className="eyebrow">To the Trash, in {folder}, where you can put them back</div>
+            {rows.map((r) => (
+              <div key={r.path} className="projects-row">
+                <span className="mono">{r.path}</span>
+                <span className="muted">{r.says}</span>
+              </div>
             ))}
-            {!ours.length && <li className="muted">Nothing archdoc wrote is left as it wrote it.</li>}
-          </ul>
+            {!rows.length && <div className="projects-row muted">Nothing archdoc wrote is left as it wrote it.</div>}
+          </div>
           {mine.length > 0 && (
-            <label className="projects-remove-yours">
-              <input type="checkbox" checked={yours} onChange={(e) => setYours(e.target.checked)} /> Also what you wrote: {and(mine)}.
-              {!yours && ' Unticked, it stays, and the project starts over with it.'}
+            <label className="projects-yours">
+              <input type="checkbox" checked={yours} disabled={busy} onChange={(e) => setYours(e.target.checked)} />
+              <span className="strong">
+                Also what you wrote — {mine.length === 1 ? 'one file' : `${number(mine.length)} files`}
+              </span>
+              <span />
+              <span className="muted">
+                {yours ? `Ticked, these go to the Trash too: ${and(mine)}.` : `Unticked, they stay, and ${p.name} starts over with them: ${and(mine)}.`}
+              </span>
             </label>
           )}
-          <p className="muted">Anything else in the folder stays.</p>
+          <p className="projects-panel-line muted small">Anything else in the folder stays.</p>
         </>
       )}
       {!what.data.trash && !nothing ? (
         <p className="pop-note" role="alert">
           archdoc can’t move files to the Trash on this system yet. Show in folder, and remove them there.
         </p>
+      ) : busy ? (
+        <div className="projects-running" role="status" aria-busy="true">
+          <span className="strong">Starting {p.name} over</span>
+          <span className="muted">
+            {number(files)} {files === 1 ? 'file' : 'files'} to the Trash · reading {p.name} again, free and offline… {Math.max(0, Math.round((now - state.since!) / 1000))} s
+          </span>
+          <span className="projects-bar" aria-hidden="true">
+            <span />
+          </span>
+        </div>
       ) : (
-        <div className="projects-card-acts">
+        <div className="projects-panel-acts">
           <button
             className="btn btn-ink"
-            disabled={state.busy}
             onClick={() => {
-              setState({ busy: true })
+              setNow(Date.now())
+              setState({ since: Date.now() })
               onStartOver(yours).catch((e: unknown) => setState({ error: message(e) }))
             }}
           >
-            {state.busy ? 'Starting over…' : 'Start over'}
+            Start over
           </button>
-          <button className="link-btn" disabled={state.busy} onClick={onCancel}>
+          <button className="link-btn" onClick={onCancel}>
             Cancel
           </button>
         </div>
@@ -460,7 +644,7 @@ function StartOver({ p, home, onStartOver, onCancel }: { p: HomePlace; home: Hom
           {state.error}
         </p>
       )}
-    </div>
+    </>
   )
 }
 

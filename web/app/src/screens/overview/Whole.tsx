@@ -5,6 +5,7 @@ import { useCapabilities, useSource } from '../../source'
 import type { Route } from '../../route'
 import { Failure, Loading } from '../../ui/marks'
 import { pngOf, save } from '../../ui/download'
+import { Lens } from '../../ui/Lens'
 
 type Go = (r: Partial<Route>, o?: { keep?: boolean; replace?: boolean }) => void
 type Drawing = OverviewResponse['drawing']
@@ -94,11 +95,37 @@ export function Whole(props: {
 
   return (
     <div className="whole">
-      <div className="c4-head">
+      {/* A diagram view (UI consistency, 10): the toolbar, its title at the left and its tools at the
+          right, as on Architecture; then the key and the drawing, inside a 16px gutter. */}
+      <div className="explorer-toolbar whole-bar">
         <div className="c4-head-title">
           <span className="c4-title">{r.data.title}</span>
           <span className="c4-plain">Where it runs, and how its parts talk</span>
         </div>
+        <div className="toolbar-gap" />
+        <label className="whole-find">
+          <Lens />
+          <input
+            type="search"
+            placeholder="Find a part"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label="Find a part"
+          />
+          {find && <span className="whole-found">{found === 1 ? '1 part' : `${found} parts`}</span>}
+        </label>
+        <div className="segmented" role="group" aria-label="Size">
+          <button className={zoom === 'fit' ? 'on' : ''} aria-pressed={zoom === 'fit'} onClick={() => setZoom('fit')}>
+            Fit
+          </button>
+          <button className={zoom === 1 ? 'on' : ''} aria-pressed={zoom === 1} onClick={() => setZoom(1)}>
+            100%
+          </button>
+        </div>
+        <Download svg={props.svg ?? `/api/overview${q ? q + '&' : '?'}format=svg`} />
+      </div>
+      <div className="whole-body">
+      <div className="c4-head whole-head">
         <div className="c4-key" aria-label="Key">
           <span className="view-key-label">Key</span>
           {(
@@ -127,28 +154,6 @@ export function Whole(props: {
           </span>
         </div>
         <p className="c4-shows">{shows}</p>
-      </div>
-      <div className="whole-tools">
-        <label className="whole-find">
-          <span aria-hidden="true">/</span>
-          <input
-            type="search"
-            placeholder="Find a part"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            aria-label="Find a part"
-          />
-          {find && <span className="whole-found">{found === 1 ? '1 part' : `${found} parts`}</span>}
-        </label>
-        <div className="segmented" role="tablist" aria-label="Size">
-          <button className={zoom === 'fit' ? 'on' : ''} role="tab" aria-selected={zoom === 'fit'} onClick={() => setZoom('fit')}>
-            Fit
-          </button>
-          <button className={zoom === 1 ? 'on' : ''} role="tab" aria-selected={zoom === 1} onClick={() => setZoom(1)}>
-            100%
-          </button>
-        </div>
-        <Download svg={props.svg ?? `/api/overview${q ? q + '&' : '?'}format=svg`} />
       </div>
       {chosen && (
         <Selected
@@ -226,6 +231,7 @@ export function Whole(props: {
             </text>
           )}
         </svg>
+      </div>
       </div>
     </div>
   )

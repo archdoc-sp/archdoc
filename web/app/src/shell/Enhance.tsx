@@ -10,6 +10,7 @@ import { useAIView, useRawSource } from '../aiview'
 import { copyText } from './copy'
 import type { Updating } from './updating'
 import { lookNow, useUpdating } from './updating'
+import { toast } from './Toast'
 
 /**
  * Enhance with AI (the platform's docs/local-version.md §14; design/Enhance with AI.dc.html): one
@@ -119,7 +120,7 @@ export function Sparkle() {
   )
 }
 
-const Diamond = () => <span className="enh-diamond" aria-hidden="true" />
+const Diamond = (props: { hid?: boolean }) => <span className={`enh-diamond ${props.hid ? 'hid' : ''}`} aria-hidden="true" />
 
 /**
  * The button in the top bar. On this machine it opens everything AI does; elsewhere, given the
@@ -152,7 +153,7 @@ export function EnhanceButton(props: {
         onClick={props.onToggle}
         aria-expanded={props.open}
       >
-        {face === 'fail' ? <span className="enh-warn" aria-hidden="true">⚠</span> : face === 'new' ? <Sparkle /> : <Diamond />}
+        {face === 'fail' ? <span className="enh-warn" aria-hidden="true">⚠</span> : face === 'new' ? <Sparkle /> : <Diamond hid={hidden} />}
         <span className="enh-label">
           {face === 'new' && 'Enhance with AI'}
           {face === 'run' && (
@@ -227,14 +228,7 @@ function EnhancePop(props: { face: Face; enhanced?: Enhanced; updating?: Updatin
           onDone={view.kind === 'where' ? () => setView(view.back) : close}
           doneLabel={view.kind === 'where' ? 'Done' : 'Close'}
         />
-        {view.kind !== 'where' && can.update && enhancedAny(props.enhanced) && (
-          <p className="enh-sub">
-            <button className="link-btn" onClick={() => setView({ kind: 'forget' })}>
-              Remove the AI’s work…
-            </button>{' '}
-            Back to the facts alone, free; nothing is sent.
-          </p>
-        )}
+        {view.kind !== 'where' && can.update && enhancedAny(props.enhanced) && <ForgetRow onForget={() => setView({ kind: 'forget' })} />}
       </Pop>
     )
   }
@@ -549,14 +543,7 @@ function Done(props: {
       )}
       <AISwitch />
       <WhereLine where={props.where} onChange={props.onChange} />
-      {can.update && (
-        <p className="enh-sub">
-          <button className="link-btn" onClick={props.onForget}>
-            Remove the AI’s work…
-          </button>{' '}
-          Back to the facts alone, free; Enhance asks anew.
-        </p>
-      )}
+      {can.update && <ForgetRow onForget={props.onForget} />}
       <div className="pop-actions enh-actions">
         <button className="link-btn" onClick={() => props.go({ screen: 'runs' })}>
           What was sent to AI →
@@ -594,33 +581,59 @@ function Done(props: {
  */
 function ForgetAI(props: { enhanced?: Enhanced; onCancel: () => void; onDone: () => void }) {
   const source = useSource()
+  const { setShown } = useAIView()
   const [state, setState] = useState<{ busy?: boolean; error?: string }>({})
   const e = props.enhanced
   const parts = (n: number) => `${n} part${n === 1 ? '' : 's'}`
   const wrote: string[] = []
   if (e?.descriptions?.count) wrote.push(`the descriptions of ${parts(e.descriptions.count)}`)
   if (e?.parts?.count) wrote.push(`what ${parts(e.parts.count)} do${e.parts.count === 1 ? 'es' : ''}`)
-  if (e?.system) wrote.push('the whole system: what it’s for, its features and scenarios, the review')
+  if (e?.system) wrote.push('the whole system')
   const said = wrote.length <= 1 ? wrote.join('') : `${wrote.slice(0, -1).join(', ')} and ${wrote[wrote.length - 1]}`
   const remove = async () => {
     setState({ busy: true })
     try {
       await source.act('/api/ai/forget')
       lookNow(source)
+      // Nothing is left to hide: the switch goes back on, for the next enhancement.
+      setShown(true)
+      toast('Removed. These docs are from the code alone; Enhance asks anew.')
       props.onDone()
     } catch (err) {
       setState({ error: message(err) })
     }
   }
   return (
-    <Pop onClose={props.onDone} title="Remove the AI’s work" sign="none">
-      <p className="enh-strong">
-        Removes what AI wrote here{said ? `: ${said}` : ''}, and the answers Ask and Did it build what I asked? remember.
-      </p>
-      <p className="enh-sub">
-        Free: nothing is sent. The facts and every version stay; archdoc reads the project again, and its next version has no AI in it. What was sent to AI
-        keeps its record of every request and what it cost. Enhancing again asks the AI anew, and is paid again.
-      </p>
+    <Pop onClose={props.onDone} title="Remove the AI’s work" sign="dia">
+      {/* What it removes, what stays, and that it is free — and that the switch is the reversible choice. */}
+      <div className="enh-forget-what">
+        <Diamond />
+        <strong>Removes what AI wrote here</strong>
+        <span />
+        <span>
+          {said ? `${said}, and ` : ''}the answers Ask and <span className="nowrap">Did it build what I asked?</span> remember.
+        </span>
+      </div>
+      <ul className="enh-forget-marks">
+        <li>
+          <span className="enh-mark ok" aria-hidden="true">
+            ✓
+          </span>
+          Free: nothing is sent. archdoc reads the project again; its next version has no AI in it.
+        </li>
+        <li>
+          <span className="enh-mark ok" aria-hidden="true">
+            ✓
+          </span>
+          The facts and every version stay. What was sent to AI keeps its record of what was sent and what it cost.
+        </li>
+        <li>
+          <span className="enh-mark warn" aria-hidden="true">
+            !
+          </span>
+          There is no undo: enhancing again asks anew, and is paid again. To only set it aside, turn off Show the AI’s work.
+        </li>
+      </ul>
       {state.error && (
         <p className="pop-note" role="alert">
           {state.error}
@@ -636,6 +649,18 @@ function ForgetAI(props: { enhanced?: Enhanced; onCancel: () => void; onDone: ()
         </button>
       </div>
     </Pop>
+  )
+}
+
+/** Remove the AI's work, on a row of its own under Where AI runs: an ink link, and what it does. */
+function ForgetRow({ onForget }: { onForget: () => void }) {
+  return (
+    <div className="enh-forget-row">
+      <button className="enh-forget-link" onClick={onForget}>
+        Remove the AI’s work…
+      </button>
+      <span className="enh-sub">Back to the facts alone, free; Enhance asks anew.</span>
+    </div>
   )
 }
 
@@ -841,7 +866,7 @@ function WhereAIRuns(props: { where: AIWhere; ready: boolean; onChosen: (w: AIWh
         ))}
         <p className="enh-sub">Free · nothing leaves · rougher: plainer writing, more claims the facts don’t support, weak on a large project · 1–7 minutes</p>
       </div>
-      <p className="enh-sub">Keys are read from the terminal archdoc started in, never from a file; Ollama and LM Studio are found on their usual ports. Your choice is remembered for this machine.</p>
+      <p className="enh-sub">A key is looked for in the order shown. Ollama and LM Studio are found the same way. Your choice is remembered for this machine.</p>
       {error && (
         <p className="pop-note" role="alert">
           {error}
@@ -1027,18 +1052,25 @@ const stageName = (s: string) => STAGES[s] ?? s.charAt(0).toUpperCase() + s.slic
  */
 function AISwitch() {
   const { shown, setShown } = useAIView()
+  const flip = () => {
+    setShown(!shown)
+    toast(shown ? 'The AI’s work is hidden. It is kept, and back at once' : 'The AI’s work is shown again')
+  }
   return (
-    <label className="enh-switch">
-      <input type="checkbox" role="switch" checked={shown} onChange={(e) => setShown(e.target.checked)} />
-      <span>
-        <strong>Show the AI’s work</strong>
-        <span className="enh-sub">
-          {shown
-            ? 'Off, these docs read as from the code alone. What AI wrote is kept, and back at once — nothing is asked again.'
-            : 'Hidden: these docs read as from the code alone. What AI wrote is kept; on shows it again, free.'}
-        </span>
+    <div className="enh-switch">
+      <button className={`switch ${shown ? 'on' : ''}`} role="switch" aria-checked={shown} aria-label="Show the AI’s work" onClick={flip}>
+        <span aria-hidden="true" />
+      </button>
+      <strong>
+        Show the AI’s work <span className="enh-switch-state">· {shown ? 'on' : 'off'}</span>
+      </strong>
+      <span />
+      <span className="enh-sub">
+        {shown
+          ? 'Off, these docs read as from the code alone. What AI wrote is kept, and back at once — nothing is asked again.'
+          : 'Hidden: these docs read as from the code alone. What AI wrote is kept; on shows it again, free.'}
       </span>
-    </label>
+    </div>
   )
 }
 
@@ -1137,7 +1169,7 @@ function PlatformButton(props: { ai?: PlatformAI; it?: Interpretation; version: 
   return (
     <div className="pop-anchor enh-anchor">
       <button className={`btn ${notAsked ? 'btn-ink' : 'btn-outline'} enh-btn ${failedFace ? 'enh-fail' : ''} ${props.open ? 'on' : ''}`} onClick={props.onToggle} aria-expanded={props.open}>
-        {failedFace ? <span className="enh-warn" aria-hidden="true">⚠</span> : quietNo ? <span className="enh-square" aria-hidden="true" /> : notAsked ? <Sparkle /> : <Diamond />}
+        {failedFace ? <span className="enh-warn" aria-hidden="true">⚠</span> : quietNo ? <span className="enh-square" aria-hidden="true" /> : notAsked ? <Sparkle /> : <Diamond hid={state === 'enhanced' && !shown} />}
         <span className="enh-label">{label}</span>
         {state === 'running' && (
           <span className="enh-bar" aria-hidden="true">
