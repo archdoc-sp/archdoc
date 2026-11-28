@@ -159,7 +159,7 @@ function Shell() {
           {navOpen && <div className="nav-scrim" onClick={() => setNavOpen(false)} />}
           <div className="main-col">
           <NoticeBand summary={s} />
-          <main className={`shell-main ${canvas || ['part', 'about', 'written', 'change', 'overview'].includes(route.screen) ? 'full' : 'page'}`}>
+          <main className={`shell-main ${canvas || ['part', 'about', 'written', 'unread', 'change', 'overview'].includes(route.screen) ? 'full' : 'page'}`}>
             {unknownPath ? (
               <Gone kind="page" address={unknownPath} go={go} />
             ) : versionGone ? (
