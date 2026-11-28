@@ -239,7 +239,10 @@ kbd {
   background: var(--surface);
 }
 .shell-main.page {
-  padding: 28px 36px 56px;
+  /* Named, so what must sit flush with the page's edge — the tour's strip — can undo them. */
+  --page-top: 28px;
+  --page-side: 36px;
+  padding: var(--page-top) var(--page-side) 56px;
 }
 .shell-main.full {
   overflow: hidden;
@@ -287,7 +290,9 @@ kbd {
     background: rgba(21, 32, 30, 0.16);
   }
   .shell-main.page {
-    padding: 20px 16px 48px;
+    --page-top: 20px;
+    --page-side: 16px;
+    padding: var(--page-top) var(--page-side) 48px;
   }
 }
 

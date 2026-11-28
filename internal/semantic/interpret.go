@@ -533,6 +533,8 @@ func Interpret(ctx context.Context, group Completer, groupModel string, write Co
 	if len(out.Thesis.Cites) == 0 && len(out.Review) == 0 {
 		return out, ErrNotUsable
 	}
+	// What it says is for reading: the facts' labels, which the model may have written in, go.
+	out.Unlabel()
 	return out, nil
 }
 

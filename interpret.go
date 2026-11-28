@@ -159,6 +159,8 @@ func ReadInterpretation(root string) (*Interpretation, error) {
 	if err := json.Unmarshal(b, &it); err != nil {
 		return nil, fmt.Errorf("%s: %w", InterpretationFile, err)
 	}
+	// One written before labels were taken out reads without them too.
+	it.Unlabel()
 	return &it, nil
 }
 

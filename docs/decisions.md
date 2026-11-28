@@ -2198,4 +2198,10 @@ with the sentence. Coverage's diagram is now shown on asking — the user found 
 added little — so What the AI wrote lists its words part by part; the tabs align with the page; the ⋯
 menu dropped the version (the bar's picker) and What archdoc knows (Coverage).
 → `internal/semantic/interpret_depth.go` (`withoutLabels`), test `TestRewritesKeepNoLabels`
+**Widened the same day:** the thesis and the other first drafts carried labels too — "(svc:api)",
+"(code:2, code:8)", "feature:1" — so Interpretation.Unlabel takes them out of everything an
+explanation says, when it is made and whenever one is read (the local server, ReadInterpretation, and
+any other reader that serves one): any bracketed group of labels by their known shapes, and a bare
+feature:N named by its feature. Explanations already written read cleanly without being asked again.
+→ `internal/semantic/unlabel.go`, test `TestUnlabel`
 

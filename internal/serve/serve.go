@@ -37,6 +37,7 @@ import (
 	"github.com/cruzambrociogl/archdoc/internal/model"
 	"github.com/cruzambrociogl/archdoc/internal/render"
 	"github.com/cruzambrociogl/archdoc/internal/rules"
+	"github.com/cruzambrociogl/archdoc/internal/semantic"
 	"github.com/cruzambrociogl/archdoc/internal/store"
 	"github.com/cruzambrociogl/archdoc/internal/system"
 	"github.com/cruzambrociogl/archdoc/web"
@@ -251,8 +252,14 @@ func (s *Server) interpretation(w http.ResponseWriter, r *http.Request) {
 		notFound(w, "this version is not explained: its architecture is not the one explained")
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.Write(b)
+	// Sent as it reads: an explanation written before the facts' labels were taken out, without them.
+	var it semantic.Interpretation
+	if err := json.Unmarshal(b, &it); err != nil {
+		fail(w, fmt.Errorf(".archdoc/%s: %w", interpretationFile, err))
+		return
+	}
+	it.Unlabel()
+	send(w, it)
 }
 
 // questions serves the questions a human-owned section raises, regenerated from the model of the

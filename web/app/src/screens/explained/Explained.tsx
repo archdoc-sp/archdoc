@@ -111,16 +111,26 @@ export function Tour(props: { it: Interpretation; summary: Summary; version: num
   const { it, go } = props
   const { model, scene, error } = useFacts(props.version)
   const refs = useRef<(HTMLElement | null)[]>([])
+  const strip = useRef<HTMLElement | null>(null)
   const [at, setAt] = useState(0)
   const [picked, setPicked] = useState(0)
+  // The current part is the last whose top has passed under the strip; at the page's end, the last
+  // part, which may be too short ever to reach it.
   useEffect(() => {
     const on = () => {
+      const edge = (strip.current?.getBoundingClientRect().bottom ?? 0) + 24
       let i = 0
+      let last = 0
       refs.current.forEach((el, j) => {
-        if (el && el.getBoundingClientRect().top < 160) i = j
+        if (!el) return
+        last = j
+        if (el.getBoundingClientRect().top <= edge) i = j
       })
+      const page = strip.current?.closest('.shell-main')
+      if (page && page.scrollTop > 0 && page.scrollTop + page.clientHeight >= page.scrollHeight - 2) i = last
       setAt(i)
     }
+    on()
     window.addEventListener('scroll', on, true)
     return () => window.removeEventListener('scroll', on, true)
   }, [])
@@ -148,119 +158,123 @@ export function Tour(props: { it: Interpretation; summary: Summary; version: num
   const order = [0, ...parts]
 
   return (
-    <div className="reading tour">
-      <h1 className="visually-hidden">{name}</h1>
-      {props.seen !== undefined && props.version === null && <ReturnVisit seen={props.seen} versions={props.versions} go={go} />}
-      <nav className="tour-strip" aria-label="The tour">
-        <span className="tour-strip-name">The tour</span>
-        {order.map((p, i) => (
-          <button
-            key={p}
-            className={`tour-step ${i === at ? 'on' : ''} ${i < at ? 'done' : ''}`}
-            aria-current={i === at ? 'step' : undefined}
-            onClick={() => refs.current[i]?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-          >
-            <span className="tour-n">{i + 1}</span> {tourParts[p]}
-          </button>
-        ))}
-        <span className="tour-time muted">about three minutes</span>
-      </nav>
-
-      <section ref={(el) => void (refs.current[0] = el)} className="tour-part">
-        <div className="page-q">1 · What is it?</div>
-        <p className="tour-thesis interp-sentence">{it.thesis.text}</p>
-        <Cites ids={it.thesis.cites ?? []} model={model} it={it} go={go} />
-        <div className="tour-mark">
-          <AIMark line="Written by AI from the facts · every sentence opens onto what it rests on" by={it.calls?.at(-1)?.model} />
-          <button className="link-btn" onClick={() => go({ screen: 'written' })}>
-            How much can you trust it? →
-          </button>
+    <>
+      <nav className="tour-strip" aria-label="The tour" ref={strip}>
+        <div className="tour-strip-in">
+          <span className="tour-strip-name">The tour</span>
+          {order.map((p, i) => (
+            <button
+              key={p}
+              className={`tour-step ${i === at ? 'on' : ''} ${i < at ? 'done' : ''}`}
+              aria-current={i === at ? 'step' : undefined}
+              onClick={() => refs.current[i]?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            >
+              <span className="tour-n">{i + 1}</span> {tourParts[p]}
+            </button>
+          ))}
+          <span className="tour-time muted">about three minutes</span>
         </div>
-        {busiest && (
-          <p className="tour-ask">
-            Or ask it something:{' '}
-            <button className="link-btn" onClick={() => go({ screen: 'part', focus: busiest.id, question: 'down' })}>
-              What happens if {busiest.name} is down?
-            </button>
-          </p>
-        )}
-      </section>
+      </nav>
+      <div className="reading tour">
+        <h1 className="visually-hidden">{name}</h1>
+        {props.seen !== undefined && props.version === null && <ReturnVisit seen={props.seen} versions={props.versions} go={go} />}
 
-      {features.length > 0 && (
-        <section ref={(el) => void (refs.current[order.indexOf(1)] = el)} className="tour-part">
-          <div className="page-q">{order.indexOf(1) + 1} · What is it for?</div>
-          <p className="lede">Pick a feature to see which parts of {name} it uses.</p>
-          <div className="tour-features">
-            <ul className="tour-feature-list">
-              {shown.map((x, i) => (
-                <li key={x.name + i}>
-                  <button className={`tour-feature ${i === picked ? 'on' : ''}`} aria-pressed={i === picked} onClick={() => setPicked(i)}>
-                    <span className="tour-feature-name">{x.name}</span>
-                    <span className="tour-feature-says">{x.says}</span>
-                  </button>
-                </li>
-              ))}
-              <li>
-                <button className="link-btn" onClick={() => go({ screen: 'features' })}>
-                  All {features.length} features →
-                </button>
-              </li>
-            </ul>
-            <div className="tour-map">
-              <ViewDiagram scene={scene} highlight={{ lit: new Set(fLit) }} find="" onFind={() => {}} small />
-              {f && (
-                <p className="small">
-                  <em>{f.name}</em> uses {used} of the {boxes.length} parts.{' '}
-                  <button className="link-btn" onClick={() => go({ screen: 'feature', focus: featureSlugs(it)[picked] })}>
-                    Open the feature →
-                  </button>
-                </p>
-              )}
-            </div>
+        <section ref={(el) => void (refs.current[0] = el)} className="tour-part">
+          <div className="page-q">1 · What is it?</div>
+          <p className="tour-thesis interp-sentence">{it.thesis.text}</p>
+          <Cites ids={it.thesis.cites ?? []} model={model} it={it} go={go} />
+          <div className="tour-mark">
+            <AIMark line="Written by AI from the facts · every sentence opens onto what it rests on" by={it.calls?.at(-1)?.model} />
+            <button className="link-btn" onClick={() => go({ screen: 'written' })}>
+              How much can you trust it? →
+            </button>
           </div>
-        </section>
-      )}
-
-      {scenarios.length > 0 && (
-        <section ref={(el) => void (refs.current[order.indexOf(2)] = el)} className="tour-part">
-          <div className="page-q">{order.indexOf(2) + 1} · What happens when…?</div>
-          <p className="lede">
-            {scenarios.length === 1 ? 'One story explains' : `${scenarios.length} stories explain`} how {name} works. Play one and watch it cross the parts, step by step.
-          </p>
-          <ScenarioCards it={it} model={model} go={go} />
-        </section>
-      )}
-
-      {review.length > 0 && (
-        <section ref={(el) => void (refs.current[order.indexOf(3)] = el)} className="tour-part">
-          <div className="page-q">{order.indexOf(3) + 1} · What should you know?</div>
-          <p className="lede">What an architect would point out, reading the same facts.</p>
-          <Points points={review.slice(0, 3)} model={model} it={it} go={go} />
-          {review.length > 3 && (
-            <button className="link-btn" onClick={() => go({ screen: 'review' })}>
-              All {review.length} points →
-            </button>
+          {busiest && (
+            <p className="tour-ask">
+              Or ask it something:{' '}
+              <button className="link-btn" onClick={() => go({ screen: 'part', focus: busiest.id, question: 'down' })}>
+                What happens if {busiest.name} is down?
+              </button>
+            </p>
           )}
         </section>
-      )}
 
-      <section className="tour-close">
-        <p>
-          That is {name}, in {order.length} {order.length === 1 ? 'part' : 'parts'}. The next time you open it, this page starts with what changed since today.
-        </p>
-        <div className="tour-doors">
-          <button className="link-btn" onClick={() => go({ screen: 'architecture', level: 'container' })}>
-            See the architecture, as C4 →
-          </button>
-          <button className="link-btn" onClick={() => go({ screen: 'reference' })}>
-            Every part, in Reference →
-          </button>
-          <button className="link-btn" onClick={() => go({ screen: 'unread' })}>
-            What archdoc couldn’t read, or the AI write →
-          </button>
-        </div>
-      </section>
-    </div>
+        {features.length > 0 && (
+          <section ref={(el) => void (refs.current[order.indexOf(1)] = el)} className="tour-part">
+            <div className="page-q">{order.indexOf(1) + 1} · What is it for?</div>
+            <p className="lede">Pick a feature to see which parts of {name} it uses.</p>
+            <div className="tour-features">
+              <ul className="tour-feature-list">
+                {shown.map((x, i) => (
+                  <li key={x.name + i}>
+                    <button className={`tour-feature ${i === picked ? 'on' : ''}`} aria-pressed={i === picked} onClick={() => setPicked(i)}>
+                      <span className="tour-feature-name">{x.name}</span>
+                      <span className="tour-feature-says">{x.says}</span>
+                    </button>
+                  </li>
+                ))}
+                <li>
+                  <button className="link-btn" onClick={() => go({ screen: 'features' })}>
+                    All {features.length} features →
+                  </button>
+                </li>
+              </ul>
+              <div className="tour-map">
+                <ViewDiagram scene={scene} highlight={{ lit: new Set(fLit) }} find="" onFind={() => {}} small />
+                {f && (
+                  <p className="small">
+                    <em>{f.name}</em> uses {used} of the {boxes.length} parts.{' '}
+                    <button className="link-btn" onClick={() => go({ screen: 'feature', focus: featureSlugs(it)[picked] })}>
+                      Open the feature →
+                    </button>
+                  </p>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {scenarios.length > 0 && (
+          <section ref={(el) => void (refs.current[order.indexOf(2)] = el)} className="tour-part">
+            <div className="page-q">{order.indexOf(2) + 1} · What happens when…?</div>
+            <p className="lede">
+              {scenarios.length === 1 ? 'One story explains' : `${scenarios.length} stories explain`} how {name} works. Play one and watch it cross the parts, step by step.
+            </p>
+            <ScenarioCards it={it} model={model} go={go} />
+          </section>
+        )}
+
+        {review.length > 0 && (
+          <section ref={(el) => void (refs.current[order.indexOf(3)] = el)} className="tour-part">
+            <div className="page-q">{order.indexOf(3) + 1} · What should you know?</div>
+            <p className="lede">What an architect would point out, reading the same facts.</p>
+            <Points points={review.slice(0, 3)} model={model} it={it} go={go} />
+            {review.length > 3 && (
+              <button className="link-btn" onClick={() => go({ screen: 'review' })}>
+                All {review.length} points →
+              </button>
+            )}
+          </section>
+        )}
+
+        <section className="tour-close">
+          <p>
+            That is {name}, in {order.length} {order.length === 1 ? 'part' : 'parts'}. The next time you open it, this page starts with what changed since today.
+          </p>
+          <div className="tour-doors">
+            <button className="link-btn" onClick={() => go({ screen: 'architecture', level: 'container' })}>
+              See the architecture, as C4 →
+            </button>
+            <button className="link-btn" onClick={() => go({ screen: 'reference' })}>
+              Every part, in Reference →
+            </button>
+            <button className="link-btn" onClick={() => go({ screen: 'unread' })}>
+              What archdoc couldn’t read, or the AI write →
+            </button>
+          </div>
+        </section>
+      </div>
+    </>
   )
 }
 

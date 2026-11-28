@@ -6,10 +6,14 @@ what is different for a user.
 
 ## Unreleased
 
-- **Explanations no longer carry a fact's label in their words.** When archdoc's check rewrote a
-  sentence it sometimes kept the label of a fact it was shown — "A buyer asks for a refund (code:26)".
-  Those labels now leave the words; the citations stay with the sentence. Explanations written before
-  keep them until explained again.
+- **Explanations no longer carry a fact's label in their words.** The AI sometimes wrote the labels
+  of the facts it was given into its sentences — "a NestJS API (svc:api)", "the order paid
+  (code:27)", "The main path is feature:1: …". Every sentence of an explanation now reads without
+  them, and a feature named by number is named by name; the citations stay with the sentence. It
+  applies to explanations already written too, when they are read — no need to explain again.
+- **The tour's strip on Home is a bar across the top, as designed.** It stays flush with the top while
+  the page scrolls — the text no longer shows above it — its steps sit over the reading column, each
+  the bar's height with its underline at the bar's edge, and the last step lights at the page's end.
 - **Coverage is lighter.** Each tab opens on its sentence and its detail; the diagram is there on
   asking, behind *Show it on the diagram*. What the AI wrote lists, part by part, what it wrote. The
   tabs line up with the page. The ⋯ menu no longer repeats the version — the bar's picker has it — or
