@@ -48,7 +48,19 @@ func Running() (Machine, bool) { return serve.Running() }
 // as this machine's one archdoc, until ctx ends or another archdoc asks it to stop. It takes port,
 // or any free port when another program has that one. ready is called with the library's address.
 func ServeMachine(ctx context.Context, port int, ready func(url string)) error {
-	return serve.ServeMachine(ctx, port, update, add, ready)
+	return serve.ServeMachine(ctx, port, update, add, remover, ready)
+}
+
+// remover is Remove archdoc's files, for Projects: package archdoc's Removable and Remove.
+var remover = &serve.Remover{
+	Removable: func(root string) ([]string, []string, bool, error) {
+		r, err := archdoc.Removable(root)
+		return r.Ours, r.Yours, r.Trash, err
+	},
+	Remove: func(root string, yours bool) ([]string, string, error) {
+		m, err := archdoc.Remove(root, archdoc.RemoveOptions{Yours: yours})
+		return m.Paths, m.To, err
+	},
 }
 
 // add is Add a project, in the app: the folder documented as archdoc <path> documents it — a

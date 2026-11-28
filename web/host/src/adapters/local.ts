@@ -86,6 +86,8 @@ export const home: Source = {
     open: (place) => (place.kind === 'system' ? systemAt : localAt)(`/at/${place.id}`),
     opened: (id) => local.act('/api/home/open', { id }),
     forget: (id) => local.act('/api/home/forget', { id }),
+    removable: (id) => local.act('/api/home/removable', { id }),
+    remove: (id, yours) => local.act('/api/home/remove', { id, yours }),
     reveal: (id) => local.act('/api/home/reveal', { id }),
     folders: (path) => local.act('/api/home/folders', { path: path ?? '' }),
     add: (path) => local.act<{ id: string }>('/api/home/add', { path }).then((r) => r.id),

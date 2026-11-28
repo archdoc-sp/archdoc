@@ -2522,6 +2522,10 @@ button.projects-card-title:focus-visible {
   margin: 0;
   padding-left: 16px;
 }
+.projects-remove-yours {
+  display: block;
+  margin: 6px 0;
+}
 .home-forget-ask {
   display: flex;
   flex-wrap: wrap;

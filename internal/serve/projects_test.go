@@ -16,8 +16,9 @@ import (
 	"github.com/cruzambrociogl/archdoc/internal/recent"
 )
 
-// projectsHome is Home with a home folder and a list of its own, and add as its Adder.
-func projectsHome(t *testing.T, add Adder) (home string, do func(path, body string, gate bool) *httptest.ResponseRecorder) {
+// projectsHome is Home with a home folder and a list of its own, add as its Adder, and rm, given,
+// as its Remover.
+func projectsHome(t *testing.T, add Adder, rm ...*Remover) (home string, do func(path, body string, gate bool) *httptest.ResponseRecorder) {
 	t.Helper()
 	file, was := filepath.Join(t.TempDir(), "recent.json"), recent.File
 	recent.File = func() (string, error) { return file, nil }
@@ -26,7 +27,11 @@ func projectsHome(t *testing.T, add Adder) (home string, do func(path, body stri
 	homeDir = func() (string, error) { return home, nil }
 	t.Cleanup(func() { recent.File, homeDir = was, wasHome })
 
-	h := newHome(nil, add, nil)
+	var remover *Remover
+	if len(rm) > 0 {
+		remover = rm[0]
+	}
+	h := newHome(nil, add, remover, nil)
 	call := func(method, path, body string, header map[string]string) *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -192,5 +197,75 @@ func TestShareNamesTheRepositoryOnItsProvider(t *testing.T) {
 	t.Setenv(platformVar, "")
 	if got := platform(); got != devPlatform {
 		t.Errorf("with no %s: %s", platformVar, got)
+	}
+}
+
+// Remove archdoc's files: behind the gate; what each repository would lose, archdoc's and a person's
+// apart; a removal that fails leaves the project on the list, and one that succeeds takes it off — so
+// archdoc . there starts anew — and stops serving it.
+func TestRemovingAProjectsFiles(t *testing.T) {
+	root := repo(t)
+	var asked []string
+	fail := true
+	rm := &Remover{
+		Removable: func(r string) ([]string, []string, bool, error) {
+			return []string{".archdoc"}, []string{"docs/architecture/01-introduction-and-goals.md"}, true, nil
+		},
+		Remove: func(r string, yours bool) ([]string, string, error) {
+			asked = append(asked, fmt.Sprintf("%s %v", filepath.Base(r), yours))
+			if fail {
+				return nil, "", fmt.Errorf("%s is on another disk than the Trash, so its files can’t be moved there; nothing was moved", r)
+			}
+			return []string{".archdoc", "docs/architecture/01-introduction-and-goals.md"}, "/Trash/shop — archdoc files", nil
+		},
+	}
+	_, do := projectsHome(t, nil, rm)
+	if err := recent.Touch(root, time.Now().UTC()); err != nil {
+		t.Fatal(err)
+	}
+	body := `{"id":"` + recent.ID(root) + `","yours":true}`
+
+	if rec := do("/api/home/removable", body, false); rec.Code != http.StatusForbidden {
+		t.Errorf("asking without the gate: %d", rec.Code)
+	}
+	rec := do("/api/home/removable", body, true)
+	var said struct {
+		Repos []struct {
+			Name        string
+			Ours, Yours []string
+		}
+		Trash bool
+	}
+	json.Unmarshal(rec.Body.Bytes(), &said)
+	if rec.Code != 200 || len(said.Repos) != 1 || said.Repos[0].Name != filepath.Base(root) || !said.Trash ||
+		len(said.Repos[0].Ours) != 1 || len(said.Repos[0].Yours) != 1 {
+		t.Fatalf("what would go: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := do("/api/home/remove", body, true); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "another disk") {
+		t.Errorf("a removal that fails: %d %s", rec.Code, rec.Body)
+	}
+	if list, _ := recent.List(); len(list) != 1 {
+		t.Error("a failed removal took the project off the list")
+	}
+
+	fail = false
+	rec = do("/api/home/remove", body, true)
+	var gone struct {
+		Moved int
+		To    []string
+	}
+	json.Unmarshal(rec.Body.Bytes(), &gone)
+	if rec.Code != 200 || gone.Moved != 2 || len(gone.To) != 1 || gone.To[0] != "/Trash/shop — archdoc files" {
+		t.Fatalf("removing: %d %s", rec.Code, rec.Body)
+	}
+	if want := filepath.Base(root) + " true"; len(asked) != 2 || asked[1] != want {
+		t.Errorf("Remove was asked %v, want yours on the second: %s", asked, want)
+	}
+	if list, _ := recent.List(); len(list) != 0 {
+		t.Errorf("still on the list: %+v", list)
+	}
+	if rec := do("/api/home/remove", body, true); rec.Code != http.StatusNotFound {
+		t.Errorf("removing it again: %d", rec.Code)
 	}
 }

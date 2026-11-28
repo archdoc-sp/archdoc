@@ -2137,3 +2137,15 @@ are different processes. (3) Of the tables a route writes that its path names, t
 last. Immich: 199 of 202 chains the same; nine told from another member, each one the web app calls;
 its three admin commands apart.
 → `internal/model/chains.go`, test `TestChainsByLastNameAPersonsStartAndCommandsApart`
+
+
+**2026-11-27 — Remove archdoc's files: to the Trash, a person's only when ticked**
+A project's card in Projects can take out what archdoc wrote, so a repository starts over from
+nothing. A button with a confirmation, not a key beside `q` in the terminal: one keypress must not
+lose a version history or paid explanations. archdoc's own files are judged as completeness judges
+them — the write set by name, chapters by size and time, rules.yaml against its template — and go;
+what a person wrote (chapters written in, corrections, saved layouts and views, plans) goes only when
+ticked, named one by one. Everything moves to the Trash in one folder per repository, never deleted;
+a person's other files in docs/architecture are never offered. Hard rule 2 holds: a person's file is
+only moved, at their own choice. Then the place is off the list.
+→ `remove.go`, `internal/trash`, test `TestRemoveTakesOnlyWhatArchdocWroteUnlessAsked`

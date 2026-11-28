@@ -224,7 +224,7 @@ func busyIn(p recent.Place) []Busy {
 // archdoc asks it to stop — then ErrHandedOver. It takes port, or any free one when another program
 // has port, and records itself in MachineFile for the next archdoc to find; the record goes when it
 // stops, unless a newer one has written its own.
-func ServeMachine(ctx context.Context, port int, up Updater, add Adder, ready func(url string)) error {
+func ServeMachine(ctx context.Context, port int, up Updater, add Adder, rm *Remover, ready func(url string)) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var once sync.Once
@@ -253,7 +253,7 @@ func ServeMachine(ctx context.Context, port int, up Updater, add Adder, ready fu
 		return err
 	}
 	defer forget(m)
-	err = serveOn(ctx, ln, newHome(up, add, stop), func(string) {
+	err = serveOn(ctx, ln, newHome(up, add, rm, stop), func(string) {
 		if ready != nil {
 			ready(m.URL())
 		}

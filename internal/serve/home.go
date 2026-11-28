@@ -19,12 +19,13 @@ import (
 // and folders of them — at /api/home, and each one's own API under /at/{id}/, as `archdoc serve`
 // would serve it alone. Opening a place from Home is an action: it remembers each repository's
 // version then, which is what "changed since you last looked" counts from.
-func NewHome(up Updater) http.Handler { return newHome(up, nil, nil) }
+func NewHome(up Updater) http.Handler { return newHome(up, nil, nil, nil) }
 
 // newHome is Home, and — given stop — this machine's one archdoc, which another can ask to stop
 // (machine.go). Its session names its process, so the archdoc that finds it knows it is the one
-// that recorded itself. Given add, the app can add a project (projects.go).
-func newHome(up Updater, add Adder, stop func()) http.Handler {
+// that recorded itself. Given add, the app can add a project (projects.go); given rm, remove
+// archdoc's files from one.
+func newHome(up Updater, add Adder, rm *Remover, stop func()) http.Handler {
 	token := newToken()
 	mux := http.NewServeMux()
 	var mu sync.Mutex
@@ -106,6 +107,60 @@ func newHome(up Updater, add Adder, stop func()) http.Handler {
 		drop(body.ID)
 		send(w, map[string]any{"forgotten": body.ID})
 	}))
+	// Remove archdoc's files (Projects): what each of the place's repositories would lose — archdoc's
+	// own files, and apart from them a person's — then, asked, all of it to the Trash and the place off
+	// the list, so archdoc . there starts as if for the first time. Not while the app is updating it.
+	if rm != nil {
+		mux.HandleFunc("/api/home/removable", gated(token, func(w http.ResponseWriter, r *http.Request) {
+			p, ok := askedPlace(w, r, nil)
+			if !ok {
+				return
+			}
+			repos := []map[string]any{}
+			trash := true
+			for _, root := range placeRoots(p) {
+				ours, yours, can, err := rm.Removable(root)
+				if err != nil {
+					fail(w, err)
+					return
+				}
+				trash = trash && can
+				repos = append(repos, map[string]any{"name": filepath.Base(root), "ours": ours, "yours": yours})
+			}
+			send(w, map[string]any{"repos": repos, "trash": trash})
+		}))
+		mux.HandleFunc("/api/home/remove", gated(token, func(w http.ResponseWriter, r *http.Request) {
+			var yours bool
+			p, ok := askedPlace(w, r, &yours)
+			if !ok {
+				return
+			}
+			if busy := busyIn(p); len(busy) > 0 {
+				refuse(w, http.StatusConflict, busy[0].Name+" is being updated — remove its files once that ends")
+				return
+			}
+			var to []string
+			moved := 0
+			for _, root := range placeRoots(p) {
+				paths, folder, err := rm.Remove(root, yours)
+				if err != nil {
+					// What moved before stays in the Trash; the place stays on the list, to try again.
+					refuse(w, http.StatusConflict, err.Error())
+					return
+				}
+				if folder != "" {
+					to = append(to, folder)
+				}
+				moved += len(paths)
+			}
+			if err := recent.Forget(p.Path); err != nil {
+				fail(w, err)
+				return
+			}
+			drop(recent.ID(p.Path))
+			send(w, map[string]any{"moved": moved, "to": to})
+		}))
+	}
 	mux.HandleFunc("/at/{id}/", func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 		mu.Lock()
@@ -130,6 +185,44 @@ func newHome(up Updater, add Adder, stop func()) http.Handler {
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) { notFound(w, "no such endpoint: "+r.URL.Path) })
 	mux.Handle("/", frontend())
 	return thisMachine(mux)
+}
+
+// askedPlace is the remembered place a request's body names by id — or the answer already sent.
+// yours, given, is set from the body's "yours".
+func askedPlace(w http.ResponseWriter, r *http.Request, yours *bool) (recent.Place, bool) {
+	var body struct {
+		ID    string
+		Yours bool
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		refuse(w, http.StatusBadRequest, "the body names no place")
+		return recent.Place{}, false
+	}
+	p, ok := placeOf(body.ID)
+	if !ok {
+		notFound(w, "no such place")
+		return recent.Place{}, false
+	}
+	if yours != nil {
+		*yours = body.Yours
+	}
+	return p, true
+}
+
+// placeRoots are the repositories of a place: itself, or each one of its system.
+func placeRoots(p recent.Place) []string {
+	if system.IsRepo(p.Path) {
+		return []string{p.Path}
+	}
+	sys, err := system.Read(p.Path)
+	if err != nil {
+		return nil
+	}
+	roots := make([]string, 0, len(sys.Repos))
+	for _, r := range sys.Repos {
+		roots = append(roots, r.Root)
+	}
+	return roots
 }
 
 // placeOf is the remembered place with an id.

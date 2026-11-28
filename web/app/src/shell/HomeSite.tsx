@@ -62,6 +62,15 @@ export function HomeSite({ home, Repository }: { home: Homes; Repository: Compon
     [home],
   )
 
+  const remove = useMemo(
+    () => async (p: HomePlace, yours: boolean) => {
+      const r = await home.remove(p.id, yours)
+      setData((d) => d && { ...d, places: d.places.filter((x) => x.id !== p.id) })
+      return r
+    },
+    [home],
+  )
+
   const place = data?.places.find((p) => p.id === id)
   const source = useMemo(() => (place && place.kind !== 'missing' ? home.open(place) : undefined), [home, place])
   const open = useMemo(
@@ -114,6 +123,7 @@ export function HomeSite({ home, Repository }: { home: Homes; Repository: Compon
       onOpen={(p) => open(p)}
       onAdded={added}
       onForget={forget}
+      onRemove={remove}
       onHome={() => goTo('/')}
     />
   )

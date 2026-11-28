@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
-import type { FolderListing, HomePlace, HomeRepo, HomeResponse, PickFolder } from '../api'
+import type { FolderListing, HomePlace, HomeRepo, HomeResponse, PickFolder, Removable, RemovedFiles } from '../api'
 import { movedOn } from '../api'
+import { oursSays, yoursSays } from '../removal'
 import { number } from '../sentence'
 import { WebsiteBar } from '../shell/WebsiteBar'
 import type { Homes, Source } from '../source'
@@ -27,7 +28,7 @@ const initials = (name: string) =>
  * them read as one system — drawn after the platform's Projects screen, without its organisation and
  * people. One sentence across them all, Add a project, and a card each: what changed since it was
  * last opened here, whether the code has moved on, and what to do — Open, Update, Show in folder,
- * Share with your team, Remove from the list.
+ * Share with your team, Remove archdoc’s files, Remove from the list.
  */
 export function Projects(props: {
   data?: HomeResponse
@@ -39,9 +40,12 @@ export function Projects(props: {
   onOpen: (p: HomePlace) => void
   onAdded: (id: string) => void
   onForget: (p: HomePlace) => Promise<void>
+  /** Remove archdoc’s files: to the Trash — a person’s too, when yours — and off the list. */
+  onRemove: (p: HomePlace, yours: boolean) => Promise<RemovedFiles>
   onHome: () => void
 }) {
   const [adding, setAdding] = useState(false)
+  const [note, setNote] = useState<string>()
   const places = props.data?.places ?? []
   const add = (
     <button className="btn btn-ink" onClick={() => setAdding(true)}>
@@ -72,9 +76,21 @@ export function Projects(props: {
                 <>
                   <h1 className="projects-head">{headSentence(places)}</h1>
                   <div className="projects-acts">{add}</div>
+                  {note && (
+                    <p className="projects-card-note" role="status">
+                      {note}
+                    </p>
+                  )}
                   <div className="projects-cards">
                     {places.map((p) => (
-                      <Card key={p.id} p={p} home={props.home} onOpen={() => props.onOpen(p)} onForget={() => props.onForget(p)} />
+                      <Card
+                        key={p.id}
+                        p={p}
+                        home={props.home}
+                        onOpen={() => props.onOpen(p)}
+                        onForget={() => props.onForget(p)}
+                        onRemove={(yours) => props.onRemove(p, yours).then((r) => setNote(removedSays(p.name, r)))}
+                      />
                     ))}
                   </div>
                 </>
@@ -149,11 +165,23 @@ async function updateAll(sources: Source[]): Promise<string> {
 }
 
 /** One project: what it is, where it is, a line per repository, and what to do. */
-function Card({ p, home, onOpen, onForget }: { p: HomePlace; home: Homes; onOpen: () => void; onForget: () => Promise<void> }) {
+function Card({
+  p,
+  home,
+  onOpen,
+  onForget,
+  onRemove,
+}: {
+  p: HomePlace
+  home: Homes
+  onOpen: () => void
+  onForget: () => Promise<void>
+  onRemove: (yours: boolean) => Promise<void>
+}) {
   const repos = p.repos ?? []
   const last = [...repos].sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
   const gone = p.kind === 'missing'
-  const [state, setState] = useState<{ updating?: boolean; said?: string; error?: string; sharing?: boolean; removing?: boolean }>({})
+  const [state, setState] = useState<{ updating?: boolean; said?: string; error?: string; sharing?: boolean; removing?: boolean; clearing?: boolean }>({})
   const act = (f: () => Promise<string | void>) => () =>
     f().then(
       (said) => setState((s) => ({ ...s, updating: false, said: said || undefined, error: undefined })),
@@ -202,9 +230,12 @@ function Card({ p, home, onOpen, onForget }: { p: HomePlace; home: Homes; onOpen
             <button className="projects-link" aria-expanded={!!state.sharing} onClick={() => setState((s) => ({ ...s, sharing: !s.sharing }))}>
               Share with your team
             </button>
+            <button className="projects-link" aria-expanded={!!state.clearing} onClick={() => setState((s) => ({ ...s, clearing: !s.clearing, removing: false }))}>
+              Remove archdoc’s files…
+            </button>
           </>
         )}
-        <button className="projects-link" onClick={() => setState((s) => ({ ...s, removing: true }))}>
+        <button className="projects-link" onClick={() => setState((s) => ({ ...s, removing: true, clearing: false }))}>
           Remove from the list
         </button>
       </div>
@@ -220,6 +251,7 @@ function Card({ p, home, onOpen, onForget }: { p: HomePlace; home: Homes; onOpen
       )}
       {state.sharing && <Share p={p} />}
       {state.removing && <Forget name={p.name} gone={gone} onForget={onForget} onCancel={() => setState((s) => ({ ...s, removing: false }))} />}
+      {state.clearing && <RemoveFiles p={p} home={home} onRemove={onRemove} onCancel={() => setState((s) => ({ ...s, clearing: false }))} />}
     </div>
   )
 }
@@ -314,6 +346,102 @@ function Forget({ name, gone, onForget, onCancel }: { name: string; gone: boolea
         <span className="pop-note" role="alert">
           {state.error}
         </span>
+      )}
+    </div>
+  )
+}
+
+/** What a removal did, above the list once the card has gone. */
+function removedSays(name: string, r: RemovedFiles): string {
+  if (!r.to.length) return `${name} is off the list. archdoc had no files left in it.`
+  const folder = (t: string) => `“${t.slice(t.lastIndexOf('/') + 1)}”`
+  const where = r.to.length === 1 ? `the folder ${folder(r.to[0])}` : `the folders ${and(r.to.map(folder))}`
+  return `Moved ${name}’s archdoc files to the Trash, in ${where}, and took it off the list. archdoc . in its folder documents it from the start.`
+}
+
+/**
+ * Remove archdoc’s files: what archdoc wrote in the project and no one changed — .archdoc/ with its
+ * history and AI explanations, the generated documents and diagrams, the chapters still as archdoc
+ * created them — moved to the Trash, never deleted; what a person wrote only when ticked. Then the
+ * project is off the list, so archdoc . there starts as if for the first time.
+ */
+function RemoveFiles({ p, home, onRemove, onCancel }: { p: HomePlace; home: Homes; onRemove: (yours: boolean) => Promise<void>; onCancel: () => void }) {
+  const [what, setWhat] = useState<{ data?: Removable; error?: string }>({})
+  const [yours, setYours] = useState(false)
+  const [state, setState] = useState<{ busy?: boolean; error?: string }>({})
+  useEffect(() => {
+    let live = true
+    home.removable(p.id).then(
+      (data) => live && setWhat({ data }),
+      (e: unknown) => live && setWhat({ error: message(e) }),
+    )
+    return () => {
+      live = false
+    }
+  }, [home, p.id])
+  if (what.error) {
+    return (
+      <p className="projects-card-note pop-note" role="alert">
+        {what.error}
+      </p>
+    )
+  }
+  if (!what.data) return <p className="projects-card-note muted">Looking at what archdoc wrote in {p.name}…</p>
+  const repos = what.data.repos
+  const system = p.kind === 'system'
+  const ours = repos.filter((r) => r.ours.length)
+  const mine = repos.flatMap((r) => r.yours.map((y) => (system ? `${r.name}: ${yoursSays(y)}` : yoursSays(y))))
+  const nothing = !ours.length && !mine.length
+  return (
+    <div className="projects-share" role="group" aria-label={`Remove archdoc’s files from ${p.name}`}>
+      {nothing ? (
+        <p>archdoc has no files left in {p.name}. Removing it only takes it off the list.</p>
+      ) : (
+        <>
+          <p>Moves to the Trash, where you can put them back:</p>
+          <ul>
+            {ours.map((r) => (
+              <li key={r.name}>
+                {system && <span className="mono">{r.name}: </span>}
+                {oursSays(r.ours)}
+              </li>
+            ))}
+            {!ours.length && <li className="muted">Nothing archdoc wrote is left as it wrote it.</li>}
+          </ul>
+          {mine.length > 0 && (
+            <label className="projects-remove-yours">
+              <input type="checkbox" checked={yours} onChange={(e) => setYours(e.target.checked)} /> Also what you wrote: {and(mine)}.
+              {!yours && ' Unticked, it stays in the folder.'}
+            </label>
+          )}
+          <p>Anything else in the folder stays. Then {p.name} is off the list, and archdoc . there documents it from the start.</p>
+        </>
+      )}
+      {!what.data.trash && !nothing ? (
+        <p className="pop-note" role="alert">
+          archdoc can’t move files to the Trash on this system yet. Show in folder, and remove them there.
+        </p>
+      ) : (
+        <div className="projects-card-acts">
+          <button
+            className="btn btn-ink"
+            disabled={state.busy}
+            onClick={() => {
+              setState({ busy: true })
+              onRemove(yours).catch((e: unknown) => setState({ error: message(e) }))
+            }}
+          >
+            {state.busy ? 'Moving…' : nothing ? 'Take it off the list' : 'Move to the Trash'}
+          </button>
+          <button className="link-btn" onClick={onCancel}>
+            Cancel
+          </button>
+        </div>
+      )}
+      {state.error && (
+        <p className="pop-note" role="alert">
+          {state.error}
+        </p>
       )}
     </div>
   )

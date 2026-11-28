@@ -641,6 +641,27 @@ export interface HomeRepo {
   share?: string
 }
 
+/** What Remove archdoc's files would take from one of a place's repositories, paths relative to it. */
+export interface RemovableRepo {
+  name: string
+  /** What archdoc wrote and no one changed. */
+  ours: string[]
+  /** What a person wrote — chapters written in, corrections, saved layouts — taken only when asked. */
+  yours: string[]
+}
+
+/** What Remove archdoc's files would take from a place; trash is false where archdoc knows no Trash. */
+export interface Removable {
+  repos: RemovableRepo[]
+  trash: boolean
+}
+
+/** What it took: how many files and folders, and the folders in the Trash they went to. */
+export interface RemovedFiles {
+  moved: number
+  to: string[]
+}
+
 /** One folder in Add a project's picker. */
 export interface PickFolder {
   name: string

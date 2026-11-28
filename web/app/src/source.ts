@@ -6,7 +6,7 @@
 // serve's API ('/api/model?v=3'), which every adapter answers in its own way.
 
 import { createContext, useContext } from 'react'
-import type { FolderListing, HomePlace, HomeResponse, SystemResponse, Version } from './api'
+import type { FolderListing, HomePlace, HomeResponse, Removable, RemovedFiles, SystemResponse, Version } from './api'
 
 /** What a place can do. A feature appears only where its capability is true (platform-surface §4.5). */
 export interface Capabilities {
@@ -119,6 +119,10 @@ export interface Homes {
   opened(id: string): Promise<void>
   /** Takes a place off the list — the list only: what archdoc wrote in its folder stays. */
   forget(id: string): Promise<void>
+  /** What Remove archdoc's files would take from a place: archdoc's own files, and apart from them a person's. */
+  removable(id: string): Promise<Removable>
+  /** Moves them to the Trash — a person's too, when yours — and takes the place off the list. */
+  remove(id: string, yours: boolean): Promise<RemovedFiles>
   /** Opens a place's folder in the system's file manager. */
   reveal(id: string): Promise<void>
   /** The folders in path — the home folder when none is given — for Add a project. */

@@ -6,6 +6,13 @@ what is different for a user.
 
 ## Unreleased
 
+- **Remove archdoc's files, from a project's card.** In Projects, **Remove archdoc’s files…** says what
+  archdoc wrote in the project — `.archdoc/` with its version history and AI explanations, the
+  generated documents and diagrams, the chapters nobody has written in — and moves it to the Trash, in
+  one folder you can put back; nothing is deleted. What you wrote — chapters written in, corrections in
+  `rules.yaml`, a saved layout — stays unless you tick it, and your own files beside them are never
+  touched. The project leaves the list, so `archdoc .` there starts from the beginning. macOS and Linux.
+
 - **Features are told from what a person starts.** A chain of entry points is now told from the route a
   page or the app's own code calls — buying from the hold a buyer asks for, not the payment webhook that
   writes more. A route under another thing's path, `/orders/:id/refund`, is the refund's process when it
