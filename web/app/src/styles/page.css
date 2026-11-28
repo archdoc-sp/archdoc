@@ -3191,11 +3191,64 @@ button.projects-card-title:focus-visible {
 .coverage-part details > summary::-webkit-details-marker {
   display: none;
 }
-.coverage-part details > summary .eyebrow::after {
-  content: ' ▸';
+/* Its sections' headings: findable while scrolling — a serif title, its count, a rule above. */
+.cov-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--rule);
+  font: 400 20px/1.3 var(--font-serif);
+  color: var(--ink);
 }
-.coverage-part details[open] > summary .eyebrow::after {
-  content: ' ▾';
+.cov-count {
+  font: 600 11px/1 var(--font-sans);
+  color: var(--muted);
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  padding: 3px 8px;
+}
+.cov-sub {
+  margin: 4px 0 10px;
+  font-size: 13px;
+  color: var(--muted);
+  max-width: 100ch;
+}
+.cov-fold::before {
+  content: '▸';
+  font: 13px var(--font-sans);
+  color: var(--muted);
+}
+.coverage-part details[open] .cov-fold::before {
+  content: '▾';
+}
+/* The sections at a glance, one click each, under the first sentence. */
+.cov-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 4px;
+}
+.cov-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--chip);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.cov-jump:hover {
+  border-color: var(--accent);
+}
+.cov-jump .cov-count {
+  border: 0;
+  padding: 0;
 }
 .not-read-link {
   display: block;

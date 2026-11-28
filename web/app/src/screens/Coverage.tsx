@@ -61,6 +61,23 @@ export function notReadSays(r?: CoverageResponse): string {
   return n ? `${n} ${n === 1 ? 'thing' : 'things'} archdoc couldn’t read` : 'What archdoc couldn’t read'
 }
 
+/** A section's heading: a serif title, its count, and one line saying what it holds — easy to find while scrolling. */
+function Head(props: { id: string; title: string; count?: string; sub?: string; folds?: boolean }) {
+  return (
+    <>
+      <h2 className="cov-head" id={props.id}>
+        {props.folds && <span className="cov-fold" aria-hidden="true" />}
+        <span>{props.title}</span>
+        {props.count !== undefined && <span className="cov-count">{props.count}</span>}
+      </h2>
+      {props.sub && <p className="cov-sub">{props.sub}</p>}
+    </>
+  )
+}
+
+/** Scrolls to a section: the app's own addresses use the #, so sections are reached by script, not by anchor. */
+const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+
 /** A reason as a sentence starts: capitalised, but for archdoc, whose name is always lower case. */
 const opening = (why: string) => (why.startsWith('archdoc') ? why : why.charAt(0).toUpperCase() + why.slice(1))
 
@@ -125,9 +142,23 @@ export function Coverage(props: { go: (r: Partial<Route>) => void }) {
         {r.summary ?? 'Everything in the other screens is proven. This page says where the proof stops.'} Everything else in these docs is proven, each
         fact with the file that says so.
       </p>
+      <nav className="cov-jumps" aria-label="Sections of this page">
+        {[
+          ['cov-not-read', 'Not read at all', r.not_read ? String(notRead.length) : ''],
+          ...(partialCount > 0 ? [['cov-partial', 'Read in part', String(partialCount)]] : []),
+          ['cov-follow', 'Couldn’t follow', String(followCount)],
+          ...(leftOut.length > 0 ? [['cov-left-out', 'Left out on purpose', leftOut.reduce((n, l) => n + l.files, 0).toLocaleString()]] : []),
+          ['cov-limits', 'Beyond what code can tell', ''],
+        ].map(([id, label, n]) => (
+          <button key={id} className="cov-jump" onClick={() => jump(id)}>
+            {label}
+            {n && <span className="cov-count">{n}</span>}
+          </button>
+        ))}
+      </nav>
 
       <section className="coverage-part">
-        <Eyebrow>Not read at all{r.not_read ? ` · ${notRead.length}` : ''}</Eyebrow>
+        <Head id="cov-not-read" title="Not read at all" count={r.not_read ? String(notRead.length) : undefined} sub="Code archdoc found and has no way to read, by folder: none of it is in these docs." />
         {r.not_read === undefined ? (
           <p className="lede-quiet">This report was made by an archdoc that didn’t list what it couldn’t read yet. Update, and it will.</p>
         ) : notRead.length === 0 ? (
@@ -140,8 +171,7 @@ export function Coverage(props: { go: (r: Partial<Route>) => void }) {
 
       {partialCount > 0 && (
         <section className="coverage-part">
-          <Eyebrow>Read in part · {partialCount}</Eyebrow>
-          <p className="lede-quiet">Files the parser could only partly read. What it could read of them is used; the rest may hide a call or an import.</p>
+          <Head id="cov-partial" title="Read in part" count={String(partialCount)} sub="Files the parser could only partly read. What it could read of them is used; the rest may hide a call or an import." />
           {partial.map((x) => {
             const shown = open['partial:' + x.app] ? x.partial : x.partial.slice(0, 6)
             return (
@@ -158,7 +188,7 @@ export function Coverage(props: { go: (r: Partial<Route>) => void }) {
       )}
 
       <section className="coverage-part">
-        <Eyebrow>Read, but couldn’t follow · {followCount}</Eyebrow>
+        <Head id="cov-follow" title="Read, but couldn’t follow" count={String(followCount)} sub="Calls, imports and connections archdoc read, but couldn’t tell where they lead." />
         {followCount === 0 && <p className="lede-quiet">Nothing: every call, import and connection archdoc read, it followed.</p>}
         {calls.length > 0 && (
           <div className="gap-group">
@@ -233,9 +263,10 @@ export function Coverage(props: { go: (r: Partial<Route>) => void }) {
       {leftOut.length > 0 && (
         <section className="coverage-part">
           <details>
-            <summary className="small">
-              <Eyebrow>Left out on purpose · {files(leftOut.reduce((n, l) => n + l.files, 0))}</Eyebrow>
+            <summary>
+              <Head id="cov-left-out" title="Left out on purpose" count={files(leftOut.reduce((n, l) => n + l.files, 0))} folds />
             </summary>
+            <p className="cov-sub">Code archdoc saw and chose not to read: tests, tools’ configuration, libraries others use. Nothing is missing because of it.</p>
             {leftOut.map((l, i) => (
               <div key={i} className="read-row">
                 <div className="small">
@@ -249,8 +280,7 @@ export function Coverage(props: { go: (r: Partial<Route>) => void }) {
       )}
 
       <section className="coverage-part">
-        <Eyebrow>Beyond what reading code can tell</Eyebrow>
-        <p className="lede-quiet">Not gaps in this repository: the limits of the evidence.</p>
+        <Head id="cov-limits" title="Beyond what reading code can tell" sub="Not gaps in this repository: the limits of the evidence." />
         {r.limits.map((l) => (
           <div key={l.limit} className="read-row">
             <div className="small">{l.limit.replace(/\*/g, '')}</div>
@@ -261,8 +291,8 @@ export function Coverage(props: { go: (r: Partial<Route>) => void }) {
 
       <section className="coverage-part">
         <details>
-          <summary className="small">
-            <Eyebrow>What archdoc read</Eyebrow>
+          <summary>
+            <Head id="cov-read" title="What archdoc read" folds />
           </summary>
           {(r.code ?? []).map((x) => (
             <CodeRow key={x.app} c={x} go={props.go} />
