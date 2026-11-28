@@ -1795,3 +1795,28 @@ The ten points this revision left open, settled:
 9. **The link's shapes** (§17.6) are the app's route scheme.
 10. **The Review's own page** lives at Home › What an architect would point out: no menu entry, like
     the honesty map; reached from the tour's last part and from a box's panel.
+
+
+## 18. Built since, without a design round — for the next one (27 Nov)
+
+Built from a conversation, not drawn, and working on this machine. Listed so the next design round
+takes them up: each is first-draft UI.
+
+1. **A project's card in Projects** keeps *Open →* and *Update* as words; *Show in folder*, *Share
+   with your team*, *Start over…* and *Remove from the list* are four icons at its right — a folder,
+   two people, a circular arrow, a cross — drawn on the top bar's grid, muted until hovered, outlined
+   while their panel is open, named on hover and to a screen reader. A card's actions sit at its foot.
+   Open questions: the names show only on hover, so a touch screen gets no words; a card with a panel
+   open falls out of line with its row; whether the two that take things away belong beside the
+   everyday two.
+2. **Start over** (the circular arrow): a panel under the card says the project will open as on its
+   first day — version 1, no AI — and lists what goes to the Trash first, in one folder named after the
+   project: `.archdoc/` with its history and AI explanations, and the files archdoc wrote in
+   `docs/architecture/`. What the person wrote is named behind an unticked box. Then it reads the
+   project again and opens it. Open questions: plain text in a box; only "Starting over…" while it
+   reads; nothing afterwards says where the files went.
+3. **Remove the AI's work**, in Enhance with AI: a link under *Where AI runs* when the project is
+   enhanced — also when AI is not set up, since it asks no model — and a confirmation naming what AI
+   wrote here and what stays (the facts, every version, What was sent to AI's record). The button then
+   reads *Enhance with AI* again. Open questions: a link in small text for something that removes
+   work; Changes shows the version it records with nothing saying why.
