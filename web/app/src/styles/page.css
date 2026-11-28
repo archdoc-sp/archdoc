@@ -8,12 +8,16 @@
   max-width: 1080px;
 }
 
+/* One title for every page: a page's name at 26px; a page whose title is a sentence — "Nothing has
+   been corrected", what a version changed — at 22px, the size the platform's own pages use. */
 .page-title {
-  font: 400 36px/1.15 var(--font-serif);
-  margin: 10px 0 14px;
+  margin: 4px 0 6px;
+  font: 400 26px/1.25 var(--font-serif);
+  color: var(--ink);
 }
 .page-title.small {
-  font-size: 28px;
+  font-size: 22px;
+  line-height: 1.35;
 }
 .lede {
   font: 17px/1.6 var(--font-serif);

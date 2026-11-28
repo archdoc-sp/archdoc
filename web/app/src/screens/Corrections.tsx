@@ -40,7 +40,7 @@ export function Corrections() {
 
   if (!r.data.exists) {
     return (
-      <div className="reading">
+      <div className="reading wide">
         <Eyebrow>Corrections · .archdoc/rules.yaml</Eyebrow>
         <h1 className="page-title small">Nothing has been corrected</h1>
         <p className="lede">

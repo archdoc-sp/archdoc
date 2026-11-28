@@ -41,12 +41,6 @@
   font-size: 13px;
 }
 
-.page-title {
-  margin: 4px 0 6px;
-  font: 400 26px/1.25 var(--font-serif);
-  color: var(--ink);
-}
-
 /* The tour (app-design-screens §2): a bar across the top of the page that stays while it scrolls —
    flush with the page's edge, so nothing scrolls above it, and its steps over the reading column. */
 .tour-strip {

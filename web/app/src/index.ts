@@ -5,6 +5,7 @@
 // base styles — must come before the app's own, which override them. Order is the cascade.
 export { App } from './App'
 export { AccountButton } from './shell/AccountButton'
+export { ThemeButton } from './shell/ThemeButton'
 export { ParentContext } from './shell/parent'
 export type { Crumb, Line } from './shell/parent'
 export { Refusal, SourceProvider } from './source'

@@ -30,7 +30,7 @@ export function Reference(props: { summary: Summary; coverage?: CoverageResponse
   ]
 
   return (
-    <article className="reference">
+    <article className="reference reading wide">
       <div className="page-q">Where is the complete detail?</div>
       <h1 className="page-title">Reference</h1>
       <div className="doors">
