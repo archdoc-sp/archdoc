@@ -6,6 +6,16 @@ what is different for a user.
 
 ## Unreleased
 
+- **Show the AI's work, or hide it.** Enhance with AI's box has a switch: off, every page reads as from
+  the code alone — no description, explanation, feature or scenario the AI wrote — and the button says
+  *AI hidden*; on, it is all back at once. Nothing is removed or asked again, so it costs nothing; the
+  choice is kept per project in this browser. It works the same for every model, local or online, and
+  where archdoc is hosted. *Remove the AI's work* still throws it away.
+- **Enhance with AI where archdoc is hosted says what it did, as it does locally.** By which model, when
+  and what it cost; what it wrote, counted — descriptions, parts, the whole system; *What was sent to
+  AI*, stage by stage with its tokens and cost; and, for those who manage a private project, *Enhance
+  again*, which asks for everything anew.
+
 - **A repository read again with nothing changed no longer loops.** On the website, a branch whose
   latest commit was read and found the same architecture is not said to have moved on — before, its
   notice and the "nothing changed" answer took turns forever. And Got it and Later stay answered in

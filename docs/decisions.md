@@ -2205,3 +2205,12 @@ any other reader that serves one): any bracketed group of labels by their known 
 feature:N named by its feature. Explanations already written read cleanly without being asked again.
 → `internal/semantic/unlabel.go`, test `TestUnlabel`
 
+
+**2026-11-28 — Show the AI's work: a view, filtered where the app reads**
+The user wanted to compare the documentation from the code alone with the AI's, without losing the AI's
+work or paying for it again. A switch in Enhance with AI's box, not a removal: kept per project in the
+browser (localStorage), for every model and every place. It filters where the app reads — the project's
+pages get a Source that answers the explanation as missing and drops every value marked as the model's
+(descriptions, technologies, arrows' words, parts' explanations) — so no screen can show the AI by
+mistake, and none needed changing; the box alone reads past it. Remove the AI's work stays apart.
+→ `web/app/src/aiview.tsx`, `web/app/src/aiwork.ts`, test `aiwork.test.ts`

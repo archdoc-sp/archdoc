@@ -40,6 +40,7 @@ import { SystemSite } from './shell/SystemSite'
 import { HomeSite } from './shell/HomeSite'
 import { NoticeBand } from './shell/Notice'
 import { useReconnect } from './connection'
+import { AIView } from './aiview'
 
 
 /**
@@ -65,7 +66,12 @@ function Repository() {
     const any = createRoute({ getParentRoute: () => root, path: '$' })
     return createRouter({ routeTree: root.addChildren([home, any]), history: createHashHistory(), parseSearch, stringifySearch })
   }, [])
-  return <RouterProvider router={router} />
+  // Every page reads through the switch Show the AI's work: hidden, the AI's words are left out.
+  return (
+    <AIView>
+      <RouterProvider router={router} />
+    </AIView>
+  )
 }
 
 function Shell() {

@@ -975,6 +975,62 @@ button.crumb:hover {
   padding: 6px 0;
   border-top: 1px solid var(--hair);
 }
+/* Show the AI's work: a switch, a view — what AI wrote is kept either way. */
+.enh-switch {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--rule-soft);
+  cursor: pointer;
+}
+.enh-switch input {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 30px;
+  height: 17px;
+  margin: 2px 0 0;
+  border-radius: 9px;
+  background: var(--rule);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.enh-switch input::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--surface);
+  transition: transform 0.15s;
+}
+.enh-switch input:checked {
+  background: var(--ink);
+}
+.enh-switch input:checked::after {
+  transform: translateX(13px);
+}
+.enh-switch input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.enh-sent {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.enh-sent li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--hair);
+  font-size: 12.5px;
+}
 .enh-warning {
   display: flex;
   gap: 10px;

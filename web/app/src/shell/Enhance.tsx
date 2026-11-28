@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import type { AIProvider, AIWhere, Enhanced, Interpretation, UpdateAsk, UpdatePreview } from '../api'
+import type { AIProvider, AIWhere, Enhanced, Interpretation, Model, UpdateAsk, UpdatePreview } from '../api'
 import { anthropic, shortModel } from '../api'
 import { keyRefused, online, providerName, whereOf } from '../ai'
 import type { Route } from '../route'
 import { dollars } from '../screens/Ask'
 import type { Source } from '../source'
 import { useCapabilities, useSource } from '../source'
+import { useAIView, useRawSource } from '../aiview'
 import { copyText } from './copy'
 import type { Updating } from './updating'
 import { lookNow, useUpdating } from './updating'
@@ -135,11 +136,13 @@ export function EnhanceButton(props: {
   const can = useCapabilities()
   const enhanced = useEnhanced()
   const updating = useUpdating()
+  const { shown } = useAIView()
 
   const platform = usePlatformAI(props.version ?? null)
   if (!can.update) return <PlatformButton ai={platform} it={props.it} version={props.version ?? null} open={props.open} onToggle={props.onToggle} onClose={props.onClose} />
 
   const face = faceOf(enhanced, updating)
+  const hidden = !shown && (face === 'done' || face === 'added')
   const p = progressOf(updating?.doing)
   const model = mainModel(enhanced)
   return (
@@ -158,7 +161,8 @@ export function EnhanceButton(props: {
             </>
           )}
           {face === 'fail' && 'Enhancing failed'}
-          {(face === 'done' || face === 'added') && (
+          {hidden && 'AI hidden'}
+          {!hidden && (face === 'done' || face === 'added') && (
             <>
               Enhanced · <span className={`enh-model ${/[:\d]/.test(shortModel(model)) ? 'mono' : ''}`}>{shortModel(model)}</span>
             </>
@@ -543,6 +547,7 @@ function Done(props: {
           {stale && 'The architecture changed: the whole system is explained for an earlier one.'}
         </div>
       )}
+      <AISwitch />
       <WhereLine where={props.where} onChange={props.onChange} />
       {can.update && (
         <p className="enh-sub">
@@ -902,6 +907,10 @@ export interface PlatformAI {
   why?: string | null
   month?: { spent: number; limit: number; used_up: boolean; resets: string; paused_until?: string | null }
   can_explain?: boolean
+  /** For Admins and Owners of a private project: Enhance again — every part and the whole system asked anew. */
+  can_again?: boolean
+  /** What the version's AI cost, in US dollars. */
+  cost?: number | null
   back?: string
 }
 
@@ -960,12 +969,120 @@ export function notEnhancedWhy(ai: PlatformAI): string {
 
 const dollarsOf = (n: number) => `$${n.toFixed(2)}`
 
+/** What was sent to AI for the version, as the explanation records it: each call, its model, its tokens and cost. */
+function PlatformSent(props: { it?: Interpretation }) {
+  const calls = props.it?.calls ?? []
+  const total = calls.reduce((n, c) => n + c.cost, 0)
+  const known = calls.every((c) => c.cost_known)
+  // One line a stage: a feature or a scenario is asked one at a time, so they add up.
+  const stages: { stage: string; models: Set<string>; n: number; tokens: number; cost: number; known: boolean }[] = []
+  for (const c of calls) {
+    let g = stages.find((x) => x.stage === c.stage)
+    if (!g) stages.push((g = { stage: c.stage, models: new Set(), n: 0, tokens: 0, cost: 0, known: true }))
+    g.models.add(shortModel(c.model))
+    g.n++
+    g.tokens += c.input_tokens + c.output_tokens
+    g.cost += c.cost
+    g.known &&= c.cost_known
+  }
+  return (
+    <>
+      <p className="enh-strong">What was sent to AI</p>
+      <p className="enh-sub">
+        This version’s names, paths, the code’s own summaries and short excerpts — its conditions, tests’ names, README and docs, never a file whole — sent to Anthropic, from archdoc.
+      </p>
+      <ul className="enh-sent">
+        {stages.map((g) => (
+          <li key={g.stage}>
+            <span>
+              {stageName(g.stage)}
+              {g.n > 1 ? ` · ${g.n} asks` : ''}
+            </span>
+            <span className="enh-muted mono">
+              {[...g.models].join(', ')} · {g.tokens.toLocaleString()} tokens{g.known ? ` · $${g.cost.toFixed(3)}` : ''}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="enh-sub">
+        {known ? `Explaining the whole system cost $${total.toFixed(3)}` : 'Explaining the whole system'}; the descriptions and what each part does are asked apart, and counted in the version’s cost.
+      </p>
+    </>
+  )
+}
+
+const STAGES: Record<string, string> = {
+  group: 'Grouping: concepts, areas, processes',
+  write: 'What the system is for, and its review',
+  feature: 'The features',
+  scenario: 'The key scenarios',
+  check: 'The check of what it wrote',
+}
+
+const stageName = (s: string) => STAGES[s] ?? s.charAt(0).toUpperCase() + s.slice(1).split('_').join(' ')
+
+/**
+ * Show the AI's work: on, the documentation with what AI wrote; off, as read from the code alone. What AI
+ * wrote is kept either way, and back at once, free (aiview.tsx).
+ */
+function AISwitch() {
+  const { shown, setShown } = useAIView()
+  return (
+    <label className="enh-switch">
+      <input type="checkbox" role="switch" checked={shown} onChange={(e) => setShown(e.target.checked)} />
+      <span>
+        <strong>Show the AI’s work</strong>
+        <span className="enh-sub">
+          {shown
+            ? 'Off, these docs read as from the code alone. What AI wrote is kept, and back at once — nothing is asked again.'
+            : 'Hidden: these docs read as from the code alone. What AI wrote is kept; on shows it again, free.'}
+        </span>
+      </span>
+    </label>
+  )
+}
+
 /** The button on the platform: what the AI did with the version on screen, and Explain now for those who may. */
 function PlatformButton(props: { ai?: PlatformAI; it?: Interpretation; version: number | null; open: boolean; onToggle: () => void; onClose: () => void }) {
   const can = useCapabilities()
   const source = useSource()
+  const raw = useRawSource()
+  const { shown } = useAIView()
   const [asked, setAsked] = useState<{ sending?: boolean; error?: string; done?: boolean }>({})
+  const [view, setView] = useState<'main' | 'sent' | 'again'>('main')
   const ai = props.ai
+  // The box reads the AI's work as it is, shown or hidden: the explanation, and — open — the model.
+  const q = props.version ? `?version=${props.version}` : ''
+  const [rawIt, setRawIt] = useState<Interpretation>()
+  useEffect(() => {
+    let live = true
+    raw.get(`/api/interpretation${q}`).then((r) => r.json()).then(
+      (x: Interpretation) => live && setRawIt(x),
+      () => live && setRawIt(undefined),
+    )
+    return () => {
+      live = false
+    }
+  }, [raw, q, ai?.state])
+  const [model, setModel] = useState<Model>()
+  useEffect(() => {
+    if (!props.open) return
+    let live = true
+    raw.get(`/api/model${q}`).then((r) => r.json()).then(
+      (x: { model?: Model } & Model) => live && setModel(x.model ?? x),
+      () => undefined,
+    )
+    return () => {
+      live = false
+    }
+  }, [raw, q, props.open])
+  const it = props.it ?? rawIt
+  // What it wrote, counted from the model as it is: the descriptions a model wrote, the parts it explained.
+  const wrote = {
+    descriptions: (model?.nodes ?? []).filter((n) => n.description_provenance?.origin === 'model').length,
+    parts: new Set((model?.explanations ?? []).filter((x) => x.provenance?.origin === 'model').map((x) => x.element)).size,
+  }
+  const cost = ai?.cost ?? (it?.cost_known ? it.cost : undefined) ?? undefined
   // Asked for, and now written: the page read what was there before, so it offers to read it again.
   const was = useRef<PlatformAI['state'] | undefined>(undefined)
   const [written, setWritten] = useState(false)
@@ -974,15 +1091,17 @@ function PlatformButton(props: { ai?: PlatformAI; it?: Interpretation; version: 
     was.current = ai?.state
   }, [ai?.state])
   // Where the platform does not say — a published site — the explanation alone tells.
-  const state: PlatformAI['state'] | undefined = ai?.state ?? (props.it ? 'enhanced' : undefined)
+  const state: PlatformAI['state'] | undefined = ai?.state ?? (it ? 'enhanced' : undefined)
   if (!state) return null
-  const by = ai?.models?.split(', ')[0] || props.it?.calls?.map((c) => c.model).find(Boolean)
+  const by = ai?.models?.split(', ')[0] || it?.calls?.map((c) => c.model).find(Boolean)
   const manages = ai?.month !== undefined
   const notAsked = state === 'not_asked'
   const failedFace = state === 'failed' && manages
   const quietNo = state === 'month' || state === 'paused' || (state === 'failed' && !manages)
   const label =
-    state === 'enhanced' ? (
+    state === 'enhanced' && !shown ? (
+      'AI hidden'
+    ) : state === 'enhanced' ? (
       <>
         Enhanced · <span className="enh-model">{shortModel(by)}</span>
       </>
@@ -995,10 +1114,11 @@ function PlatformButton(props: { ai?: PlatformAI; it?: Interpretation; version: 
     ) : (
       'Not enhanced'
     )
-  const explainNow = async () => {
+  const explainNow = async (again = false) => {
     setAsked({ sending: true })
     try {
-      await source.act('/api/ai/explain', { version: props.version })
+      await source.act('/api/ai/explain', { version: props.version, again })
+      setView('main')
       setAsked({ done: true })
       platformCache.forEach((c) => (c.at = 0))
       // Read the state at once: it is being written now, and the button follows it until it is done.
@@ -1052,23 +1172,46 @@ function PlatformButton(props: { ai?: PlatformAI; it?: Interpretation; version: 
               )}
             </>
           )}
-          {state === 'enhanced' && (
+          {state === 'enhanced' && view === 'main' && (
             <>
               <p className="enh-strong">
-                Enhanced with AI by {shortModel(by)}
-                {ai?.at ? ` · ${day(ai.at)}` : ''}.
+                Enhanced with AI by {shortModel(by)}, online
+                {ai?.at ? ` · ${day(ai.at)}` : ''}
+                {cost !== undefined ? ` · $${cost.toFixed(3)}` : ''}.
               </p>
               <div className="pop-q">What it wrote</div>
               <ul className="enh-wrote">
-                <li>
-                  <Diamond /> Descriptions of the parts, and what each part does
-                </li>
-                {props.it && (
+                {wrote.descriptions > 0 && (
                   <li>
-                    <Diamond /> The whole system: what it’s for, {props.it.features.length} features, key scenarios, a review of {props.it.review?.length ?? 0} points
+                    <Diamond /> Descriptions of {wrote.descriptions} part{wrote.descriptions === 1 ? '' : 's'}
+                  </li>
+                )}
+                {wrote.parts > 0 && (
+                  <li>
+                    <Diamond /> What {wrote.parts} part{wrote.parts === 1 ? '' : 's'} do{wrote.parts === 1 ? 'es' : ''}
+                  </li>
+                )}
+                {!model && (
+                  <li>
+                    <Diamond /> Descriptions of the parts, and what each part does
+                  </li>
+                )}
+                {it && (
+                  <li>
+                    <Diamond /> The whole system: what it’s for, {it.features.length} features, key scenarios, a review of {it.review?.length ?? 0} points
                   </li>
                 )}
               </ul>
+              <AISwitch />
+            </>
+          )}
+          {state === 'enhanced' && view === 'sent' && <PlatformSent it={it} />}
+          {state === 'enhanced' && view === 'again' && (
+            <>
+              <p className="enh-strong">Ask AI anew for this version?</p>
+              <p className="enh-sub">
+                Every part, and the whole system, is written again from the start; what it writes replaces what is here. Until it is done the page reads as it is now.
+              </p>
             </>
           )}
           {state === 'running' && <p className="enh-sub">What AI writes appears when it’s done. Everything proven is here already.</p>}
@@ -1085,7 +1228,7 @@ function PlatformButton(props: { ai?: PlatformAI; it?: Interpretation; version: 
               </div>
             </div>
           )}
-          {ai?.can_explain && !asked.done && (
+          {(ai?.can_explain || view === 'again') && !asked.done && (
             <div className="enh-box enh-sends">
               <span aria-hidden="true">⇥</span>
               <span>
@@ -1129,13 +1272,33 @@ function PlatformButton(props: { ai?: PlatformAI; it?: Interpretation; version: 
             </p>
           )}
           <div className="pop-actions enh-actions">
+            {state === 'enhanced' && view === 'main' && !!it?.calls?.length && (
+              <button className="link-btn" onClick={() => setView('sent')}>
+                What was sent to AI →
+              </button>
+            )}
+            {view !== 'main' && (
+              <button className="link-btn" onClick={() => setView('main')}>
+                ← Back
+              </button>
+            )}
             <span className="enh-spacer" />
-            <button className="btn btn-outline" onClick={props.onClose}>
-              Close
+            <button className="btn btn-outline" onClick={view === 'again' ? () => setView('main') : props.onClose}>
+              {view === 'again' ? 'Cancel' : 'Close'}
             </button>
             {ai?.can_explain && !asked.done && (
-              <button className="btn btn-ink" disabled={asked.sending} onClick={explainNow}>
+              <button className="btn btn-ink" disabled={asked.sending} onClick={() => void explainNow()}>
                 <Sparkle /> {notAsked ? 'Enhance' : 'Explain now'}
+              </button>
+            )}
+            {state === 'enhanced' && ai?.can_again && view === 'main' && !asked.done && (
+              <button className="btn btn-ink" onClick={() => setView('again')}>
+                Enhance again…
+              </button>
+            )}
+            {view === 'again' && !asked.done && (
+              <button className="btn btn-ink" disabled={asked.sending} onClick={() => void explainNow(true)}>
+                <Sparkle /> {asked.sending ? 'Asking…' : 'Enhance again'}
               </button>
             )}
           </div>

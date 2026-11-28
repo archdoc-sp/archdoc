@@ -5,6 +5,7 @@ import { useApi } from '../../api'
 import type { Route } from '../../route'
 import { Failure, Loading, TruthMark } from '../../ui/marks'
 import { useCapabilities } from '../../source'
+import { hiddenWhy } from '../../aiwork'
 import { ViewDiagram } from '../explorer/ViewDiagram'
 import { ReturnVisit } from '../home/ReturnVisit'
 import { PathStrip } from './Processes'
@@ -74,13 +75,20 @@ export function Cites({ ids, model, it, go }: { ids: string[]; model: Model; it:
  */
 export function NotExplained({ why, go, onFeatures }: { why?: string; go: Go; onFeatures?: boolean }) {
   const can = useCapabilities()
-  const plain = !why || /not explained —/.test(why) ? 'This version isn’t enhanced.' : why[0].toUpperCase() + why.slice(1) + (why.endsWith('.') ? '' : '.')
+  // Show the AI's work, off: the explanation is there, and hidden — said once, the way back with it.
+  const hidden = why === hiddenWhy
+  const plain = hidden
+    ? 'The AI’s work is hidden: this reads as from the code alone, and every fact in it is proven. Enhance with AI, at the top, shows it again.'
+    : !why || /not explained —/.test(why)
+      ? 'This version isn’t enhanced.'
+      : why[0].toUpperCase() + why.slice(1) + (why.endsWith('.') ? '' : '.')
   return (
     <div className="not-explained" role="note">
       <TruthMark state="proven" />
       <span>
-        {plain} Everything here is proven from the code; the explanations written by AI are absent.
-        {can.update && (!why || /Enhance with AI/.test(why)) && (
+        {plain}
+        {!hidden && ' Everything here is proven from the code; the explanations written by AI are absent.'}
+        {!hidden && can.update && (!why || /Enhance with AI/.test(why)) && (
           <>
             {' '}
             <strong>Enhance with AI</strong>, at the top, writes it.
