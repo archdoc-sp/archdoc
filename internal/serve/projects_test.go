@@ -209,7 +209,7 @@ func TestRemovingAProjectsFiles(t *testing.T) {
 	fail := true
 	rm := &Remover{
 		Removable: func(r string) ([]string, []string, bool, error) {
-			return []string{".archdoc"}, []string{"docs/architecture/01-introduction-and-goals.md"}, true, nil
+			return []string{".archdoc"}, nil, true, nil // nothing of a person's: an empty list, never null
 		},
 		Remove: func(r string, yours bool) ([]string, string, error) {
 			asked = append(asked, fmt.Sprintf("%s %v", filepath.Base(r), yours))
@@ -238,8 +238,11 @@ func TestRemovingAProjectsFiles(t *testing.T) {
 	}
 	json.Unmarshal(rec.Body.Bytes(), &said)
 	if rec.Code != 200 || len(said.Repos) != 1 || said.Repos[0].Name != filepath.Base(root) || !said.Trash ||
-		len(said.Repos[0].Ours) != 1 || len(said.Repos[0].Yours) != 1 {
+		len(said.Repos[0].Ours) != 1 || said.Repos[0].Yours == nil || len(said.Repos[0].Yours) != 0 {
 		t.Fatalf("what would go: %d %s", rec.Code, rec.Body)
+	}
+	if strings.Contains(rec.Body.String(), "null") {
+		t.Errorf("a list the app reads as one is null: %s", rec.Body)
 	}
 
 	if rec := do("/api/home/remove", body, true); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "another disk") {

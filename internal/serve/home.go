@@ -125,7 +125,8 @@ func newHome(up Updater, add Adder, rm *Remover, stop func()) http.Handler {
 					return
 				}
 				trash = trash && can
-				repos = append(repos, map[string]any{"name": filepath.Base(root), "ours": ours, "yours": yours})
+				// Lists, never null: the app reads each as one.
+				repos = append(repos, map[string]any{"name": filepath.Base(root), "ours": list(ours), "yours": list(yours)})
 			}
 			send(w, map[string]any{"repos": repos, "trash": trash})
 		}))
@@ -139,7 +140,7 @@ func newHome(up Updater, add Adder, rm *Remover, stop func()) http.Handler {
 				refuse(w, http.StatusConflict, busy[0].Name+" is being updated — remove its files once that ends")
 				return
 			}
-			var to []string
+			to := []string{}
 			moved := 0
 			for _, root := range placeRoots(p) {
 				paths, folder, err := rm.Remove(root, yours)
@@ -207,6 +208,14 @@ func askedPlace(w http.ResponseWriter, r *http.Request, yours *bool) (recent.Pla
 		*yours = body.Yours
 	}
 	return p, true
+}
+
+// list is s, or an empty list for none: JSON's [] rather than null.
+func list(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
 }
 
 // placeRoots are the repositories of a place: itself, or each one of its system.

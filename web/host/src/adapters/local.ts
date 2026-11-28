@@ -84,11 +84,12 @@ export const home: Source = {
   home: {
     get: () => read('/api/home').then((r) => r.json()),
     open: (place) => (place.kind === 'system' ? systemAt : localAt)(`/at/${place.id}`),
-    opened: (id) => local.act('/api/home/open', { id }),
-    forget: (id) => local.act('/api/home/forget', { id }),
+    // What each answers is the server's own; these promise nothing, and give nothing (a card shows what it gets).
+    opened: (id) => local.act('/api/home/open', { id }).then(() => undefined),
+    forget: (id) => local.act('/api/home/forget', { id }).then(() => undefined),
     removable: (id) => local.act('/api/home/removable', { id }),
     remove: (id, yours) => local.act('/api/home/remove', { id, yours }),
-    reveal: (id) => local.act('/api/home/reveal', { id }),
+    reveal: (id) => local.act('/api/home/reveal', { id }).then(() => undefined),
     folders: (path) => local.act('/api/home/folders', { path: path ?? '' }),
     add: (path) => local.act<{ id: string }>('/api/home/add', { path }).then((r) => r.id),
   },

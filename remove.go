@@ -37,7 +37,7 @@ var yoursInState = map[string]bool{arrange.LayoutFile: true, arrange.ViewsFile: 
 // Removable is what Remove would take from the repository at root. Reading it changes nothing, and
 // opens none of a person's files but rules.yaml, which archdoc reads on every run anyway.
 func Removable(root string) (Removal, error) {
-	r := Removal{Trash: trash.Supported()}
+	r := Removal{Ours: []string{}, Yours: []string{}, Trash: trash.Supported()}
 	entries, err := os.ReadDir(filepath.Join(root, stateDir))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return r, err

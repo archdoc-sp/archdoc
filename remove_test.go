@@ -88,7 +88,7 @@ func TestRemoveTakesOnlyWhatArchdocWroteUnlessAsked(t *testing.T) {
 	}
 
 	// Asked for, the rest goes too — .archdoc/ whole — and the team's own files still stay.
-	if r, _ := archdoc.Removable(dir); len(r.Ours) != 0 || len(r.Yours) != 2 {
+	if r, _ := archdoc.Removable(dir); r.Ours == nil || len(r.Ours) != 0 || len(r.Yours) != 2 {
 		t.Errorf("after the first: ours %v, yours %v", r.Ours, r.Yours)
 	}
 	all, err := archdoc.Remove(dir, archdoc.RemoveOptions{Trash: bin, Yours: true})
