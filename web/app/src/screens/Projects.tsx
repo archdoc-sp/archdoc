@@ -158,6 +158,25 @@ async function updateAll(sources: Source[]): Promise<string> {
   }
 }
 
+/** The card's occasional actions, drawn as the top bar's icons are: a 16-unit grid, a 1.6 stroke. */
+const ICONS = {
+  folder: 'M1.75 4.25h4.5l1.5 1.5h6.5v7H1.75z',
+  team: 'M6 7.5a2.25 2.25 0 1 0 0-4.5 2.25 2.25 0 0 0 0 4.5zM1.75 13c.5-2.3 2.1-3.5 4.25-3.5s3.75 1.2 4.25 3.5M11 3.2a2.1 2.1 0 0 1 0 4.1M12.2 9.7c1.2.5 1.9 1.6 2.1 3.3',
+  again: 'M2.75 8a5.25 5.25 0 1 0 1.6-3.8M2.75 2.5v3h3',
+  remove: 'M4.5 4.5l7 7M11.5 4.5l-7 7',
+}
+
+/** An icon with its name as its tooltip and its label, for a card action that opens a panel or acts at once. */
+function IconButton(props: { name: string; icon: string; open?: boolean; onClick: () => void }) {
+  return (
+    <button className="projects-icon" title={props.name} aria-label={props.name} aria-expanded={props.open} onClick={props.onClick}>
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d={props.icon} />
+      </svg>
+    </button>
+  )
+}
+
 /** One project: what it is, where it is, a line per repository, and what to do. */
 function Card({
   p,
@@ -218,20 +237,28 @@ function Card({
             <button className="projects-link" disabled={state.updating} onClick={update}>
               {state.updating ? 'Updating…' : 'Update'}
             </button>
-            <button className="projects-link" onClick={act(() => home.reveal(p.id))}>
-              Show in folder
-            </button>
-            <button className="projects-link" aria-expanded={!!state.sharing} onClick={() => setState((s) => ({ ...s, sharing: !s.sharing }))}>
-              Share with your team
-            </button>
-            <button className="projects-link" aria-expanded={!!state.clearing} onClick={() => setState((s) => ({ ...s, clearing: !s.clearing, removing: false }))}>
-              Start over…
-            </button>
           </>
         )}
-        <button className="projects-link" onClick={() => setState((s) => ({ ...s, removing: true, clearing: false }))}>
-          Remove from the list
-        </button>
+        <span className="projects-icons">
+          {!gone && (
+            <>
+              <IconButton name="Show in folder" icon={ICONS.folder} onClick={act(() => home.reveal(p.id))} />
+              <IconButton name="Share with your team" icon={ICONS.team} open={!!state.sharing} onClick={() => setState((s) => ({ ...s, sharing: !s.sharing }))} />
+              <IconButton
+                name="Start over…"
+                icon={ICONS.again}
+                open={!!state.clearing}
+                onClick={() => setState((s) => ({ ...s, clearing: !s.clearing, removing: false }))}
+              />
+            </>
+          )}
+          <IconButton
+            name="Remove from the list"
+            icon={ICONS.remove}
+            open={!!state.removing}
+            onClick={() => setState((s) => ({ ...s, removing: !s.removing, clearing: false }))}
+          />
+        </span>
       </div>
       {state.said && (
         <p className="projects-card-note" role="status">

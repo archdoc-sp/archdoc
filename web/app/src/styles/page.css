@@ -2393,8 +2393,8 @@ button.runs-row:hover {
   margin: 16px 0;
 }
 .projects-card {
-  display: grid;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
   gap: 6px;
   padding: 14px;
   background: var(--surface);
@@ -2482,11 +2482,39 @@ button.projects-card-title:focus-visible {
   flex: 0 0 12px;
   font: 700 11px var(--font-mono);
 }
+/* At the card's foot, so the cards of a row line up — a panel opened below pushes them up. */
 .projects-card-acts {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px 14px;
-  margin-top: 4px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+/* Show in folder, Share, Start over, Remove: icons at the card's right, named on hover. */
+.projects-icons {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+.projects-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.projects-icon:hover,
+.projects-icon:focus-visible,
+.projects-icon[aria-expanded='true'] {
+  color: var(--ink);
+  border-color: var(--rule);
+  background: var(--chip);
 }
 .projects-link {
   border: 0;

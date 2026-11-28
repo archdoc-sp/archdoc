@@ -6,6 +6,9 @@ what is different for a user.
 
 ## Unreleased
 
+- **A project's card is quieter.** Open and Update stay as words; Show in folder, Share with your team,
+  Start over and Remove from the list are icons at the card's right, each named on hover, and the
+  cards of a row keep their actions on one line.
 - **Start a project over, from its card.** In Projects, **Start over…** says what archdoc wrote in the
   project — `.archdoc/` with its version history and AI explanations, the generated documents and
   diagrams, the chapters nobody has written in — moves it to the Trash, in one folder you can put back,
