@@ -33,7 +33,7 @@ export function SystemSite({ system, Repository, base = '', above = [] }: { syst
 
   const source = useMemo(() => (name ? system.open(name) : undefined), [system, name])
   const toMap = useMemo(() => () => goTo(base || '/'), [base])
-  const parent = useMemo(() => ({ crumbs: [...above, { label: sys?.name ?? '', open: toMap }], repo: name ?? '' }), [above, sys?.name, name, toMap])
+  const parent = useMemo(() => ({ crumbs: [...above, { label: sys?.name ?? '', open: toMap, name: true }], repo: name ?? '' }), [above, sys?.name, name, toMap])
   const missing = name && sys && !sys.repos.some((r) => r.name === name) ? name : undefined
 
   // A repository waits for its system, so a name the system doesn't hold is told, never asked for.

@@ -95,13 +95,10 @@ export function Whole(props: {
 
   return (
     <div className="whole">
-      {/* A diagram view (UI consistency, 10): the toolbar, its title at the left and its tools at the
-          right, as on Architecture; then the key and the drawing, inside a 16px gutter. */}
+      {/* A diagram view, as Nav F draws Overview: the toolbar with its tools at the right; then, over the
+          dotted canvas inside a 16px gutter, the heading card — title and key — its sentence and the
+          drawing; a box selected opens its panel at the right, as on every canvas. */}
       <div className="explorer-toolbar whole-bar">
-        <div className="c4-head-title">
-          <span className="c4-title">{r.data.title}</span>
-          <span className="c4-plain">Where it runs, and how its parts talk</span>
-        </div>
         <div className="toolbar-gap" />
         <label className="whole-find">
           <Lens />
@@ -124,8 +121,13 @@ export function Whole(props: {
         </div>
         <Download svg={props.svg ?? `/api/overview${q ? q + '&' : '?'}format=svg`} />
       </div>
+      <div className="whole-main">
       <div className="whole-body">
       <div className="c4-head whole-head">
+        <div className="c4-head-title">
+          <span className="c4-title">{r.data.title}</span>
+          <span className="c4-plain">Where it runs, and how its parts talk</span>
+        </div>
         <div className="c4-key" aria-label="Key">
           <span className="view-key-label">Key</span>
           {(
@@ -153,22 +155,8 @@ export function Whole(props: {
             <span className="whole-chip-key">protocol :port</span>
           </span>
         </div>
-        <p className="c4-shows">{shows}</p>
       </div>
-      {chosen && (
-        <Selected
-          box={chosen}
-          boxes={byId}
-          arrows={d.arrows}
-          copied={copied}
-          onCopy={() => {
-            navigator.clipboard?.writeText(window.location.href).then(() => setCopied(true), () => undefined)
-            setTimeout(() => setCopied(false), 1500)
-          }}
-          onSelect={select}
-          go={go}
-        />
-      )}
+      <p className="c4-shows whole-shows">{shows}</p>
       <div className="whole-canvas">
         <svg
           className="whole-svg"
@@ -232,6 +220,22 @@ export function Whole(props: {
           )}
         </svg>
       </div>
+      </div>
+      {chosen && (
+        <Selected
+          box={chosen}
+          boxes={byId}
+          zone={d.zones.find((z) => z.id === chosen.zone)?.label}
+          arrows={d.arrows}
+          copied={copied}
+          onCopy={() => {
+            navigator.clipboard?.writeText(window.location.href).then(() => setCopied(true), () => undefined)
+            setTimeout(() => setCopied(false), 1500)
+          }}
+          onSelect={select}
+          go={go}
+        />
+      )}
       </div>
     </div>
   )
@@ -331,6 +335,8 @@ function Selected(props: {
   box: Box
   boxes: Map<string, Box>
   arrows: Drawing['arrows']
+  /** Where it runs: the zone the box sits in, by its label. */
+  zone?: string
   copied: boolean
   onCopy: () => void
   onSelect: (id: string | null) => void
@@ -353,34 +359,45 @@ function Selected(props: {
       </li>
     )
   }
+  // The panel at the canvas's right, as on every diagram (Nav F, Overview): what the box is, where it
+  // runs and answers, what it talks to, and the way to what it does.
   return (
-    <section className="whole-selected" aria-label={`${b.name}, selected`}>
+    <aside className="whole-selected" aria-label={`${b.name}, selected`}>
       <div className="whole-selected-head">
         <div>
-          <span className="whole-selected-name">{b.name}</span>
-          {b.tag && <span className="whole-selected-tag">{b.tag}</span>}
-          <span className="whole-selected-what">{[b.tech, b.host].filter(Boolean).join(' · ')}</span>
+          <div className="whole-selected-name">{b.name}</div>
+          {b.tech && <div className="whole-selected-what">{b.tech}</div>}
         </div>
-        <div className="whole-selected-tools">
-          {opensAsPart(b) && props.go && (
-            <button className="tool" onClick={() => props.go!({ screen: 'part', focus: b.id, question: 'touches' })}>
-              Open in Architecture
-            </button>
-          )}
-          {shareable && (
-            <button className="tool" onClick={props.onCopy} title="A link that opens the overview on this box">
-              {props.copied ? 'Copied' : 'Copy link'}
-            </button>
-          )}
-          <button className="tool" onClick={() => props.onSelect(null)} aria-label="Clear the selection">
-            ×
-          </button>
-        </div>
+        <button className="whole-selected-close" onClick={() => props.onSelect(null)} aria-label="Clear the selection">
+          ×
+        </button>
       </div>
+      {(props.zone || b.host || b.tag) && (
+        <dl className="whole-selected-facts">
+          {props.zone && (
+            <>
+              <dt>Runs</dt>
+              <dd>{props.zone}</dd>
+            </>
+          )}
+          {b.host && (
+            <>
+              <dt>Address</dt>
+              <dd className="mono">{b.host}</dd>
+            </>
+          )}
+          {b.tag && (
+            <>
+              <dt>Named</dt>
+              <dd className="mono">{b.tag}</dd>
+            </>
+          )}
+        </dl>
+      )}
       <div className="whole-selected-lists">
         {out.length > 0 && (
           <div>
-            <h4>Reaches</h4>
+            <h4>Talks to</h4>
             <ul>{out.map((a) => row(a, a.to))}</ul>
           </div>
         )}
@@ -391,7 +408,17 @@ function Selected(props: {
           </div>
         )}
       </div>
-    </section>
+      {opensAsPart(b) && props.go && (
+        <button className="btn btn-ink whole-selected-go" onClick={() => props.go!({ screen: 'part', focus: b.id, question: 'touches' })}>
+          What it does, in Architecture →
+        </button>
+      )}
+      {shareable && (
+        <button className="link-btn" onClick={props.onCopy} title="A link that opens the overview on this box">
+          {props.copied ? 'Copied' : 'Copy a link to it'}
+        </button>
+      )}
+    </aside>
   )
 }
 

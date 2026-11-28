@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Background, BackgroundVariant, MiniMap, ReactFlow, ReactFlowProvider, ViewportPortal, useReactFlow, useStore } from '@xyflow/react'
 import type { Node as FlowNode } from '@xyflow/react'
@@ -140,7 +141,6 @@ export function Explorer(props: {
         look={look}
         onLook={c4 ? setLook : undefined}
       />
-      {scene.data?.heading && <Heading scene={scene.data} look={c4 ? look : 'archdoc'} />}
       {scene.error && (
         <div className="explorer-state">
           <Failure error={scene.error} />
@@ -166,6 +166,7 @@ export function Explorer(props: {
             delta={delta}
             reload={() => setReload((n) => n + 1)}
             classic={c4 && look === 'classic'}
+            heading={scene.data.heading ? <Heading scene={scene.data} look={c4 ? look : 'archdoc'} /> : undefined}
             open={(id) =>
               level === 'context'
                 ? props.go({ screen: 'architecture', level: scene.data?.tiny && scene.data.components[0] ? componentLevel(scene.data.components[0].id) : 'container', from: props.route.from })
@@ -483,6 +484,8 @@ function Arranged(props: {
   open: (container: string) => void
   /** Drawn in Classic C4's blues. */
   classic?: boolean
+  /** The diagram's heading card — title, plain words, key — over the canvas, inside its gutter. */
+  heading?: ReactNode
 }) {
   const source = useSource()
   const { scene } = props
@@ -548,28 +551,32 @@ function Arranged(props: {
 
   return (
     <>
-      <ArrangementBar
-        scene={scene}
-        moved={moved.length}
-        editable={props.editable}
-        unsaved={props.unsaved}
-        locked={locked}
-        busy={busy}
-        problem={problem}
-        onSave={() => run('/api/layout', { view: scene.view, positions: draft, base: scene.arrangement.hash })}
-        onDiscard={() => {
-          // Undoable, like a move.
-          setHistory((h) => (Object.keys(h.draft).length ? { past: [...h.past, h.draft], draft: {}, future: [] } : h))
-          setProblem(null)
-        }}
-        onReset={() => run('/api/layout/reset', { view: scene.view, base: scene.arrangement.hash })}
-        onReload={() => {
-          setHistory(fresh)
-          setProblem(null)
-          props.reload()
-        }}
-      />
+      {/* As Nav F draws the canvas: over the dots, inside a 16px gutter, the heading card, then the
+          drawing; what is selected opens in the panel at the right, flush with the edge. */}
       <div className={`explorer-body ${props.selected ? '' : 'nothing-selected'}`}>
+        <div className="explorer-stage">
+          {props.heading}
+          <ArrangementBar
+            scene={scene}
+            moved={moved.length}
+            editable={props.editable}
+            unsaved={props.unsaved}
+            locked={locked}
+            busy={busy}
+            problem={problem}
+            onSave={() => run('/api/layout', { view: scene.view, positions: draft, base: scene.arrangement.hash })}
+            onDiscard={() => {
+              // Undoable, like a move.
+              setHistory((h) => (Object.keys(h.draft).length ? { past: [...h.past, h.draft], draft: {}, future: [] } : h))
+              setProblem(null)
+            }}
+            onReset={() => run('/api/layout/reset', { view: scene.view, base: scene.arrangement.hash })}
+            onReload={() => {
+              setHistory(fresh)
+              setProblem(null)
+              props.reload()
+            }}
+          />
         <div className={`explorer-canvas ${props.classic ? 'classic' : ''}`}>
           <Canvas
             scene={scene}
@@ -593,6 +600,7 @@ function Arranged(props: {
             opens={opens}
             open={props.open}
           />
+        </div>
         </div>
         <Inspector
           model={scene.model}
@@ -1080,6 +1088,7 @@ function Heading(props: { scene: SceneResponse; look: Look }) {
     return 'Where data comes in, where it goes, and where it is kept.'
   })()
   return (
+    <>
     <div className="c4-head">
       <div className="c4-head-title">
         <span className="c4-title">{h.title}</span>
@@ -1103,8 +1112,9 @@ function Heading(props: { scene: SceneResponse; look: Look }) {
           </span>
         ))}
       </div>
-      <p className="c4-shows">{shows}</p>
     </div>
+    <p className="c4-shows">{shows}</p>
+    </>
   )
 }
 

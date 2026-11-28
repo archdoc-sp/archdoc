@@ -4,6 +4,8 @@ import { createContext, useContext } from 'react'
 export interface Crumb {
   label: string
   open: () => void
+  /** A place's own name — a system's, a repository's — set in mono; a word like Projects is not. */
+  name?: boolean
 }
 
 /**

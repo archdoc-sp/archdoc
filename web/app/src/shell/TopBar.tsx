@@ -111,7 +111,7 @@ export function TopBar(props: {
   const section = sectionOf(route.screen)
   const canvas = route.screen === 'architecture' || route.screen === 'data'
   const crumbs: { label: string; mono?: boolean; on?: () => void }[] = [
-    ...(parent?.crumbs ?? []).map((c) => ({ label: c.label, mono: true, on: c.open })),
+    ...(parent?.crumbs ?? []).map((c) => ({ label: c.label, mono: !!c.name, on: c.open })),
     { label: parent?.repo ?? s.name, mono: true, on: () => go({ screen: 'home' }) },
     { label: titles[section], on: route.screen !== section || (canvas && route.level) ? () => go({ screen: section }) : undefined },
     ...(route.screen !== section ? [{ label: route.screen === 'part' && route.focus ? props.name(route.focus) : titles[route.screen] }] : []),

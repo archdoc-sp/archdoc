@@ -67,7 +67,7 @@ export function SystemFrame(props: { sys?: SystemResponse; above?: Crumb[]; on: 
           <nav className="crumbs" aria-label="Where you are">
             {(props.above ?? []).map((c) => (
               <span key={c.label} className="crumb-step">
-                <button className="crumb mono" onClick={c.open}>
+                <button className={`crumb ${c.name ? 'mono' : ''}`} onClick={c.open}>
                   {c.label}
                 </button>
                 <span className="crumb-sep">›</span>
