@@ -88,7 +88,7 @@ export const home: Source = {
     opened: (id) => local.act('/api/home/open', { id }).then(() => undefined),
     forget: (id) => local.act('/api/home/forget', { id }).then(() => undefined),
     removable: (id) => local.act('/api/home/removable', { id }),
-    remove: (id, yours) => local.act('/api/home/remove', { id, yours }),
+    startOver: (id, yours) => local.act('/api/home/start-over', { id, yours }),
     reveal: (id) => local.act('/api/home/reveal', { id }).then(() => undefined),
     folders: (path) => local.act('/api/home/folders', { path: path ?? '' }),
     add: (path) => local.act<{ id: string }>('/api/home/add', { path }).then((r) => r.id),

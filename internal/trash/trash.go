@@ -1,5 +1,5 @@
 // Package trash moves files into this computer's Trash, where a person can still get them back —
-// never deletes them. It is how Remove archdoc's files takes them away (Projects).
+// never deletes them. It is how Start over takes them away (Projects).
 package trash
 
 import (

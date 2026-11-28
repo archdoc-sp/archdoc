@@ -1,4 +1,4 @@
-// Remove archdoc's files, on a project's card (Projects): what would go, in words.
+// Start over, on a project's card (Projects): what would go, in words.
 
 import { number } from './sentence'
 

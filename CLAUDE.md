@@ -95,8 +95,8 @@ acceptance criterion.
    (`/api/yours`, decisions 24 Nov) — never through a link, never into a record or a published site;
    and the evidence an explanation reads — the README, documents outside `docs/architecture`, tests'
    names — as short cited excerpts (`internal/extract/evidence.go`, decisions 25 Nov), never written.
-   Remove archdoc's files (Projects) moves the write set to the Trash, and a person's files only when
-   they tick them (decisions 27 Nov).
+   Start over (Projects) moves the write set to the Trash, and a person's files only when they tick
+   them (decisions 27 Nov).
 3. **Only `internal/semantic` may make outbound network calls.** This is what makes AC-8
    provable by an import test rather than a manual audit. No other package imports an HTTP
    client for egress.
@@ -132,7 +132,7 @@ Packages follow architectural seams, not the capability catalog's chapters. See
 | `internal/semantic` | The network boundary: Enhance with AI's labels, explanations and the system's interpretation (`interpret*.go`), Ask, the plan check, and what each remembers |
 | `internal/render` | Layout, SVG, Mermaid; the list of views; the documents, sized to the project |
 | `internal/arrange` | `layout.yaml`, `views.yaml` — presentation a person saves, applied over the layout |
-| `internal/trash` | This computer's Trash — macOS and Linux — where Remove archdoc's files moves what it takes; never a deletion |
+| `internal/trash` | This computer's Trash — macOS and Linux — where Start over moves what it takes; never a deletion |
 | `internal/serve` | Local HTTP, the action gate, the published-site export, embedded web assets; Projects' actions — the folder picker lists only from the home folder down |
 | `archdoc` (the module root) | **The public API** — `Generate`, `Diff`/`Compare`, `Status`, `BuildSite`, `MakeRecord`/`ReadRecord`/`BuildSiteFromRecord` (a site built where the repository is not), `Interpret` (the system explained), `Read`, `Find`, `OpenHistory`, `Fingerprint`, `Init`, `Remember`/`Opened` (the Projects list), `Removable`/`Remove` (a repository's archdoc files, to the Trash); the pipeline's one door. Types are aliases of `internal/core`. Prints nothing itself: output goes to the caller's `Log` writer; paid runs ask the caller's `Consent` |
 | `server` | Serves the app for one repository, a folder of them as a system, or Projects as this machine's one archdoc (found, and restarted, through `running.json`) — public, and apart from the root so the API never imports `net/http` |

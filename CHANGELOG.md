@@ -6,12 +6,17 @@ what is different for a user.
 
 ## Unreleased
 
-- **Remove archdoc's files, from a project's card.** In Projects, **Remove archdoc’s files…** says what
-  archdoc wrote in the project — `.archdoc/` with its version history and AI explanations, the
-  generated documents and diagrams, the chapters nobody has written in — and moves it to the Trash, in
-  one folder you can put back; nothing is deleted. What you wrote — chapters written in, corrections in
-  `rules.yaml`, a saved layout — stays unless you tick it, and your own files beside them are never
-  touched. The project leaves the list, so `archdoc .` there starts from the beginning. macOS and Linux.
+- **Start a project over, from its card.** In Projects, **Start over…** says what archdoc wrote in the
+  project — `.archdoc/` with its version history and AI explanations, the generated documents and
+  diagrams, the chapters nobody has written in — moves it to the Trash, in one folder you can put back,
+  and reads the project again: it opens as on its first day, version 1, no AI. Nothing is deleted. What
+  you wrote — chapters written in, corrections in `rules.yaml`, a saved layout — stays unless you tick
+  it, and your own files beside them are never touched. macOS and Linux.
+- **Remove the AI's work, in Enhance with AI.** What a model wrote in a project — the descriptions,
+  what each part does, the whole system explained, the answers Ask and the plan check remember — goes,
+  and archdoc reads the project again without it: the facts and every version stay, the next version
+  has no AI in it, and Enhance asks anew. Free; nothing is sent. What was sent to AI keeps its record of
+  every request and what it cost. It is there whether or not AI is set up in the terminal.
 
 - **Features are told from what a person starts.** A chain of entry points is now told from the route a
   page or the app's own code calls — buying from the hold a buyer asks for, not the payment webhook that

@@ -433,3 +433,76 @@ func TestTheAppSeesACommitLand(t *testing.T) {
 		t.Errorf("updated, the same architecture: %+v", got)
 	}
 }
+
+// Remove the AI's work: what models wrote goes — the descriptions, what each part does, the whole
+// system, the record of each enhancement, the remembered answers — and a plain update runs after it,
+// asking no AI. The facts stay, and What was sent to AI keeps its record. Not while an update runs.
+func TestRemoveTheAIsWork(t *testing.T) {
+	release := make(chan struct{})
+	ran := make(chan Run, 2)
+	s, do := updatingServer(t, func(ctx context.Context, root string, r Run) (Outcome, error) {
+		ran <- r
+		<-release
+		return Outcome{Version: 3, Changed: true}, nil
+	})
+	state := filepath.Join(s.root, ".archdoc")
+	for _, name := range append(aiFiles, "model.json", "rules.yaml") {
+		if err := os.WriteFile(filepath.Join(state, name), []byte("{}"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h, err := s.open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.Keep("ask", "what touches the users table", []byte(`{"answer":"…"}`))
+	h.Keep("plan", "plans.md", []byte(`{}`))
+	runID, err := h.SaveRun(store.Run{Status: "ok", EgressMode: "structure-only", Model: "claude-haiku-5-5"})
+	logged, _ := h.Runs(100)
+	h.Close()
+	if err != nil || runID == 0 {
+		t.Fatalf("a run to keep: %d %v", runID, err)
+	}
+
+	rec := do("POST", "/api/ai/forget", "")
+	var said struct {
+		Removed  []string
+		Answers  int
+		Updating bool
+	}
+	json.Unmarshal(rec.Body.Bytes(), &said)
+	if rec.Code != http.StatusAccepted || len(said.Removed) != len(aiFiles) || said.Answers != 2 || !said.Updating {
+		t.Fatalf("removing the AI's work: %d %s", rec.Code, rec.Body)
+	}
+	for _, name := range aiFiles {
+		if _, err := os.Stat(filepath.Join(state, name)); !os.IsNotExist(err) {
+			t.Errorf("%s is still there", name)
+		}
+	}
+	for _, name := range []string{"model.json", "rules.yaml"} {
+		if _, err := os.Stat(filepath.Join(state, name)); err != nil {
+			t.Errorf("%s went, and is not the AI's", name)
+		}
+	}
+	h, _ = s.open()
+	if b, _, _ := h.Recall("ask", "what touches the users table"); b != nil {
+		t.Error("an answer to Ask is still remembered")
+	}
+	if runs, _ := h.Runs(100); len(runs) != len(logged) {
+		t.Errorf("What was sent to AI lost its record: %d runs, were %d", len(runs), len(logged))
+	}
+	h.Close()
+
+	select {
+	case r := <-ran:
+		if r.Label || r.Explain || r.Interpret || r.Again {
+			t.Errorf("the update after it asked for AI: %+v", r)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no update ran after the AI's work went")
+	}
+	if rec := do("POST", "/api/ai/forget", ""); rec.Code != http.StatusConflict {
+		t.Errorf("while the update runs: %d %s", rec.Code, rec.Body)
+	}
+	close(release)
+}

@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { oursSays, yoursSays } from '../src/removal.ts'
 
-// What Remove archdoc's files says it would take: .archdoc/ named for what it holds, and the files in
+// What Start over says it would take: .archdoc/ named for what it holds, and the files in
 // docs/architecture/ counted — nothing to say when there is nothing.
 test('archdoc’s own files, in a phrase', () => {
   assert.equal(

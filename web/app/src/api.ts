@@ -641,7 +641,7 @@ export interface HomeRepo {
   share?: string
 }
 
-/** What Remove archdoc's files would take from one of a place's repositories, paths relative to it. */
+/** What Start over would take from one of a place's repositories, paths relative to it. */
 export interface RemovableRepo {
   name: string
   /** What archdoc wrote and no one changed. */
@@ -650,16 +650,18 @@ export interface RemovableRepo {
   yours: string[]
 }
 
-/** What Remove archdoc's files would take from a place; trash is false where archdoc knows no Trash. */
+/** What Start over would take from a place; trash is false where archdoc knows no Trash. */
 export interface Removable {
   repos: RemovableRepo[]
   trash: boolean
 }
 
-/** What it took: how many files and folders, and the folders in the Trash they went to. */
-export interface RemovedFiles {
+/** Start over: how many files and folders went, the folders in the Trash they went to, and the place read again. */
+export interface StartedOver {
   moved: number
   to: string[]
+  /** The place's id, read again; absent where archdoc can't read it from here. */
+  id?: string
 }
 
 /** One folder in Add a project's picker. */

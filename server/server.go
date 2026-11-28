@@ -51,7 +51,7 @@ func ServeMachine(ctx context.Context, port int, ready func(url string)) error {
 	return serve.ServeMachine(ctx, port, update, add, remover, ready)
 }
 
-// remover is Remove archdoc's files, for Projects: package archdoc's Removable and Remove.
+// remover is Start over's removal, for Projects: package archdoc's Removable and Remove.
 var remover = &serve.Remover{
 	Removable: func(root string) ([]string, []string, bool, error) {
 		r, err := archdoc.Removable(root)

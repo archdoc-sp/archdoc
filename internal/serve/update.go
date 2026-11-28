@@ -199,25 +199,43 @@ func (s *Server) startUpdate(w http.ResponseWriter, r *http.Request) {
 		refuse(w, http.StatusBadRequest, semantic.NotReady())
 		return
 	}
-	s.app.mu.Lock()
-	if s.app.running != nil {
-		s.app.mu.Unlock()
-		refuse(w, http.StatusConflict, "an update started here is running already")
+	if why := s.begin(body); why != "" {
+		refuse(w, http.StatusConflict, why)
 		return
 	}
-	if busy, ok := store.Running(s.root); ok {
-		s.app.mu.Unlock()
-		refuse(w, http.StatusConflict, busy.By+" is updating this repository already")
-		return
-	}
-	now := time.Now()
-	ctx, stop := context.WithCancel(context.Background())
-	s.app.running, s.app.ai, s.app.stop = &now, ai, stop
-	s.app.mu.Unlock()
-
-	go s.runUpdate(ctx, body, now)
 	w.WriteHeader(http.StatusAccepted)
 	send(w, map[string]any{"started": true})
+}
+
+// begin starts an update, unless one is running — then it says why not.
+func (s *Server) begin(body update) string {
+	s.app.mu.Lock()
+	defer s.app.mu.Unlock()
+	if why := s.busy(); why != "" {
+		return why
+	}
+	s.beginLocked(body)
+	return ""
+}
+
+// beginLocked starts an update; the caller holds s.app.mu and found nothing busy.
+func (s *Server) beginLocked(body update) {
+	now := time.Now()
+	ctx, stop := context.WithCancel(context.Background())
+	s.app.running, s.app.ai, s.app.stop = &now, body.ai(), stop
+	go s.runUpdate(ctx, body, now)
+}
+
+// busy is why nothing may change the repository now — an update running, here or from a terminal —
+// or "". The caller holds s.app.mu.
+func (s *Server) busy() string {
+	if s.app.running != nil {
+		return "an update started here is running already"
+	}
+	if b, ok := store.Running(s.root); ok {
+		return b.By + " is updating this repository already"
+	}
+	return ""
 }
 
 // runUpdate is one update from the app, to its end — or until Stop.

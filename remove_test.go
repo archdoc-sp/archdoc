@@ -11,7 +11,7 @@ import (
 	"github.com/cruzambrociogl/archdoc"
 )
 
-// Remove archdoc's files: what archdoc wrote and no one changed goes to the Trash; what a person
+// Start over's removal: what archdoc wrote and no one changed goes to the Trash; what a person
 // wrote — a chapter written in, a saved layout — stays until asked for, and a person's own file
 // beside them never goes. Nothing is deleted.
 func TestRemoveTakesOnlyWhatArchdocWroteUnlessAsked(t *testing.T) {

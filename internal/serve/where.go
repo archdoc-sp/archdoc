@@ -65,6 +65,8 @@ func (s *Server) aiChoose(w http.ResponseWriter, r *http.Request) {
 const (
 	enhancedFile = "enhanced.json"
 	memoryFile   = "interpretations.json"
+	// labelsFile is the descriptions a model wrote, remembered against what each was written about.
+	labelsFile = "labels.json"
 )
 
 // aiEnhanced is what the button shows on every page (the platform's docs/local-version.md §14.3): the

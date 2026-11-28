@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -52,6 +53,55 @@ func (s *Server) registerAI() {
 	s.mux.HandleFunc("GET /api/plan", s.planPreview)
 	s.mux.HandleFunc("/api/plan/files", s.action(s.planFiles))
 	s.mux.HandleFunc("/api/plan/check", s.action(s.planCheck))
+	s.mux.HandleFunc("/api/ai/forget", s.action(s.forgetAI))
+}
+
+// ——— Remove the AI's work ———
+
+// aiFiles are what Enhance with AI keeps in .archdoc/: the descriptions, what each part does, the
+// whole system explained, and the record of each enhancement.
+var aiFiles = []string{labelsFile, memoryFile, interpretationFile, enhancedFile}
+
+// forgetAI is Remove the AI's work (Enhance with AI): what models wrote here goes — aiFiles, and the
+// answers Ask and the plan check remember — and an update without AI then writes the version and the
+// documents without it. The facts and every version before stay; What was sent to AI keeps its
+// record, which is what was sent and what it cost. Free: nothing is sent. Not while an update runs.
+func (s *Server) forgetAI(w http.ResponseWriter, r *http.Request) {
+	if s.update == nil {
+		refuse(w, http.StatusForbidden, switchedOff)
+		return
+	}
+	s.app.mu.Lock()
+	defer s.app.mu.Unlock()
+	if why := s.busy(); why != "" {
+		refuse(w, http.StatusConflict, why)
+		return
+	}
+	removed := []string{}
+	for _, name := range aiFiles {
+		err := os.Remove(filepath.Join(s.root, ".archdoc", name))
+		switch {
+		case err == nil:
+			removed = append(removed, ".archdoc/"+name)
+		case !errors.Is(err, fs.ErrNotExist):
+			fail(w, err)
+			return
+		}
+	}
+	h, err := s.open()
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	answers, err := h.ForgetAnswers()
+	h.Close()
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	s.beginLocked(update{})
+	w.WriteHeader(http.StatusAccepted)
+	send(w, map[string]any{"removed": removed, "answers": answers, "updating": true})
 }
 
 // ——— Ask ———

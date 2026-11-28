@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -200,10 +201,10 @@ func TestShareNamesTheRepositoryOnItsProvider(t *testing.T) {
 	}
 }
 
-// Remove archdoc's files: behind the gate; what each repository would lose, archdoc's and a person's
-// apart; a removal that fails leaves the project on the list, and one that succeeds takes it off — so
-// archdoc . there starts anew — and stops serving it.
-func TestRemovingAProjectsFiles(t *testing.T) {
+// Start over: behind the gate; what each repository would lose, archdoc's and a person's apart; a
+// removal that fails leaves the project on the list; one that succeeds puts the files in the Trash,
+// takes the project off the list, and reads it again — so it opens as on its first day.
+func TestStartingAProjectOver(t *testing.T) {
 	root := repo(t)
 	var asked []string
 	fail := true
@@ -212,14 +213,18 @@ func TestRemovingAProjectsFiles(t *testing.T) {
 			return []string{".archdoc"}, nil, true, nil // nothing of a person's: an empty list, never null
 		},
 		Remove: func(r string, yours bool) ([]string, string, error) {
-			asked = append(asked, fmt.Sprintf("%s %v", filepath.Base(r), yours))
+			asked = append(asked, fmt.Sprintf("remove %s %v", filepath.Base(r), yours))
 			if fail {
 				return nil, "", fmt.Errorf("%s is on another disk than the Trash, so its files can’t be moved there; nothing was moved", r)
 			}
-			return []string{".archdoc", "docs/architecture/01-introduction-and-goals.md"}, "/Trash/shop — archdoc files", nil
+			return []string{".archdoc"}, "/Trash/shop — archdoc files", nil
 		},
 	}
-	_, do := projectsHome(t, nil, rm)
+	add := func(ctx context.Context, path string, log io.Writer) (string, error) {
+		asked = append(asked, "read "+filepath.Base(path))
+		return path, recent.Touch(path, time.Now().UTC())
+	}
+	_, do := projectsHome(t, add, rm)
 	if err := recent.Touch(root, time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +250,7 @@ func TestRemovingAProjectsFiles(t *testing.T) {
 		t.Errorf("a list the app reads as one is null: %s", rec.Body)
 	}
 
-	if rec := do("/api/home/remove", body, true); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "another disk") {
+	if rec := do("/api/home/start-over", body, true); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "another disk") {
 		t.Errorf("a removal that fails: %d %s", rec.Code, rec.Body)
 	}
 	if list, _ := recent.List(); len(list) != 1 {
@@ -253,22 +258,21 @@ func TestRemovingAProjectsFiles(t *testing.T) {
 	}
 
 	fail = false
-	rec = do("/api/home/remove", body, true)
-	var gone struct {
+	rec = do("/api/home/start-over", body, true)
+	var over struct {
+		ID    string
 		Moved int
 		To    []string
 	}
-	json.Unmarshal(rec.Body.Bytes(), &gone)
-	if rec.Code != 200 || gone.Moved != 2 || len(gone.To) != 1 || gone.To[0] != "/Trash/shop — archdoc files" {
-		t.Fatalf("removing: %d %s", rec.Code, rec.Body)
+	json.Unmarshal(rec.Body.Bytes(), &over)
+	if rec.Code != 200 || over.ID != recent.ID(root) || over.Moved != 1 || len(over.To) != 1 || over.To[0] != "/Trash/shop — archdoc files" {
+		t.Fatalf("starting over: %d %s", rec.Code, rec.Body)
 	}
-	if want := filepath.Base(root) + " true"; len(asked) != 2 || asked[1] != want {
-		t.Errorf("Remove was asked %v, want yours on the second: %s", asked, want)
+	name := filepath.Base(root)
+	if want := []string{"remove " + name + " true", "remove " + name + " true", "read " + name}; !slices.Equal(asked, want) {
+		t.Errorf("asked %v, want %v: read again after the files went", asked, want)
 	}
-	if list, _ := recent.List(); len(list) != 0 {
-		t.Errorf("still on the list: %+v", list)
-	}
-	if rec := do("/api/home/remove", body, true); rec.Code != http.StatusNotFound {
-		t.Errorf("removing it again: %d", rec.Code)
+	if list, _ := recent.List(); len(list) != 1 || !list[0].Opened.IsZero() {
+		t.Errorf("after starting over, the list: %+v — on it again, never opened", list)
 	}
 }

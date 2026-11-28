@@ -1,6 +1,7 @@
 package serve
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -107,9 +108,9 @@ func newHome(up Updater, add Adder, rm *Remover, stop func()) http.Handler {
 		drop(body.ID)
 		send(w, map[string]any{"forgotten": body.ID})
 	}))
-	// Remove archdoc's files (Projects): what each of the place's repositories would lose — archdoc's
-	// own files, and apart from them a person's — then, asked, all of it to the Trash and the place off
-	// the list, so archdoc . there starts as if for the first time. Not while the app is updating it.
+	// Start over (Projects): what each of the place's repositories would lose — archdoc's own files,
+	// and apart from them a person's — then, asked, all of it to the Trash, the place off the list,
+	// and read again as on its first day: version 1, no AI. Not while the app is updating it.
 	if rm != nil {
 		mux.HandleFunc("/api/home/removable", gated(token, func(w http.ResponseWriter, r *http.Request) {
 			p, ok := askedPlace(w, r, nil)
@@ -130,14 +131,14 @@ func newHome(up Updater, add Adder, rm *Remover, stop func()) http.Handler {
 			}
 			send(w, map[string]any{"repos": repos, "trash": trash})
 		}))
-		mux.HandleFunc("/api/home/remove", gated(token, func(w http.ResponseWriter, r *http.Request) {
+		mux.HandleFunc("/api/home/start-over", gated(token, func(w http.ResponseWriter, r *http.Request) {
 			var yours bool
 			p, ok := askedPlace(w, r, &yours)
 			if !ok {
 				return
 			}
 			if busy := busyIn(p); len(busy) > 0 {
-				refuse(w, http.StatusConflict, busy[0].Name+" is being updated — remove its files once that ends")
+				refuse(w, http.StatusConflict, busy[0].Name+" is being updated — start it over once that ends")
 				return
 			}
 			to := []string{}
@@ -159,7 +160,19 @@ func newHome(up Updater, add Adder, rm *Remover, stop func()) http.Handler {
 				return
 			}
 			drop(recent.ID(p.Path))
-			send(w, map[string]any{"moved": moved, "to": to})
+			out := map[string]any{"moved": moved, "to": to}
+			// Read again, as Add a project reads a folder: the first day's documentation, opened next.
+			if add != nil {
+				var log bytes.Buffer
+				root, err := add(r.Context(), p.Path, &syncWriter{w: &log})
+				if err != nil {
+					refuse(w, http.StatusConflict, "archdoc’s files are in the Trash, but reading the project again failed: "+err.Error())
+					return
+				}
+				drop(recent.ID(root))
+				out["id"] = recent.ID(root)
+			}
+			send(w, out)
 		}))
 	}
 	mux.HandleFunc("/at/{id}/", func(w http.ResponseWriter, r *http.Request) {

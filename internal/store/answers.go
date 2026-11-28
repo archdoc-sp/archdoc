@@ -21,6 +21,16 @@ CREATE TABLE IF NOT EXISTS answers (
 );
 `
 
+// ForgetAnswers removes every remembered answer, Ask's and the plan check's — Remove the AI's work —
+// and says how many went. Asking again is asked, and paid, anew.
+func (s *Store) ForgetAnswers() (int64, error) {
+	res, err := s.db.Exec(`DELETE FROM answers`)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
 // Keep remembers an answer of a kind ("ask", "plan") by its key, replacing an older one.
 func (s *Store) Keep(kind, key string, body []byte) error {
 	_, err := s.db.Exec(`INSERT OR REPLACE INTO answers (kind, key, created_at, body) VALUES (?, ?, ?, ?)`,

@@ -190,10 +190,11 @@ function PopHead(props: { title: string; sign: 'spk' | 'dia' | 'none'; onClose: 
 
 // ——— What the button opens ———
 
-type View = { kind: 'main' } | { kind: 'form'; again: boolean; only?: UpdateAsk['what'][] } | { kind: 'where'; back: View }
+type View = { kind: 'main' } | { kind: 'form'; again: boolean; only?: UpdateAsk['what'][] } | { kind: 'where'; back: View } | { kind: 'forget' }
 
 function EnhancePop(props: { face: Face; enhanced?: Enhanced; updating?: Updating; go: (r: Partial<Route>) => void; onClose: () => void }) {
   const source = useSource()
+  const can = useCapabilities()
   const [where, setWhere] = useState<AIWhere | undefined>()
   const [view, setView] = useState<View>({ kind: 'main' })
   const look = () =>
@@ -207,6 +208,8 @@ function EnhancePop(props: { face: Face; enhanced?: Enhanced; updating?: Updatin
   }, [source])
 
   const close = props.onClose
+  // Free, and asks no model: reachable whether or not AI is set up here.
+  if (view.kind === 'forget' && props.face !== 'run') return <ForgetAI enhanced={props.enhanced} onCancel={() => setView({ kind: 'main' })} onDone={close} />
   if (!where) return <Pop onClose={close} title="Enhance with AI" sign="spk"><p className="enh-sub">Looking at what this machine has for AI…</p></Pop>
 
   if (view.kind === 'where' || (!where.ready && props.face !== 'run')) {
@@ -220,6 +223,14 @@ function EnhancePop(props: { face: Face; enhanced?: Enhanced; updating?: Updatin
           onDone={view.kind === 'where' ? () => setView(view.back) : close}
           doneLabel={view.kind === 'where' ? 'Done' : 'Close'}
         />
+        {view.kind !== 'where' && can.update && enhancedAny(props.enhanced) && (
+          <p className="enh-sub">
+            <button className="link-btn" onClick={() => setView({ kind: 'forget' })}>
+              Remove the AI’s work…
+            </button>{' '}
+            Back to the facts alone, free; nothing is sent.
+          </p>
+        )}
       </Pop>
     )
   }
@@ -265,7 +276,17 @@ function EnhancePop(props: { face: Face; enhanced?: Enhanced; updating?: Updatin
         </div>
       </Pop>
     )
-  return <Done enhanced={props.enhanced} where={where} onChange={changeWhere} onAgain={(only) => setView({ kind: 'form', again: !only, only })} go={props.go} close={close} />
+  return (
+    <Done
+      enhanced={props.enhanced}
+      where={where}
+      onChange={changeWhere}
+      onAgain={(only) => setView({ kind: 'form', again: !only, only })}
+      onForget={() => setView({ kind: 'forget' })}
+      go={props.go}
+      close={close}
+    />
+  )
 }
 
 function Pop(props: { title: string; sign: 'spk' | 'dia' | 'none'; onClose: () => void; children: React.ReactNode }) {
@@ -474,7 +495,16 @@ function Form(props: {
 }
 
 /** Enhanced: by which model, when, for what; what it wrote; what is missing since. */
-function Done(props: { enhanced?: Enhanced; where: AIWhere; onChange: () => void; onAgain: (only?: UpdateAsk['what'][]) => void; go: (r: Partial<Route>) => void; close: () => void }) {
+function Done(props: {
+  enhanced?: Enhanced
+  where: AIWhere
+  onChange: () => void
+  onAgain: (only?: UpdateAsk['what'][]) => void
+  onForget: () => void
+  go: (r: Partial<Route>) => void
+  close: () => void
+}) {
+  const can = useCapabilities()
   const e = props.enhanced
   const last = e?.history[0]
   const by = mainModel(e)
@@ -514,6 +544,14 @@ function Done(props: { enhanced?: Enhanced; where: AIWhere; onChange: () => void
         </div>
       )}
       <WhereLine where={props.where} onChange={props.onChange} />
+      {can.update && (
+        <p className="enh-sub">
+          <button className="link-btn" onClick={props.onForget}>
+            Remove the AI’s work…
+          </button>{' '}
+          Back to the facts alone, free; Enhance asks anew.
+        </p>
+      )}
       <div className="pop-actions enh-actions">
         <button className="link-btn" onClick={() => props.go({ screen: 'runs' })}>
           What was sent to AI →
@@ -538,6 +576,59 @@ function Done(props: { enhanced?: Enhanced; where: AIWhere; onChange: () => void
             </button>
           </>
         )}
+      </div>
+    </Pop>
+  )
+}
+
+/**
+ * Remove the AI's work: what models wrote here goes — the descriptions, what each part does, the whole
+ * system, the answers Ask and the plan check remember — and archdoc reads the project again, so its
+ * next version has no AI in it. Free: nothing is sent. The facts and every version before stay, and
+ * What was sent to AI keeps its record of what was sent and what it cost.
+ */
+function ForgetAI(props: { enhanced?: Enhanced; onCancel: () => void; onDone: () => void }) {
+  const source = useSource()
+  const [state, setState] = useState<{ busy?: boolean; error?: string }>({})
+  const e = props.enhanced
+  const parts = (n: number) => `${n} part${n === 1 ? '' : 's'}`
+  const wrote: string[] = []
+  if (e?.descriptions?.count) wrote.push(`the descriptions of ${parts(e.descriptions.count)}`)
+  if (e?.parts?.count) wrote.push(`what ${parts(e.parts.count)} do${e.parts.count === 1 ? 'es' : ''}`)
+  if (e?.system) wrote.push('the whole system: what it’s for, its features and scenarios, the review')
+  const said = wrote.length <= 1 ? wrote.join('') : `${wrote.slice(0, -1).join(', ')} and ${wrote[wrote.length - 1]}`
+  const remove = async () => {
+    setState({ busy: true })
+    try {
+      await source.act('/api/ai/forget')
+      lookNow(source)
+      props.onDone()
+    } catch (err) {
+      setState({ error: message(err) })
+    }
+  }
+  return (
+    <Pop onClose={props.onDone} title="Remove the AI’s work" sign="none">
+      <p className="enh-strong">
+        Removes what AI wrote here{said ? `: ${said}` : ''}, and the answers Ask and Did it build what I asked? remember.
+      </p>
+      <p className="enh-sub">
+        Free: nothing is sent. The facts and every version stay; archdoc reads the project again, and its next version has no AI in it. What was sent to AI
+        keeps its record of every request and what it cost. Enhancing again asks the AI anew, and is paid again.
+      </p>
+      {state.error && (
+        <p className="pop-note" role="alert">
+          {state.error}
+        </p>
+      )}
+      <div className="pop-actions enh-actions">
+        <span className="enh-spacer" />
+        <button className="btn btn-outline" disabled={state.busy} onClick={props.onCancel}>
+          Cancel
+        </button>
+        <button className="btn btn-ink" disabled={state.busy} onClick={() => void remove()}>
+          {state.busy ? 'Removing…' : 'Remove the AI’s work'}
+        </button>
       </div>
     </Pop>
   )

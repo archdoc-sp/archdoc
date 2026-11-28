@@ -153,7 +153,7 @@ func Remove(root string, o RemoveOptions) (Moved, error) {
 		return Moved{}, err
 	}
 	name := filepath.Base(abs)
-	note := fmt.Sprintf("archdoc moved these files out of %s on %s, when you chose Remove archdoc’s files.\n\n"+
+	note := fmt.Sprintf("archdoc moved these files out of %s on %s, when you chose Start over.\n\n"+
 		"To put them back, move what is in this folder into %s, each into its place: .archdoc and docs.\n"+
 		".archdoc is hidden: in the Finder, Command-Shift-. shows it.\n", abs, now.Local().Format("2 Jan 2006 at 15:04"), abs)
 	to, err := trash.Move(o.Trash, abs, paths, name+" — archdoc files", note, now)

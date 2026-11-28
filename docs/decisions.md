@@ -2139,13 +2139,24 @@ its three admin commands apart.
 → `internal/model/chains.go`, test `TestChainsByLastNameAPersonsStartAndCommandsApart`
 
 
-**2026-11-27 — Remove archdoc's files: to the Trash, a person's only when ticked**
-A project's card in Projects can take out what archdoc wrote, so a repository starts over from
-nothing. A button with a confirmation, not a key beside `q` in the terminal: one keypress must not
+**2026-11-27 — Start over: archdoc's files to the Trash, a person's only when ticked, then read again**
+A project's card in Projects can take out what archdoc wrote and read the project again, so it opens
+as on its first day — version 1, no AI. (First built as Remove archdoc's files, which left the project
+off the list; the same day the user chose the whole start over, and no separate removal: one thing.) A button with a confirmation, not a key beside `q` in the terminal: one keypress must not
 lose a version history or paid explanations. archdoc's own files are judged as completeness judges
 them — the write set by name, chapters by size and time, rules.yaml against its template — and go;
 what a person wrote (chapters written in, corrections, saved layouts and views, plans) goes only when
 ticked, named one by one. Everything moves to the Trash in one folder per repository, never deleted;
 a person's other files in docs/architecture are never offered. Hard rule 2 holds: a person's file is
-only moved, at their own choice. Then the place is off the list.
-→ `remove.go`, `internal/trash`, test `TestRemoveTakesOnlyWhatArchdocWroteUnlessAsked`
+only moved, at their own choice. Then the place is read again as Add a project reads it.
+→ `remove.go`, `internal/trash`, tests `TestRemoveTakesOnlyWhatArchdocWroteUnlessAsked`, `TestStartingAProjectOver`
+
+
+**2026-11-27 — Remove the AI's work: the facts and every version stay**
+Beside Start over, which throws away the history, a way back to the facts alone: in Enhance with AI,
+what models wrote goes — labels.json, interpretations.json, interpretation.json, enhanced.json, and
+the answers Ask and the plan check remember — and a plain update writes the version and the documents
+without it. Older versions keep what AI wrote then: they are the record. Descriptions count in the
+fingerprint, so the update records a version where AI had written any. What was sent to AI keeps its
+runs: that is what was sent and paid, not the AI's work. Reachable without AI set up — it asks no model.
+→ `internal/serve/ai.go` (`forgetAI`), test `TestRemoveTheAIsWork`

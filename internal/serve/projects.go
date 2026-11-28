@@ -30,7 +30,7 @@ import (
 // package cannot run the pipeline; package server gives it.
 type Adder func(ctx context.Context, path string, log io.Writer) (root string, err error)
 
-// Remover is Remove archdoc's files, which this package cannot run — package archdoc does, and
+// Remover is Start over's removal, which this package cannot run — package archdoc does, and
 // package server gives it: what would go from the repository at root, archdoc's own files and apart
 // from them a person's, and whether there is a Trash; then taking them, a person's too when yours,
 // into the Trash — the paths moved and the folder they went to.
