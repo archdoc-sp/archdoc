@@ -287,6 +287,9 @@ type FactSet struct {
 	// (F-03): its files and what each one imports. Applications in a language archdoc does not
 	// read yet have none, and coverage says so.
 	Sources []Source `json:"sources,omitempty"`
+	// Unread is the code in the repository no application's reading took in, by folder and why
+	// (What archdoc couldn't read): the edge of the map, stated rather than left silent.
+	Unread []Unread `json:"unread,omitempty"`
 
 	// Written is what the repository's people wrote about it — its README's paragraphs, each document's
 	// title and opening — and Tests its tests' names: read for evidence (Model.Evidence), never written.
@@ -791,7 +794,10 @@ type App struct {
 	FrameworkProv Provenance `json:"framework_provenance,omitzero"`
 	Role          AppRole    `json:"role"`
 	Why           string     `json:"why"` // the role, in words: what decided it
-	Prov          Provenance `json:"provenance"`
+	// Native is code that runs — a phone app's Android side — in a language archdoc does not read:
+	// not a library, and not left out by design, but not read.
+	Native bool       `json:"native,omitempty"`
+	Prov   Provenance `json:"provenance"`
 	// Deployed names the Compose service that runs this application, when some Compose file in
 	// the repository builds that service from this application's directory; the build line is the
 	// evidence. Without it, the application is a container of its own.
@@ -845,3 +851,39 @@ type Progress struct {
 	Doing string   `json:"doing"`
 	Found []string `json:"found,omitempty"`
 }
+
+// Unread is one folder of code archdoc did not read, and why (What archdoc couldn't read).
+type Unread struct {
+	Folder   string     `json:"folder"` // repository-relative; "." for the repository's top
+	Kind     UnreadKind `json:"kind"`
+	Language string     `json:"language"` // as people name it: Kotlin, shell scripts, Terraform
+	Files    int        `json:"files"`
+	Examples []string   `json:"examples,omitempty"` // up to three of its files, in path order
+	Why      string     `json:"why"`                // in words
+}
+
+// UnreadKind is why a folder of code was not read: two kinds are the edge of the map — a language
+// archdoc does not read, code outside every application it reads — and the rest were left out by
+// design.
+type UnreadKind string
+
+const (
+	// UnreadLanguage is code in a language archdoc does not read: Kotlin, Swift, Terraform, shell.
+	UnreadLanguage UnreadKind = "language"
+	// UnreadOutside is code in a language archdoc reads, outside every application it reads.
+	UnreadOutside UnreadKind = "outside"
+	// UnreadTests are tests: they import what they test, and would describe the test suite.
+	UnreadTests UnreadKind = "tests"
+	// UnreadConfig is tools' configuration: eslint.config.mjs, vite.config.ts.
+	UnreadConfig UnreadKind = "configuration"
+	// UnreadServed is what a framework copies to the browser as it is: public/, static/.
+	UnreadServed UnreadKind = "served"
+	// UnreadGenerated is a copy a tool made: minified files, type declarations.
+	UnreadGenerated UnreadKind = "generated"
+	// UnreadPassed is code of a package archdoc judged no running part of the system — a library,
+	// a documentation site, an example — its Why says which.
+	UnreadPassed UnreadKind = "passed"
+)
+
+// Missed reports whether a kind is the edge of the map rather than left out by design.
+func (k UnreadKind) Missed() bool { return k == UnreadLanguage || k == UnreadOutside }

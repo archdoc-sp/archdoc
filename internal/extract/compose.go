@@ -74,6 +74,8 @@ func ScanReporting(root string, report func(core.Progress)) (*core.FactSet, erro
 	devServers(abs, fs.Apps)
 	fs.APIs = APIs(abs, fs.Apps)
 	fs.Sources = sources(abs, fs.Apps, report)
+	// And what no application's reading took in, by folder and why: the edge of the map.
+	fs.Unread = Unread(abs, fs.Sources, fs.Apps)
 	// What the repository's people wrote about it: evidence for an explanation, read, never written.
 	fs.Written, fs.Tests, fs.Strings = Evidence(abs)
 	// Where the programs run while they are written: a Dev Container's Compose service.

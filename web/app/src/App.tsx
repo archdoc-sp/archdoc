@@ -30,6 +30,7 @@ import { Corrections } from './screens/Corrections'
 import { Documents } from './screens/Documents'
 import { NetworkRuns } from './screens/NetworkRuns'
 import { Reference } from './screens/Reference'
+import { Coverage } from './screens/Coverage'
 import { About } from './screens/About'
 import { Gone } from './screens/Gone'
 import { PlanCheck } from './screens/PlanCheck'
@@ -203,6 +204,7 @@ function Shell() {
                 {route.screen === 'change' && <OneChange route={route} go={go} versions={versions.data ?? []} summary={s} />}
                 {route.screen === 'docs' && <Documents version={version} route={route} go={go} summary={s} versions={versions.data ?? []} />}
                 {route.screen === 'reference' && <Reference summary={s} coverage={coverage.data} go={go} />}
+                {route.screen === 'unread' && <Coverage go={go} />}
                 {(route.screen === 'about' || route.screen === 'written') && <Trust route={route} go={go} version={version} summary={s} session={session.data} onNames={setPartNames} />}
                 {route.screen === 'report' && <About summary={s} session={session.data} go={go} />}
                 {route.screen === 'plan' && (planShown ? <PlanCheck go={go} /> : <PlanHidden go={go} />)}

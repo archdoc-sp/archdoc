@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { CodeRead, CoverageResponse } from '../api'
+import type { CodeRead, CoverageResponse, NotReadLine } from '../api'
 import { componentLevel, useApi } from '../api'
 import { Cite } from '../ui/Cite'
 import type { Route } from '../route'
@@ -55,104 +55,219 @@ function CodeRow({ c, go }: { c: CodeRead; go: (r: Partial<Route>) => void }) {
   )
 }
 
+/** The way to the report from Home and What archdoc knows: how many things archdoc couldn't read. */
+export function notReadSays(r?: CoverageResponse): string {
+  const n = r?.not_read?.length ?? 0
+  return n ? `${n} ${n === 1 ? 'thing' : 'things'} archdoc couldn’t read` : 'What archdoc couldn’t read'
+}
+
+/** A reason as a sentence starts: capitalised, but for archdoc, whose name is always lower case. */
+const opening = (why: string) => (why.startsWith('archdoc') ? why : why.charAt(0).toUpperCase() + why.slice(1))
+
+/** A folder as the report names it: the repository's top has no name of its own. */
+const folderName = (f: string) => (f === '.' ? 'the top folder' : `${f}/`)
+const files = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'file' : 'files'}`
+
+function NotReadRow({ n }: { n: NotReadLine }) {
+  return (
+    <div className="read-row">
+      <div className="small">
+        <TruthMark state="unresolved" /> <span className="mono">{n.folders.map(folderName).join(', ')}</span>{' '}
+        <span className="muted">
+          · {files(n.files)} of {n.language}
+        </span>
+      </div>
+      <div className="read-why">{opening(n.why)}.</div>
+      {n.examples && n.examples.length > 0 && <div className="read-why mono muted small">{n.examples.join(' · ')}</div>}
+    </div>
+  )
+}
+
 /**
- * What archdoc could not see (surface-spec §5.11) — the page no competitor publishes. Nothing here
- * is interpretation: every line is a count of facts, a validator finding, or a stated limit of the
- * evidence. It is the same report as the committed coverage page, read from .archdoc/coverage.json.
+ * What archdoc couldn't read (Not read, in the menu): the edge of the map, by reason — code not read
+ * at all (a language archdoc doesn't read, or code outside every application it reads), code read
+ * only in part, what was read but couldn't be followed, what was left out by design, and what reading
+ * code can't tell. One sentence first. Nothing here is interpretation: every line is a count of files,
+ * a finding of the checks, or a stated limit — the same report as docs/architecture's coverage page,
+ * read from .archdoc/coverage.json.
  */
 export function Coverage(props: { go: (r: Partial<Route>) => void }) {
   const c = useApi<CoverageResponse>('/api/coverage')
   const [open, setOpen] = useState<Record<string, boolean>>({})
   if (c.error) return <Failure error={c.error} />
-  if (!c.data) return <Loading what="what archdoc could and couldn’t read" />
+  if (!c.data) return <Loading what="what archdoc couldn’t read" />
   const r = c.data
-  const gapCount = r.gaps.reduce((s, g) => s + g.gaps.length, 0)
+  const notRead = r.not_read ?? []
+  const partial = (r.code ?? []).filter((x) => x.partial.length > 0)
+  const partialCount = partial.reduce((n, x) => n + x.partial.length, 0)
+  const imports = (r.code ?? []).flatMap((x) => x.unresolved)
+  // "No description" is what AI writes, not something archdoc failed to read: it stays out of here.
+  const gaps = r.gaps.map((g) => ({ ...g, gaps: g.gaps.filter((x) => x.message !== 'no description') })).filter((g) => g.gaps.length > 0)
+  const gapCount = gaps.reduce((s, g) => s + g.gaps.length, 0)
+  const calls = r.unresolved ?? []
+  const followCount = calls.length + imports.length + gapCount + r.unconnected.length
+  const leftOut = r.left_out ?? []
   const toElement = (element: string) => {
     const edge = element.split(' → ')
     props.go({ screen: 'architecture', level: 'container', focus: edge.length === 2 ? `${edge[0]}>${edge[1]}` : element })
   }
-
+  const more = (key: string, total: number, shown: number) =>
+    total > shown && (
+      <button className="text-link gap-more" onClick={() => setOpen((o) => ({ ...o, [key]: true }))}>
+        Show all {total}
+      </button>
+    )
   return (
     <div className="reading wide">
-      <Eyebrow>Coverage · what archdoc could not see</Eyebrow>
-      <h1 className="page-title">Where the proof runs out</h1>
+      <Eyebrow>Not read · the edge of the map</Eyebrow>
+      <h1 className="page-title">What archdoc couldn’t read</h1>
       <p className="lede">
-        Everything in the other screens is proven. This page says where the proof stops: {gapCount === 0 ? 'no gaps were found' : `${gapCount} gaps`}, what
-        nothing connects to, what was read and passed over, and what reading {r.source ? <span className="mono">{r.source}</span> : 'configuration'} cannot state at all.
+        {r.summary ?? 'Everything in the other screens is proven. This page says where the proof stops.'} Everything else in these docs is proven, each
+        fact with the file that says so.
       </p>
 
-      <div className="stat-strip">
-        {r.known.map((k) => (
-          <div key={k.label} className="stat static">
-            <span className="stat-n">{k.value}</span>
-            <span className="stat-label">{k.label}</span>
-          </div>
-        ))}
-      </div>
+      <section className="coverage-part">
+        <Eyebrow>Not read at all{r.not_read ? ` · ${notRead.length}` : ''}</Eyebrow>
+        {r.not_read === undefined ? (
+          <p className="lede-quiet">This report was made by an archdoc that didn’t list what it couldn’t read yet. Update, and it will.</p>
+        ) : notRead.length === 0 ? (
+          <p className="lede-quiet">Nothing: archdoc read all the code it found, but for what it left out by design (below).</p>
+        ) : (
+          (open.notread ? notRead : notRead.slice(0, 12)).map((n, i) => <NotReadRow key={i} n={n} />)
+        )}
+        {more('notread', notRead.length, 12)}
+      </section>
 
-      <div className="coverage-grid">
-        <section>
-          <Eyebrow>Could not be resolved · {gapCount}</Eyebrow>
-          {r.gaps.length === 0 && <p className="lede-quiet">Nothing. Every element and relationship the configuration states is complete.</p>}
-          {r.gaps.map((g) => {
-            const all = open[g.rule]
-            const shown = all ? g.gaps : g.gaps.slice(0, 12)
+      {partialCount > 0 && (
+        <section className="coverage-part">
+          <Eyebrow>Read in part · {partialCount}</Eyebrow>
+          <p className="lede-quiet">Files the parser could only partly read. What it could read of them is used; the rest may hide a call or an import.</p>
+          {partial.map((x) => {
+            const shown = open['partial:' + x.app] ? x.partial : x.partial.slice(0, 6)
             return (
-              <div key={g.rule} className="gap-group">
-                <div className="gap-head">
-                  <TruthMark state="unresolved" />
-                  <span className="gap-title">{ruleNames[g.rule] ?? g.rule}</span>
-                  <span className="mono small">
-                    {g.rule} · {g.gaps.length}
-                  </span>
+              <div key={x.app} className="read-row">
+                <div className="small">
+                  <span className="mono">{x.root}/</span> <span className="muted">· {files(x.partial.length)}</span>
                 </div>
-                {shown.map((gap, i) => (
-                  <button key={i} className="gap-row" onClick={() => toElement(gap.element)} title="Open in the explorer">
-                    <span className="mono">{gap.element}</span>
-                    <span className="muted">{gap.message}</span>
-                  </button>
-                ))}
-                {g.gaps.length > shown.length && (
-                  <button className="text-link gap-more" onClick={() => setOpen((o) => ({ ...o, [g.rule]: true }))}>
-                    Show all {g.gaps.length}
-                  </button>
-                )}
+                <div className="read-why mono small">{shown.join(' · ')}</div>
+                {more('partial:' + x.app, x.partial.length, 6)}
               </div>
             )
           })}
-          {r.unconnected.length > 0 && (
-            <div className="gap-group">
+        </section>
+      )}
+
+      <section className="coverage-part">
+        <Eyebrow>Read, but couldn’t follow · {followCount}</Eyebrow>
+        {followCount === 0 && <p className="lede-quiet">Nothing: every call, import and connection archdoc read, it followed.</p>}
+        {calls.length > 0 && (
+          <div className="gap-group">
+            <div className="gap-head">
+              <TruthMark state="unresolved" />
+              <span className="gap-title">Calls whose address is known only at run time</span>
+              <span className="mono small">{calls.length}</span>
+            </div>
+            <p className="gap-note">The code makes these calls, and nothing in it names where they go: they are listed, and no arrow is guessed.</p>
+            {(open.calls ? calls : calls.slice(0, 8)).map((u, i) => (
+              <div key={i} className="gap-row static">
+                <span className="mono">{u.what}</span> <Cite p={u.provenance} compact />
+              </div>
+            ))}
+            {more('calls', calls.length, 8)}
+          </div>
+        )}
+        {imports.length > 0 && (
+          <div className="gap-group">
+            <div className="gap-head">
+              <TruthMark state="unresolved" />
+              <span className="gap-title">Imports of its own code that match no file</span>
+              <span className="mono small">{imports.length}</span>
+            </div>
+            <p className="gap-note">Usually a file a tool generates at build time, which the repository doesn’t hold.</p>
+            {imports.map((u, i) => (
+              <div key={i} className="gap-row static">
+                <span className="mono">{u.spec}</span> <Cite p={u.provenance} compact />
+              </div>
+            ))}
+          </div>
+        )}
+        {gaps.map((g) => {
+          const shown = open[g.rule] ? g.gaps : g.gaps.slice(0, 12)
+          return (
+            <div key={g.rule} className="gap-group">
               <div className="gap-head">
                 <TruthMark state="unresolved" />
-                <span className="gap-title">Elements nothing reaches and that reach nothing</span>
-                <span className="mono small">{r.unconnected.length}</span>
+                <span className="gap-title">{ruleNames[g.rule] ?? g.rule}</span>
+                <span className="mono small">
+                  {g.rule} · {g.gaps.length}
+                </span>
               </div>
-              <p className="gap-note">
-                This is rarely true of a running system. It usually means the connection is made in application code or at deploy time,
-                where configuration cannot see it. The element is drawn unconnected rather than joined up on a guess.
-              </p>
-              <div className="gap-row static">
-                <span className="mono">{r.unconnected.join(', ')}</span>
-              </div>
-            </div>
-          )}
-        </section>
-
-        <section>
-          {(r.code ?? []).length > 0 && (
-            <>
-              <Eyebrow>What code was read</Eyebrow>
-              <p className="lede-quiet">
-                Each running application's own code, parsed. An import is resolved by path, by an alias its configuration declares, or as a module of its own
-                package; one that names its own code and matches no file is listed.
-              </p>
-              {r.code!.map((c) => (
-                <CodeRow key={c.app} c={c} go={props.go} />
+              {shown.map((gap, i) => (
+                <button key={i} className="gap-row" onClick={() => toElement(gap.element)} title="Open in the explorer">
+                  <span className="mono">{gap.element}</span>
+                  <span className="muted">{gap.message}</span>
+                </button>
               ))}
-              <div className="eyebrow coverage-sub">Files</div>
-            </>
-          )}
-          {!(r.code ?? []).length && <Eyebrow>What was read</Eyebrow>}
+              {more(g.rule, g.gaps.length, 12)}
+            </div>
+          )
+        })}
+        {r.unconnected.length > 0 && (
+          <div className="gap-group">
+            <div className="gap-head">
+              <TruthMark state="unresolved" />
+              <span className="gap-title">Elements nothing reaches and that reach nothing</span>
+              <span className="mono small">{r.unconnected.length}</span>
+            </div>
+            <p className="gap-note">
+              Rarely true of a running system: the connection is usually made in application code or at deploy time, where configuration cannot see it.
+              The element is drawn unconnected rather than joined up on a guess.
+            </p>
+            <div className="gap-row static">
+              <span className="mono">{r.unconnected.join(', ')}</span>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {leftOut.length > 0 && (
+        <section className="coverage-part">
+          <details>
+            <summary className="small">
+              <Eyebrow>Left out on purpose · {files(leftOut.reduce((n, l) => n + l.files, 0))}</Eyebrow>
+            </summary>
+            {leftOut.map((l, i) => (
+              <div key={i} className="read-row">
+                <div className="small">
+                  {opening(l.why)} <span className="muted">· {files(l.files)}</span>
+                </div>
+                <div className="read-why mono small">{l.folders.map(folderName).join(', ')}</div>
+              </div>
+            ))}
+          </details>
+        </section>
+      )}
+
+      <section className="coverage-part">
+        <Eyebrow>Beyond what reading code can tell</Eyebrow>
+        <p className="lede-quiet">Not gaps in this repository: the limits of the evidence.</p>
+        {r.limits.map((l) => (
+          <div key={l.limit} className="read-row">
+            <div className="small">{l.limit.replace(/\*/g, '')}</div>
+            <div className="read-why">needs: {l.needed}</div>
+          </div>
+        ))}
+      </section>
+
+      <section className="coverage-part">
+        <details>
+          <summary className="small">
+            <Eyebrow>What archdoc read</Eyebrow>
+          </summary>
+          {(r.code ?? []).map((x) => (
+            <CodeRow key={x.app} c={x} go={props.go} />
+          ))}
+          <div className="eyebrow coverage-sub">Files</div>
           {r.read.map((f) => (
             <div key={f.file} className="read-row">
               <div className="mono small">
@@ -161,16 +276,8 @@ export function Coverage(props: { go: (r: Partial<Route>) => void }) {
               <div className="read-why">{f.why}</div>
             </div>
           ))}
-          <div className="eyebrow coverage-sub">What configuration cannot state</div>
-          <p className="lede-quiet">These are not gaps in this repository. They are the limits of the evidence.</p>
-          {r.limits.map((l) => (
-            <div key={l.limit} className="read-row">
-              <div className="small">{l.limit.replace(/\*/g, '')}</div>
-              <div className="read-why">needs: {l.needed}</div>
-            </div>
-          ))}
-        </section>
-      </div>
+        </details>
+      </section>
     </div>
   )
 }

@@ -3179,3 +3179,27 @@ button.projects-card-title:focus-visible {
   margin-left: 8px;
   font-size: 12.5px;
 }
+
+/* What archdoc couldn't read: its groups apart, and the way to it from Home. */
+.coverage-part {
+  margin: 22px 0;
+}
+.coverage-part details > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.coverage-part details > summary::-webkit-details-marker {
+  display: none;
+}
+.coverage-part details > summary .eyebrow::after {
+  content: ' ▸';
+}
+.coverage-part details[open] > summary .eyebrow::after {
+  content: ' ▾';
+}
+.not-read-link {
+  display: block;
+  margin-top: 6px;
+  font-size: 12.5px;
+}
+

@@ -2160,3 +2160,18 @@ without it. Older versions keep what AI wrote then: they are the record. Descrip
 fingerprint, so the update records a version where AI had written any. What was sent to AI keeps its
 runs: that is what was sent and paid, not the AI's work. Reachable without AI set up — it asks no model.
 → `internal/serve/ai.go` (`forgetAI`), test `TestRemoveTheAIsWork`
+
+
+**2026-11-28 — What archdoc couldn't read: measured, by folder and why, in the menu**
+The coverage report said what it read and what it couldn't resolve, but never what it didn't read:
+on Immich, Android's Kotlin, iOS's Swift, the Terraform, SQL query files and shell scripts went
+unmentioned. Every file of code is now measured against the files the readers took in — not against a
+copy of their rules — and each one not read gets a reason: a language archdoc doesn't read, code
+outside every application it reads, or left out by design (tests, tools' configuration, what is served
+as is, copies a tool made, packages that are no running part). Reported by folder: a folder for one
+reason is one line, a folder inside another folds into it, small folders of one language are gathered.
+An Android build is native code, not a library. "No description" left this report for the AI's.
+A menu entry, *Not read*, beside Reference — the user's call; drawn without a design round (spec §18).
+Tried on Immich first, read, then built.
+→ `internal/extract/unread.go`, `internal/render/coverage.go`, tests `TestUnreadSaysWhatWasNotReadAndWhy`, `TestNotReadLines`
+

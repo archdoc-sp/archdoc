@@ -9,6 +9,7 @@ import { Failure, Loading, TruthMark } from '../ui/marks'
 import type { Piece } from '../sentence'
 import { namedIn, number, structureColumns, structureSentence } from '../sentence'
 import { ReturnVisit } from './home/ReturnVisit'
+import { notReadSays } from './Coverage'
 
 /**
  * The Overview (platform-surface §6.1): what is this system? One paragraph in plain words, one
@@ -126,6 +127,12 @@ export function Overview(props: { summary: Summary; versions: Version[]; version
           <span className="trust-more"> What archdoc knows →</span>
         </span>
       </button>
+      {/* And where reading stopped: the report of what archdoc couldn't read (Not read, in the menu). */}
+      {props.coverage?.not_read && (
+        <button className="link-btn not-read-link" onClick={() => props.go({ screen: 'unread' })}>
+          {notReadSays(props.coverage)} →
+        </button>
+      )}
     </div>
   )
 }

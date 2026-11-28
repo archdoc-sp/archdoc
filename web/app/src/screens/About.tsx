@@ -2,7 +2,6 @@ import type { Session, Summary } from '../api'
 import { when } from '../api'
 import { useCapabilities } from '../source'
 import type { Route } from '../route'
-import { Coverage } from './Coverage'
 
 /**
  * About these docs (platform-surface §4.4): the whole report behind What archdoc knows — which commit
@@ -47,9 +46,11 @@ export function About(props: { summary: Summary; session?: Session; go: (r: Part
               Corrections in force
             </button>
           )}
+          <button className="link-btn" onClick={() => go({ screen: 'unread' })}>
+            What archdoc couldn’t read →
+          </button>
         </p>
       </section>
-      <Coverage go={go} />
     </>
   )
 }

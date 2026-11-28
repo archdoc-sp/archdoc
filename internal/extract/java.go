@@ -93,6 +93,28 @@ var gradleDep = regexp.MustCompile(`(?m)^\s*(\w+)\s*\(?\s*['"]([^:'"\s]+):([^:'"
 // gradlePlugin names a plugin applied by ID: id("org.springframework.boot"), id 'org.springframework.boot'.
 var gradlePlugin = regexp.MustCompile(`(?m)^\s*id\s*\(?\s*['"]([^'"]+)['"]`)
 
+// androidPlugin names Android's Gradle plugins, applied by ID or through a version catalog:
+// id 'com.android.application', alias(libs.plugins.android.application).
+var androidPlugin = regexp.MustCompile(`com\.android\.(application|library)|plugins\.android\.(application|library)`)
+
+// androidCode reports a Gradle build of Android code: one that applies Android's plugin, or the
+// android/ folder of a Flutter or React Native app — the phone app's native side, beside its
+// pubspec.yaml or package.json.
+func androidCode(root, dir string, content []byte) bool {
+	if androidPlugin.Match(content) {
+		return true
+	}
+	if path.Base(dir) != "android" {
+		return false
+	}
+	for _, m := range []string{"pubspec.yaml", "package.json"} {
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(path.Dir(dir)), m)); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
 func gradleBuild(root, rel string) *core.App {
 	content, err := os.ReadFile(filepath.Join(root, rel))
 	if err != nil {
@@ -130,7 +152,12 @@ func gradleBuild(root, rel string) *core.App {
 			boot = &core.Provenance{File: rel, Line: 1 + strings.Count(string(content[:m[2]]), "\n")}
 		}
 	}
-	if javaRole(app); app.Role != core.RoleLibrary || boot == nil {
+	if javaRole(app); app.Role == core.RoleLibrary && boot == nil && androidCode(root, dir, content) {
+		app.Native = true
+		app.Why = "Android code — a phone app's native side, in Kotlin or Java for Android, which archdoc doesn't read"
+		return app
+	}
+	if app.Role != core.RoleLibrary || boot == nil {
 		return app
 	}
 	app.Framework, app.FrameworkProv, app.Role = "Spring Boot", *boot, core.RoleService

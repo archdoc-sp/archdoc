@@ -2,6 +2,7 @@ package render
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -65,6 +66,232 @@ type CoverageReport struct {
 	TablesIn []string `json:"tables_in"`
 	// Dependencies counts the packages the manifests declare that the code uses.
 	Dependencies int `json:"dependencies"`
+	// Summary is the report's first sentence: what was read, what could not be, and what was read
+	// only in part or could not be followed.
+	Summary string `json:"summary"`
+	// NotRead is the code archdoc did not read and the reader should know of — a language it does not
+	// read, or code outside every application it reads — by folder, the largest first.
+	NotRead []NotRead `json:"not_read"`
+	// LeftOut is what was left out by design — tests, tools' configuration, libraries — by reason.
+	LeftOut []LeftOut `json:"left_out"`
+}
+
+// NotRead is one line of What archdoc couldn't read: a folder of code, or a language's small
+// folders gathered on one line.
+type NotRead struct {
+	Folders  []string `json:"folders"`
+	Language string   `json:"language"`
+	Files    int      `json:"files"`
+	Examples []string `json:"examples,omitempty"`
+	Why      string   `json:"why"`
+}
+
+// LeftOut is one reason code was left out by design, with how many files and where.
+type LeftOut struct {
+	Why     string   `json:"why"`
+	Files   int      `json:"files"`
+	Folders []string `json:"folders"`
+}
+
+// gatheredFolders and gatheredFiles are when small folders of one language, for one reason, become
+// one line: a few shell scripts scattered through a repository are one fact, not seven.
+const gatheredFolders, gatheredFiles = 3, 3
+
+// notRead splits what was not read into the edge of the map and what was left out by design, each
+// the largest first (AC-7).
+func notRead(unread []core.Unread) ([]NotRead, []LeftOut) {
+	// One folder for one reason is one line, whatever languages it holds: Android's Kotlin, Java and C.
+	type fw struct{ folder, why string }
+	merged := map[fw]int{}
+	var joined []core.Unread
+	for _, u := range unread {
+		k := fw{u.Folder, u.Why}
+		if i, ok := merged[k]; ok && u.Kind.Missed() {
+			j := &joined[i]
+			j.Files += u.Files
+			if !strings.Contains(", "+j.Language+", ", ", "+u.Language+", ") {
+				j.Language += ", " + u.Language
+			}
+			j.Examples = append(j.Examples, u.Examples...)
+			sort.Strings(j.Examples)
+			if len(j.Examples) > 3 {
+				j.Examples = j.Examples[:3]
+			}
+			continue
+		}
+		if u.Kind.Missed() {
+			merged[k] = len(joined)
+		}
+		joined = append(joined, u)
+	}
+	// A folder inside another for the same reason folds into it — deployment/modules into deployment —
+	// but never into the repository's top, which would gather everything.
+	sort.SliceStable(joined, func(i, j int) bool { return len(joined[i].Folder) < len(joined[j].Folder) })
+	var folded []core.Unread
+	for _, u := range joined {
+		into := -1
+		for i, f := range folded {
+			if u.Kind.Missed() && f.Kind.Missed() && f.Why == u.Why && f.Folder != "." && strings.HasPrefix(u.Folder, f.Folder+"/") {
+				into = i
+				break
+			}
+		}
+		if into < 0 {
+			folded = append(folded, u)
+			continue
+		}
+		f := &folded[into]
+		f.Files += u.Files
+		if !strings.Contains(", "+f.Language+", ", ", "+u.Language+", ") {
+			f.Language += ", " + u.Language
+		}
+		f.Examples = append(f.Examples, u.Examples...)
+		sort.Strings(f.Examples)
+		if len(f.Examples) > 3 {
+			f.Examples = f.Examples[:3]
+		}
+	}
+	for i := range folded {
+		if l := strings.Split(folded[i].Language, ", "); len(l) > 1 {
+			folded[i].Language = andList(l)
+		}
+	}
+	unread = folded
+	type lw struct{ lang, why string }
+	small := map[lw][]core.Unread{}
+	for _, u := range unread {
+		if u.Kind.Missed() && u.Files <= gatheredFiles {
+			small[lw{u.Language, u.Why}] = append(small[lw{u.Language, u.Why}], u)
+		}
+	}
+	nr := []NotRead{}
+	gathered := map[lw]bool{}
+	left := map[string]*LeftOut{}
+	for _, u := range unread {
+		if !u.Kind.Missed() {
+			l := left[u.Why]
+			if l == nil {
+				l = &LeftOut{Why: u.Why}
+				left[u.Why] = l
+			}
+			l.Files += u.Files
+			l.Folders = append(l.Folders, u.Folder)
+			continue
+		}
+		k := lw{u.Language, u.Why}
+		if g := small[k]; len(g) >= gatheredFolders && u.Files <= gatheredFiles {
+			if gathered[k] {
+				continue
+			}
+			gathered[k] = true
+			line := NotRead{Language: u.Language, Why: u.Why}
+			for _, x := range g {
+				line.Folders = append(line.Folders, x.Folder)
+				line.Files += x.Files
+				line.Examples = append(line.Examples, x.Examples...)
+			}
+			sort.Strings(line.Folders)
+			sort.Strings(line.Examples)
+			if len(line.Examples) > 3 {
+				line.Examples = line.Examples[:3]
+			}
+			nr = append(nr, line)
+			continue
+		}
+		nr = append(nr, NotRead{Folders: []string{u.Folder}, Language: u.Language, Files: u.Files, Examples: u.Examples, Why: u.Why})
+	}
+	sort.SliceStable(nr, func(i, j int) bool {
+		if nr[i].Files != nr[j].Files {
+			return nr[i].Files > nr[j].Files
+		}
+		return nr[i].Folders[0] < nr[j].Folders[0]
+	})
+	lo := make([]LeftOut, 0, len(left))
+	for _, l := range left {
+		sort.Strings(l.Folders)
+		l.Folders = slices.Compact(l.Folders)
+		lo = append(lo, *l)
+	}
+	sort.Slice(lo, func(i, j int) bool {
+		if lo[i].Files != lo[j].Files {
+			return lo[i].Files > lo[j].Files
+		}
+		return lo[i].Why < lo[j].Why
+	})
+	return nr, lo
+}
+
+// summary is the report's first sentence, from its own figures.
+func summary(r CoverageReport) string {
+	apps, files, partial := 0, 0, 0
+	for _, c := range r.Code {
+		if c.Read {
+			apps++
+			files += c.Files
+		}
+		partial += len(c.Partial)
+	}
+	var b strings.Builder
+	switch apps {
+	case 0:
+		b.WriteString("archdoc read the configuration, and no application's code.")
+	case 1:
+		fmt.Fprintf(&b, "archdoc read 1 application: %s of code.", count(files, "file", "files"))
+	default:
+		fmt.Fprintf(&b, "archdoc read %d applications: %s of code.", apps, count(files, "file", "files"))
+	}
+	if len(r.NotRead) == 0 {
+		b.WriteString(" It read all the code it found, but for what it left out by design.")
+	} else {
+		var named []string
+		for i, n := range r.NotRead {
+			if i == 3 {
+				break
+			}
+			if len(n.Folders) == 1 {
+				named = append(named, "the "+n.Language+" in "+n.Folders[0])
+			} else {
+				named = append(named, fmt.Sprintf("the %s in %d folders", n.Language, len(n.Folders)))
+			}
+		}
+		more := ""
+		if len(r.NotRead) > 3 {
+			more = fmt.Sprintf(", and %d more", len(r.NotRead)-3)
+		}
+		fmt.Fprintf(&b, " It couldn't read %s%s.", andList(named), more)
+	}
+	var after []string
+	if partial > 0 {
+		after = append(after, fmt.Sprintf("%s %s read only in part", count(partial, "file", "files"), plural(partial, "was", "were")))
+	}
+	if n := len(r.Unresolved); n > 0 {
+		after = append(after, fmt.Sprintf("%s %s to an address known only at run time", count(n, "call", "calls"), plural(n, "goes", "go")))
+	}
+	if len(after) > 0 {
+		s := andList(after)
+		b.WriteString(" " + strings.ToUpper(s[:1]) + s[1:] + ".")
+	}
+	return b.String()
+}
+
+// count is n and its noun, with thousands grouped: "1,761 files".
+func count(n int, one, many string) string {
+	s := fmt.Sprint(n)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s + " " + plural(n, one, many)
+}
+
+// andList joins phrases as a sentence does: "a, b and c".
+func andList(items []string) string {
+	switch len(items) {
+	case 0:
+		return ""
+	case 1:
+		return items[0]
+	}
+	return strings.Join(items[:len(items)-1], ", ") + " and " + items[len(items)-1]
 }
 
 // CodeRead is one application's code: how much was read, and how what it imports was resolved.
@@ -171,6 +398,7 @@ func BuildCoverage(m core.Model, facts core.FactSet, gaps []Gap) CoverageReport 
 		}
 	}
 	r.Code = codeRead(m, facts)
+	r.NotRead, r.LeftOut = notRead(facts.Unread)
 	r.Unresolved = append([]core.Unresolved{}, m.Unresolved...)
 	for _, e := range m.Entries {
 		switch e.Kind {
@@ -206,6 +434,7 @@ func BuildCoverage(m core.Model, facts core.FactSet, gaps []Gap) CoverageReport 
 			r.Limits = append(r.Limits, l)
 		}
 	}
+	r.Summary = summary(r)
 	return r
 }
 
@@ -219,6 +448,21 @@ func Coverage(m core.Model, facts core.FactSet, gaps []Gap, meta Meta) string {
 	b.WriteString("What archdoc read, what it could not resolve, and what configuration cannot state.\n")
 	b.WriteString("Published so the edge of the map is visible: everything in the other sections is\n")
 	b.WriteString("proven, and this page says where the proof runs out.\n\n")
+	b.WriteString(r.Summary + "\n\n")
+	if len(r.NotRead) > 0 {
+		b.WriteString("## What archdoc couldn't read\n\n")
+		for _, n := range r.NotRead {
+			fmt.Fprintf(&b, "- `%s` — %s of %s: %s\n", strings.Join(n.Folders, "`, `"), count(n.Files, "file", "files"), n.Language, n.Why)
+		}
+		b.WriteString("\n")
+	}
+	if len(r.LeftOut) > 0 {
+		b.WriteString("## Left out on purpose\n\n")
+		for _, l := range r.LeftOut {
+			fmt.Fprintf(&b, "- %s — %s, in `%s`\n", l.Why, count(l.Files, "file", "files"), strings.Join(l.Folders, "`, `"))
+		}
+		b.WriteString("\n")
+	}
 
 	b.WriteString("## What was read\n\n")
 	b.WriteString("| File | Used | Why |\n|---|---|---|\n")
@@ -343,6 +587,8 @@ func sourcesRead(facts core.FactSet) []ReadFile {
 			why += "; runs as the " + a.Deployed.Service + " service — tied by name only"
 		case a.Deployed != nil:
 			why += "; runs as the " + a.Deployed.Service + " service, built at " + a.Deployed.Prov.String()
+		case a.Native:
+			why = "not read — " + why
 		case !a.Role.Container():
 			why = "not a running part of the system — " + why
 		}

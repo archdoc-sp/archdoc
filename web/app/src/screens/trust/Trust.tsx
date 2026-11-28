@@ -5,6 +5,7 @@ import type { Route } from '../../route'
 import { Cite } from '../../ui/Cite'
 import { Failure, Loading, TruthMark } from '../../ui/marks'
 import { ViewDiagram } from '../explorer/ViewDiagram'
+import { notReadSays } from '../Coverage'
 import { aiHighlight, aiSentence, readHighlight, readSentence, unreadRows, unresolvedRows } from './facts'
 
 type Go = (r: Partial<Route>, o?: { keep?: boolean; replace?: boolean }) => void
@@ -80,6 +81,13 @@ export function Trust(props: { route: Route; go: Go; version: number | null; sum
 
         {!ai && <Lists c={c} name={name} all={!!route.all} onAll={() => move({ all: route.all ? undefined : '1' }, true)} />}
 
+        <button className="part-more" onClick={() => go({ screen: 'unread' })}>
+          <span>
+            <span className="part-more-title">{notReadSays(c)}</span>
+            <span className="part-more-sub">Code not read and why, files read in part, calls that couldn’t be followed, and what was left out on purpose</span>
+          </span>
+          <span aria-hidden="true">→</span>
+        </button>
         <button className="part-more" onClick={() => go({ screen: 'report' })}>
           <span>
             <span className="part-more-title">About these docs</span>

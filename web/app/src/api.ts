@@ -328,6 +328,21 @@ export interface CoverageResponse {
   tables?: number
   tables_in?: string[]
   dependencies?: number
+  /** The report's first sentence: what was read, what could not be, what only in part. Absent from a report made before 28 Nov. */
+  summary?: string
+  /** Code archdoc did not read and a reader should know of — a language it doesn't read, or code outside every application it reads — the largest first. */
+  not_read?: NotReadLine[]
+  /** What was left out by design — tests, tools' configuration, libraries — by reason. */
+  left_out?: { why: string; files: number; folders: string[] }[]
+}
+
+/** One line of What archdoc couldn't read: a folder of code, or a language's small folders gathered. */
+export interface NotReadLine {
+  folders: string[]
+  language: string
+  files: number
+  examples?: string[]
+  why: string
 }
 
 /** A way into the system its code declares — an HTTP route (F-04, F-13). */

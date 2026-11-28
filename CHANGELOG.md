@@ -6,6 +6,16 @@ what is different for a user.
 
 ## Unreleased
 
+- **What archdoc couldn't read, in the menu.** *Not read*, under In detail, is the report of where the
+  reading stopped, opening with one sentence — "archdoc read 5 applications: 1,761 files of code. It
+  couldn't read the Kotlin, C and Java in mobile/android/app, the SQL in server/src/queries and the
+  Swift in mobile/ios, and 9 more…". Then, by reason: code not read at all — a language archdoc
+  doesn't read, or code outside every application it reads — by folder, with its files and why; files
+  read only in part; calls, imports and connections it couldn't follow; what it left out on purpose
+  (tests, tools' configuration, libraries); and what reading code can't tell. Home and What archdoc
+  knows link to it with a count. An Android build is now said to be a phone app's native code, not a
+  library. The committed coverage document opens the same way.
+
 - **A project's card is quieter.** Open and Update stay as words; Show in folder, Share with your team,
   Start over and Remove from the list are icons at the card's right, each named on hover, and the
   cards of a row keep their actions on one line.
