@@ -6,6 +6,10 @@ what is different for a user.
 
 ## Unreleased
 
+- **Enhance with AI where archdoc is hosted is offered, not done for you.** A version read free shows *Enhance
+  with AI*, filled; its panel says what the AI would write and what is sent, and *Enhance* asks for it.
+  The button follows it while it is written, and offers to read the page again when it's done.
+
 - **Explanations no longer carry a fact's label in their words.** The AI sometimes wrote the labels
   of the facts it was given into its sentences — "a NestJS API (svc:api)", "the order paid
   (code:27)", "The main path is feature:1: …". Every sentence of an explanation now reads without

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { AIProvider, AIWhere, Enhanced, Interpretation, UpdateAsk, UpdatePreview } from '../api'
 import { anthropic, shortModel } from '../api'
 import { keyRefused, online, providerName, whereOf } from '../ai'
@@ -895,7 +895,8 @@ export function FirstNotice() {
 
 /** What the AI did with a version on the platform, as its endpoint says; for Admins and Owners, the month too. */
 export interface PlatformAI {
-  state: 'enhanced' | 'running' | 'month' | 'paused' | 'failed'
+  /** not_asked: read free, its AI waiting for someone to press Enhance with AI (decisions, 28 Nov). */
+  state: 'enhanced' | 'running' | 'not_asked' | 'month' | 'paused' | 'failed'
   models?: string | null
   at?: string | null
   why?: string | null
@@ -950,6 +951,7 @@ export function usePlatformAI(version: number | null): PlatformAI | undefined {
 
 /** Why a version has no AI, in one sentence. */
 export function notEnhancedWhy(ai: PlatformAI): string {
+  if (ai.state === 'not_asked') return 'no one has asked for its AI yet.'
   const back = ai.back ?? ai.month?.resets
   if (ai.state === 'month') return `the organisation’s AI for the month is used up${back ? `; back on ${day(back)}` : ''}.`
   if (ai.state === 'paused') return `archdoc’s AI is paused for the day${back ? `; back at ${new Date(back).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}` : ''}.`
@@ -964,11 +966,19 @@ function PlatformButton(props: { ai?: PlatformAI; it?: Interpretation; version: 
   const source = useSource()
   const [asked, setAsked] = useState<{ sending?: boolean; error?: string; done?: boolean }>({})
   const ai = props.ai
+  // Asked for, and now written: the page read what was there before, so it offers to read it again.
+  const was = useRef<PlatformAI['state'] | undefined>(undefined)
+  const [written, setWritten] = useState(false)
+  useEffect(() => {
+    if (was.current === 'running' && ai?.state === 'enhanced') setWritten(true)
+    was.current = ai?.state
+  }, [ai?.state])
   // Where the platform does not say — a published site — the explanation alone tells.
   const state: PlatformAI['state'] | undefined = ai?.state ?? (props.it ? 'enhanced' : undefined)
   if (!state) return null
   const by = ai?.models?.split(', ')[0] || props.it?.calls?.map((c) => c.model).find(Boolean)
   const manages = ai?.month !== undefined
+  const notAsked = state === 'not_asked'
   const failedFace = state === 'failed' && manages
   const quietNo = state === 'month' || state === 'paused' || (state === 'failed' && !manages)
   const label =
@@ -980,6 +990,8 @@ function PlatformButton(props: { ai?: PlatformAI; it?: Interpretation; version: 
       'Enhancing…'
     ) : failedFace ? (
       'Enhancing failed'
+    ) : notAsked ? (
+      'Enhance with AI'
     ) : (
       'Not enhanced'
     )
@@ -989,14 +1001,23 @@ function PlatformButton(props: { ai?: PlatformAI; it?: Interpretation; version: 
       await source.act('/api/ai/explain', { version: props.version })
       setAsked({ done: true })
       platformCache.forEach((c) => (c.at = 0))
+      // Read the state at once: it is being written now, and the button follows it until it is done.
+      const key = String(props.version ?? 'latest')
+      const a: PlatformAI = await (await source.get(`/api/ai/version${props.version ? `?version=${props.version}` : ''}`)).json()
+      const c = platformCache.get(key)
+      if (c) {
+        c.ai = a
+        c.at = Date.now()
+        c.listeners.forEach((l) => l(a))
+      }
     } catch (e) {
       setAsked({ error: message(e) })
     }
   }
   return (
     <div className="pop-anchor enh-anchor">
-      <button className={`btn btn-outline enh-btn ${failedFace ? 'enh-fail' : ''} ${props.open ? 'on' : ''}`} onClick={props.onToggle} aria-expanded={props.open}>
-        {failedFace ? <span className="enh-warn" aria-hidden="true">⚠</span> : quietNo ? <span className="enh-square" aria-hidden="true" /> : <Diamond />}
+      <button className={`btn ${notAsked ? 'btn-ink' : 'btn-outline'} enh-btn ${failedFace ? 'enh-fail' : ''} ${props.open ? 'on' : ''}`} onClick={props.onToggle} aria-expanded={props.open}>
+        {failedFace ? <span className="enh-warn" aria-hidden="true">⚠</span> : quietNo ? <span className="enh-square" aria-hidden="true" /> : notAsked ? <Sparkle /> : <Diamond />}
         <span className="enh-label">{label}</span>
         {state === 'running' && (
           <span className="enh-bar" aria-hidden="true">
@@ -1006,12 +1027,36 @@ function PlatformButton(props: { ai?: PlatformAI; it?: Interpretation; version: 
       </button>
       {props.open && (
         <div className="pop enh-pop" role="dialog" aria-label="Enhance with AI">
-          <PopHead title={state === 'enhanced' ? 'Enhanced with AI' : state === 'running' ? 'Being enhanced' : failedFace ? 'Enhancing failed' : 'Not enhanced'} sign={state === 'enhanced' ? 'dia' : 'none'} onClose={props.onClose} />
+          <PopHead
+            title={state === 'enhanced' ? 'Enhanced with AI' : state === 'running' ? 'Being enhanced' : failedFace ? 'Enhancing failed' : notAsked ? 'Enhance with AI' : 'Not enhanced'}
+            sign={state === 'enhanced' ? 'dia' : notAsked ? 'spk' : 'none'}
+            onClose={props.onClose}
+          />
+          {notAsked && (
+            <>
+              <p className="enh-strong">These docs come from the code alone, and every fact in them is proven.</p>
+              <p className="enh-sub">
+                Enhance with AI writes what the code can’t say: what each part is for and does, the features, key scenarios and a review — each sentence citing the
+                facts it rests on, and marked wherever it shows.
+              </p>
+              {!ai?.can_explain && (
+                <p className="enh-sub">
+                  {can.private && !manages
+                    ? 'An Admin or Owner of the organisation can enhance it.'
+                    : ai?.back
+                      ? `archdoc’s AI is paused for now; back ${day(ai.back)}.`
+                      : manages && ai?.month?.used_up
+                        ? `The organisation’s AI for the month is used up; back on ${day(ai.month.resets)}.`
+                        : 'It can’t be asked for just now.'}
+                </p>
+              )}
+            </>
+          )}
           {state === 'enhanced' && (
             <>
               <p className="enh-strong">
                 Enhanced with AI by {shortModel(by)}
-                {ai?.at ? ` · ${day(ai.at)}` : ''}, when this version was {can.private ? 'published by CI' : 'documented'}.
+                {ai?.at ? ` · ${day(ai.at)}` : ''}.
               </p>
               <div className="pop-q">What it wrote</div>
               <ul className="enh-wrote">
@@ -1046,7 +1091,7 @@ function PlatformButton(props: { ai?: PlatformAI; it?: Interpretation; version: 
               <span>
                 Sends this version’s names, paths, the code’s own summaries and short excerpts — its conditions, tests’ names, README and docs, never a file whole — to Anthropic, from archdoc.
                 <span className="enh-sub">
-                  About 1¢ · under a minute · counted against the month <span className="enh-estimate">estimate</span>
+                  About 1¢ · a minute or two · {can.private ? 'counted against the month' : 'archdoc pays, within its day of AI'} <span className="enh-estimate">estimate</span>
                 </span>
               </span>
             </div>
@@ -1062,14 +1107,22 @@ function PlatformButton(props: { ai?: PlatformAI; it?: Interpretation; version: 
               </span>
             </div>
           )}
-          {!manages && (
+          {!manages && !notAsked && (
             <p className="enh-sub">
               {can.private
-                ? 'archdoc explains every version CI publishes, and pays for it within the month. There is nothing to set up or choose.'
-                : 'archdoc explains every version it documents. There is nothing to set up, choose or pay.'}
+                ? 'A version is read free; an Admin or Owner enhances it with AI when they choose, within the organisation’s month.'
+                : 'A version is read free; anyone can enhance it with AI, and archdoc pays, within its day of AI.'}
             </p>
           )}
-          {asked.done && <p className="enh-sub">Asked: the version reads as being enhanced until it is done.</p>}
+          {asked.done && state !== 'enhanced' && <p className="enh-sub">Asked: the version reads as being enhanced until it is done — a minute or two.</p>}
+          {written && (
+            <p className="enh-sub">
+              Done.{' '}
+              <button className="link-btn" onClick={() => location.reload()}>
+                Reload to read what it wrote
+              </button>
+            </p>
+          )}
           {asked.error && (
             <p className="pop-note" role="alert">
               {asked.error}
@@ -1082,7 +1135,7 @@ function PlatformButton(props: { ai?: PlatformAI; it?: Interpretation; version: 
             </button>
             {ai?.can_explain && !asked.done && (
               <button className="btn btn-ink" disabled={asked.sending} onClick={explainNow}>
-                <Sparkle /> Explain now
+                <Sparkle /> {notAsked ? 'Enhance' : 'Explain now'}
               </button>
             )}
           </div>
