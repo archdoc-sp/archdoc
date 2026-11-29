@@ -461,7 +461,7 @@ func (s *Server) overview(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Query().Get("format") == "svg" {
 		w.Header().Set("Content-Type", "image/svg+xml; charset=utf-8")
-		w.Write([]byte(render.OverviewSVG(v.Model, d)))
+		w.Write([]byte(render.Branded(render.OverviewSVG(v.Model, d), stampOf(v))))
 		return
 	}
 	send(w, map[string]any{"version": v.ID, "title": "Overview of " + v.Model.Name, "drawing": d, "marks": render.MarksOf(d)})
@@ -483,7 +483,8 @@ func (s *Server) svg(w http.ResponseWriter, r *http.Request) {
 	shown, _ := render.ViewOf(v.Model, name)
 	shown.Model = view
 	w.Header().Set("Content-Type", "image/svg+xml; charset=utf-8")
-	w.Write([]byte(render.Figure(v.Model, shown, l, render.LookOf(r.URL.Query().Get("look")))))
+	// Downloaded, it says where it came from: archdoc's mark at its foot, and the commit (decisions, 28 Nov).
+	w.Write([]byte(render.Branded(render.Figure(v.Model, shown, l, render.LookOf(r.URL.Query().Get("look"))), stampOf(v))))
 }
 
 // export is a view as text another tool opens (Download): Mermaid for every view; Structurizr DSL
@@ -518,7 +519,12 @@ func (s *Server) export(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	w.Write([]byte(text))
+	w.Write([]byte(render.BrandedText(r.URL.Query().Get("format"), text, stampOf(v))))
+}
+
+// stampOf is where a version was read from, as a download says it: its commit, and when.
+func stampOf(v *store.Version) render.Stamp {
+	return render.Stamp{Commit: v.Commit, At: v.CreatedAt}
 }
 
 // breaks is what stops if one part of Apps and services is down (One part, What breaks without it):

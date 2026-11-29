@@ -834,6 +834,20 @@ button.trust {
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
+/* archdoc's mark and name at the head of the cover: what made it, before what it is. */
+.pdf-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 40px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #d8dedc;
+}
+.pdf-brand-name {
+  font: 600 20px/1 var(--font-serif);
+  letter-spacing: -0.01em;
+  color: #15201e;
+}
 .pdf-eyebrow {
   font: 600 11px var(--font-sans);
   letter-spacing: 0.1em;

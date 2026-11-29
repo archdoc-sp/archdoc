@@ -64,7 +64,7 @@ func systemMux(dir string, up Updater) (*http.ServeMux, error) {
 		}
 		if r.URL.Query().Get("format") == "svg" {
 			w.Header().Set("Content-Type", "image/svg+xml; charset=utf-8")
-			w.Write([]byte(render.OverviewSVG(core.Model{Name: sys.Name}, d)))
+			w.Write([]byte(render.Branded(render.OverviewSVG(core.Model{Name: sys.Name}, d), render.Stamp{})))
 			return
 		}
 		send(w, map[string]any{"title": "Overview of " + sys.Name, "drawing": d, "marks": render.MarksOf(d)})

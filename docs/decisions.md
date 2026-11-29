@@ -2214,3 +2214,13 @@ pages get a Source that answers the explanation as missing and drops every value
 (descriptions, technologies, arrows' words, parts' explanations) — so no screen can show the AI by
 mistake, and none needed changing; the box alone reads past it. Remove the AI's work stays apart.
 → `web/app/src/aiview.tsx`, `web/app/src/aiwork.ts`, test `aiwork.test.ts`
+
+**2026-11-28 — What is downloaded says archdoc made it; what is committed stays the team's**
+A diagram downloaded as SVG or PNG gains a strip at its foot — the mark, "archdoc", "Every box and
+arrow read from the code", and the commit and day it was read from. Mermaid, Structurizr DSL and
+C4-PlantUML start with a comment that says the same; the PDF's cover starts with the mark and the
+name, and every page's foot names archdoc, the project, its commit and the page. Only downloads: the
+files written into `docs/architecture/` are the repository's documentation, drawn by the same
+functions, and stay unbranded; a chapter downloaded as Markdown is that file, as it is. The mark is the
+favicon's drawing — two boxes and the arrow between them — until a logo is designed.
+→ `internal/render/brand.go`, `internal/serve/serve.go`, `web/app/src/ui/Brand.tsx`, `screens/DocumentPdf.tsx`, test `brand_test.go`

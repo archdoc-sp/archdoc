@@ -6,6 +6,7 @@ import { useSource } from '../source'
 import type { Chapter } from '../pdf'
 import { byline, chapters, forPaper, onPaper, pdfName, stampOf, titleOf } from '../pdf'
 import { safeMarkdown } from '../ui/safeMarkdown'
+import { BrandMark, cssText } from '../ui/Brand'
 
 interface Read {
   chapter: Chapter
@@ -169,7 +170,14 @@ export function DocumentPdf(props: { summary: Summary; versions: Version[]; onCl
         )}
         {whole && (
           <>
+            {/* On paper, every page's foot says whose it is and where it is in the whole (Chrome's print
+                reads it; a browser without page margins leaves the foot empty, the cover still says it). */}
+            <style>{`@page { @bottom-left { content: "archdoc · ${cssText(name)}${short ? ` · commit ${cssText(short)}` : ''}"; font: 8pt 'Public Sans', Helvetica, Arial, sans-serif; color: #46514f; } @bottom-right { content: counter(page) " / " counter(pages); font: 8pt 'Public Sans', Helvetica, Arial, sans-serif; color: #46514f; } }`}</style>
             <section className="pdf-cover">
+              <div className="pdf-brand">
+                <BrandMark size={22} />
+                <span className="pdf-brand-name">archdoc</span>
+              </div>
               <div className="pdf-eyebrow">Architecture documentation · arc42</div>
               <h1 className="pdf-name">{name}</h1>
               <dl className="pdf-stamp">
