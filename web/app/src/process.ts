@@ -364,3 +364,12 @@ export function kindsLine(ids: string[], model: Model): string {
     .map(([c, one, many]) => `${c} ${c === 1 ? one : many}`)
     .join(', ')
 }
+
+/** An early end's short name, from its code: the message it answers with, else the error's kind. */
+export function failLabel(what: string): string {
+  const said = what.match(/\(\s*(['"`])((?:(?!\1).)+)\1/)
+  if (said) return said[2].replace(/\$\{[^}]*\}/g, '…')
+  const kind = what.match(/^(?:new\s+)?([A-Z][A-Za-z]*?)(?:Exception|Error)\b/)
+  if (kind) return kind[1].replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
+  return what.length > 48 ? `${what.slice(0, 46)}…` : what
+}

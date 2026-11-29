@@ -3,10 +3,10 @@ import type { Interpretation, InterpretedGroup, Model, ModelResponse, Scenario, 
 import { useApi } from '../../api'
 import type { Route } from '../../route'
 import { Failure, Loading, TruthMark } from '../../ui/marks'
-import { ViewDiagram } from '../explorer/ViewDiagram'
+import { PartsMap } from '../../ui/PartsMap'
 import { boxesOfAll, featureAt, featureFacts, featureSlugs, scenarioSlugs, stepsLine } from '../../explain'
 import type { Data, Lane, Rail, RailItem, Start } from '../../process'
-import { chainName, chainSlugs, entryLabel, examplesOf, featureChains, kindsLine, mainEntry, pathOn, railOf, saysOn } from '../../process'
+import { chainName, chainSlugs, entryLabel, failLabel, examplesOf, featureChains, kindsLine, mainEntry, pathOn, railOf, saysOn } from '../../process'
 import { AIMark, NotExplained } from './Explained'
 
 // Features as processes (local-version §16.4, §16.11; design "Features as processes"): a feature is
@@ -69,8 +69,6 @@ export function StartIcon({ kind }: { kind: Start['kind'] | 'outside' }) {
   )
 }
 
-/** The kinds of start a rail has, each once, in the order met. */
-const startKinds = (starts: Start[]) => [...new Set(starts.map((s) => s.kind))]
 
 // ——— The Features list ———
 
@@ -111,12 +109,17 @@ export function FeatureList(props: { it: Interpretation; summary: Summary; versi
                 <span className="proc-line interp-sentence">{f.says}</span>
               </span>
               <span className="proc-starts">
-                <span className="proc-start-icons">
-                  {startKinds(r?.starts ?? []).map((k) => (
-                    <StartIcon key={k} kind={k} />
-                  ))}
-                </span>
-                <span className="interp-sentence">{f.starts || r?.starts[0]?.text}</span>
+                {f.starts ? (
+                  <span className="proc-start">
+                    <StartIcon kind={r?.starts[0]?.kind ?? 'outside'} /> <span className="interp-sentence">{f.starts}</span>
+                  </span>
+                ) : (
+                  (r?.starts ?? []).slice(0, 3).map((x, j) => (
+                    <span key={j} className="proc-start">
+                      <StartIcon kind={x.kind} /> <span>{x.text}</span>
+                    </span>
+                  ))
+                )}
               </span>
               <span className="proc-ends interp-sentence">{f.ends}</span>
               <span className="proc-steps">
@@ -124,7 +127,7 @@ export function FeatureList(props: { it: Interpretation; summary: Summary; versi
                   <strong>{r?.steps ?? 0}</strong> {r?.steps === 1 ? 'step' : 'steps'}
                 </span>
                 {r && r.jobs > 0 && <span>{plural(r.jobs, 'job', 'jobs')} in the background</span>}
-                {ex > 0 && <span>{plural(ex, 'example', 'examples')}</span>}
+                {ex > 0 && <span className="proc-ex">{plural(ex, 'example', 'examples')}</span>}
               </span>
             </button>
           )
@@ -205,12 +208,11 @@ export function ChainList(props: { summary: Summary; version: number | null; go:
                 {c.why?.length ? <span className="proc-line muted small">joined: {c.why.join(', ')}</span> : null}
               </span>
               <span className="proc-starts">
-                <span className="proc-start-icons">
-                  {startKinds(r.starts).map((k) => (
-                    <StartIcon key={k} kind={k} />
-                  ))}
-                </span>
-                <span>{r.starts[0]?.text}</span>
+                {r.starts.slice(0, 3).map((x, j) => (
+                  <span key={j} className="proc-start">
+                    <StartIcon kind={x.kind} /> <span>{x.text}</span>
+                  </span>
+                ))}
               </span>
               <span className="proc-ends mono small">{c.last}</span>
               <span className="proc-steps">
@@ -256,13 +258,27 @@ export function ChainList(props: { summary: Summary; version: number | null; go:
 const dataWord: Record<Data['op'], string> = { writes: 'writes', reads: 'reads', queues: 'queues', calls: 'calls', out: 'calls out:' }
 const dataLine = (data: Data[]) => data.map((d) => `${dataWord[d.op]} ${d.what}`).join(' · ')
 
-/** The rail: what starts it, each step and where it ends early, the background in lanes, and how it ends. */
+/** The ✕ in a ring: where a process ends early. */
+export function FailMark() {
+  return (
+    <span className="fail-ring" aria-hidden="true">
+      ✕
+    </span>
+  )
+}
+
+/**
+ * The rail (Features as processes): what starts it, each step and each fork where it ends early, the
+ * background in lanes, and how it ends — on one line down the left, solid while you wait, dashed after.
+ */
 function TheRail(props: {
   rail: Rail
   open?: number
   onOpen: (n?: number) => void
   lit?: Set<RailItem | Lane>
   ends?: string
+  /** What AI says of how it fails, set before its end. */
+  failsSaid?: string
   /** AI's sentences: a step's by its number on the rail; the background's apart. */
   says?: { steps: Map<number, string>; later: string[] }
   onLane: (job: string) => void
@@ -270,21 +286,23 @@ function TheRail(props: {
 }) {
   const { rail, open, lit, says } = props
   const dim = (x: RailItem | Lane) => (lit && !lit.has(x) ? 'dim' : '')
+  const partName = (id?: string) => (id ? ((props.model.nodes ?? []).find((n) => n.id === id)?.name ?? id.replace(/^[a-z]+:/, '')) : undefined)
+  const starts = rail.starts.length
   return (
     <ol className="rail" aria-label="The process, step by step">
       <li className="rail-row r-start">
         <span className="rail-glyph g-start" aria-hidden="true" />
         <div className="rail-body">
-          <div className="eyebrow-sm">{rail.starts.length === 1 ? 'It starts' : `It starts in ${rail.starts.length} ways`}</div>
+          <div className="eyebrow-sm">{starts === 1 ? 'It starts in one place' : `It starts in ${starts} places`}</div>
           <div className="rail-starts">
             {rail.starts.map((s, i) => (
               <div key={i} className={`rail-start ${s.kind}`}>
                 <span className="rail-start-head">
-                  <StartIcon kind={s.kind} /> {s.text}
+                  <StartIcon kind={s.kind} /> <span>{s.text}</span>
                 </span>
-                {s.call && <span className="mono small">{s.call}</span>}
+                {s.call && <span className="mono rail-start-code">{s.call}</span>}
                 {s.at && (
-                  <span className="mono faint small">
+                  <span className="mono rail-start-code">
                     {s.at.file}
                     {s.at.line ? `:${s.at.line}` : ''}
                   </span>
@@ -297,20 +315,30 @@ function TheRail(props: {
       {rail.items.map((it, i) => {
         if (it.k === 'step') {
           const isOpen = open === it.n
+          const said = says?.steps.get(it.n)
+          const part = partName(it.part)
           return (
             <li key={i} className={`rail-row r-step ${dim(it)}`} id={`rail-${it.n}`}>
               <span className={`rail-glyph g-step ${isOpen ? 'on' : ''}`} aria-hidden="true">
                 {it.n}
               </span>
               <div className="rail-body">
-                {it.folded > 0 && <div className="rail-folded small muted">{plural(it.folded, 'call', 'calls')} inside, which touch nothing</div>}
-                {says?.steps.get(it.n) && <p className="rail-says interp-sentence">{says.steps.get(it.n)}</p>}
+                {it.folded > 0 && <div className="rail-folded">{plural(it.folded, 'call', 'calls')} inside, which touch nothing</div>}
                 <button className={`rail-step ${isOpen ? 'on' : ''}`} aria-expanded={isOpen} onClick={() => props.onOpen(isOpen ? undefined : it.n)}>
                   {it.when && <span className="rail-cond mono">only if {it.when}</span>}
-                  <span className="rail-call mono">
-                    {it.from} → {it.to}.{it.call}
-                  </span>
-                  {it.data.length > 0 && <span className="rail-data mono">{dataLine(it.data)}</span>}
+                  {said ? (
+                    <span className="rail-says interp-sentence">{said}</span>
+                  ) : (
+                    <span className="rail-call mono">
+                      {it.from} → {it.to}.{it.call}
+                    </span>
+                  )}
+                  {(part || it.data.length > 0) && (
+                    <span className="rail-where">
+                      {part && <span className="rail-part mono">{part}</span>}
+                      {it.data.length > 0 && <span className="rail-data mono">{dataLine(it.data)}</span>}
+                    </span>
+                  )}
                 </button>
                 {isOpen && (
                   <div className="rail-proof">
@@ -327,11 +355,16 @@ function TheRail(props: {
                         </>
                       )}
                       <dt>Cited</dt>
-                      <dd className="mono">
+                      <dd className="mono cited">
                         {it.at.file}
                         {it.at.line ? `:${it.at.line}` : ''}
                       </dd>
                     </dl>
+                    {said && (
+                      <p className="rail-proof-ai">
+                        <TruthMark state="interpreted" /> The sentence above is written by AI from these facts.
+                      </p>
+                    )}
                   </div>
                 )}
               </div>
@@ -343,32 +376,41 @@ function TheRail(props: {
             <li key={i} className={`rail-row r-exit ${it.fails ? 'fails' : ''} ${lit ? 'dim' : ''}`} id={`rail-x-${i}`}>
               <span className="rail-glyph g-fork" aria-hidden="true" />
               <div className="rail-body">
-                <div className="rail-exit">
-                  <span className="rail-exit-mark" aria-hidden="true">
-                    {it.fails ? '✕' : '↩'}
+                <div className="rail-fork-q mono">{it.when ? `if ${it.when}` : 'Where it can stop'}</div>
+                <div className="rail-branch">
+                  <span className="rail-branch-l">
+                    <span className="rail-branch-hook" aria-hidden="true" />
+                    {it.when ? 'If so' : 'Here'}
                   </span>
-                  <span>
-                    <span className="rail-exit-head">{it.fails ? 'Ends early, failing' : 'Ends early'}</span>
-                    {it.when && <span className="mono small"> if {it.when}</span>}
-                    <span className="mono small rail-exit-what">{it.what}</span>
-                    <span className="mono faint small">
+                  <div className="rail-exit">
+                    <span className="rail-exit-head">
+                      {it.fails ? <FailMark /> : <span className="rail-exit-back" aria-hidden="true">↩</span>}
+                      <span>
+                        {it.fails ? 'Ends, failing: ' : 'Ends: '}
+                        <span className="mono">{it.what}</span>
+                      </span>
+                    </span>
+                    <span className="mono rail-exit-at">
                       in {it.in} · {it.at.file}
                       {it.at.line ? `:${it.at.line}` : ''}
                     </span>
-                  </span>
+                  </div>
                 </div>
-                <span className="small muted">Otherwise, on down the line ↓</span>
+                <span className="rail-go">
+                  Otherwise <span aria-hidden="true">↓</span>
+                </span>
               </div>
             </li>
           )
         }
+        const lanes = it.rows.flat().length
         return (
           <li key={i} className={`rail-row r-bg ${dim(it)}`}>
-            <span className="rail-glyph g-later" aria-hidden="true" />
+            <span className="rail-glyph g-none" aria-hidden="true" />
             <div className="rail-body">
               <div className="rail-divider">
                 <span className="eyebrow-sm">In the background</span>
-                <span className="small muted">The answer has gone; what it queued runs later, from the queue.</span>
+                <span>The answer has gone; what it queued runs later, from the queue.</span>
               </div>
               {says?.later.map((x, j) => (
                 <p key={j} className="rail-says interp-sentence">
@@ -377,15 +419,15 @@ function TheRail(props: {
               ))}
               {it.rows.map((row, r) => (
                 <div key={r} className="rail-lanes-wrap">
-                  {r > 0 && <span className="small muted">then, what those queue:</span>}
-                  <div className="rail-lanes">
+                  <span className="rail-lanes-head">{r > 0 ? 'Then, what those queue' : lanes === 1 ? 'Then one job' : `Then ${row.length === 1 ? 'one job' : `${row.length} jobs, side by side`}`}</span>
+                  <div className="rail-lanes" style={{ gridTemplateColumns: `repeat(${Math.min(row.length, 4)}, minmax(0, 1fr))` }}>
                     {row.map((lane) => (
                       <button key={lane.job} className={`rail-lane ${dim(lane)}`} onClick={() => props.onLane(lane.job)} title="Its own steps">
                         <span className="rail-lane-name">{lane.name}</span>
-                        {lane.data.length > 0 && <span className="mono small">{dataLine(lane.data)}</span>}
-                        <span className="small muted">
+                        {lane.data.length > 0 && <span className="mono rail-data">{dataLine(lane.data)}</span>}
+                        <span className="rail-lane-steps">
                           {plural(lane.steps, 'step', 'steps')}
-                          {lane.fails.length > 0 ? ` · ✕ fails ${lane.fails.length === 1 ? 'one way' : `${lane.fails.length} ways`}` : ''}
+                          {lane.fails.length > 0 ? ` · fails ${lane.fails.length === 1 ? 'one way' : `${lane.fails.length} ways`}` : ''}
                         </span>
                       </button>
                     ))}
@@ -396,11 +438,21 @@ function TheRail(props: {
           </li>
         )
       })}
+      {props.failsSaid && (
+        <li className="rail-row r-note">
+          <span className="rail-glyph g-note" aria-hidden="true">
+            ✕
+          </span>
+          <div className="rail-body">
+            <p className="rail-note interp-sentence">{props.failsSaid}</p>
+          </div>
+        </li>
+      )}
       <li className="rail-row r-end">
         <span className="rail-glyph g-end" aria-hidden="true" />
         <div className="rail-body">
           <div className="eyebrow-sm">It ends</div>
-          <span className={props.ends ? 'interp-sentence' : 'mono small'}>{props.ends || 'Where its flow ends: its last step, above.'}</span>
+          <span className={props.ends ? 'rail-end interp-sentence' : 'mono small'}>{props.ends || 'Where its flow ends: its last step, above.'}</span>
           {rail.cut && <span className="small muted">archdoc stopped following it here: it goes on in the code.</span>}
         </div>
       </li>
@@ -462,230 +514,264 @@ export function OneFeature(props: { it?: Interpretation; missing?: string; route
   const by = it?.calls?.at(-1)?.model
   const chains = feature ? featureChains(feature, model) : chain ? [chain] : []
 
+  // Show (Features as processes): every branch, or the path one example takes, lit.
+  const pathName = (t: string) => {
+    const w = t.split(' ')[0]
+    return /^[A-Z][a-z]+$/.test(w) && !['A', 'An', 'The', 'When', 'If'].includes(w) ? `${w}’s path` : t
+  }
+  const showPath = (index: number, s: Scenario) => open({ lit: slugs[index], start: s.flow !== main && members.includes(s.flow) ? s.flow : undefined })
+  const waits = rail.steps
+  const later = rail.items.reduce((n, x) => n + (x.k === 'background' ? x.rows.flat().reduce((m, l) => m + l.steps, 0) : 0), 0)
+  const setsOff = [...new Set(chains.flatMap((c) => c.sets_off ?? []))]
+
   return (
-    <div className="part-view process-view">
-      <div className="explorer-toolbar part-bar">
-        <nav className="crumbs" aria-label="Where this is">
-          <button className="link-btn" onClick={() => go({ screen: 'features' })}>
-            Features
-          </button>
-          <span className="crumb-sep">›</span>
-          <span className="crumb-here">{name}</span>
-        </nav>
-      </div>
-      <div className="part-body">
-        {!it && props.missing !== undefined && <NotExplained why={props.missing} go={go} onFeatures />}
-        <div className="band">
-          <div className="band-kind">{feature ? 'Feature · a process, end to end' : 'A chain · entry points joined by how data moves'}</div>
-          <h1 className={`band-title ${feature ? '' : 'mono'}`}>{name}</h1>
-          {feature && <p className="band-line interp-sentence">{feature.says}</p>}
-          {feature?.process?.overview?.text && <p className="band-told interp-sentence">{feature.process.overview.text}</p>}
-          <p className="band-meta">
-            {feature ? (
-              feature.mark === 'written-by-ai' ? <AIMark line="Named and told by AI · its steps, forks and failures are proven from the code" by={by} /> : <span>Made by a rule</span>
-            ) : (
-              <span>
-                <TruthMark state="proven" /> Proven from the code{chain?.why?.length ? ` · joined: ${chain.why.join(', ')}` : ''}
-              </span>
-            )}
-          </p>
-        </div>
-
-        <div className="proc-facts">
-          <div className="proc-fact">
-            <div className="eyebrow-sm">What starts it</div>
-            {feature?.starts && <span className="interp-sentence">{feature.starts}</span>}
-            {rail.starts.slice(0, feature?.starts ? 3 : 4).map((s, i) => (
-              <span key={i} className="proc-fact-start">
-                <StartIcon kind={s.kind} /> {s.text}
-              </span>
-            ))}
-            {rail.starts.length > 4 && <span className="small muted">and {rail.starts.length - 4} more, on the rail</span>}
-          </div>
-          <div className="proc-fact">
-            <div className="eyebrow-sm">{feature ? 'What it ends in' : 'Where it ends'}</div>
-            <span className={feature?.ends ? 'interp-sentence' : 'mono small'}>{feature?.ends || chain?.last || '—'}</span>
-          </div>
-          <div className="proc-fact">
-            <div className="eyebrow-sm">How it fails</div>
-            {feature?.process?.fails?.text && <span className="interp-sentence">{feature.process.fails.text}</span>}
-            {fails.length === 0 && <span className="small muted">{rail.straight ? 'No early end is read from its code.' : 'It ends early only without failing.'}</span>}
-            {fails.slice(0, 4).map((x, i) => (
-              <button key={i} className="proc-fact-fail" onClick={() => x.i >= 0 && document.getElementById(`rail-x-${x.i}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
-                <span className="fail-mark" aria-hidden="true">
-                  ✕
-                </span>
-                <span className="mono small">
-                  {x.job ? `in ${x.job}, ` : ''}
-                  {x.when ? `if ${x.when}: ` : ''}
-                  {x.what}
-                </span>
-              </button>
-            ))}
-            {fails.length > 4 && <span className="small muted">and {fails.length - 4} more, on the rail</span>}
-          </div>
-          <div className="proc-fact">
-            <div className="eyebrow-sm">Its steps</div>
-            <span className="proc-fact-n">{rail.steps}</span>
-            <span className="small muted">
-              while you wait{rail.jobs ? ` · ${plural(rail.jobs, 'job', 'jobs')} in the background` : ''}
+    <div className="reading process-view">
+      <nav className="page-crumb" aria-label="Where this is">
+        <button className="link-btn" onClick={() => go({ screen: 'features' })}>
+          Features
+        </button>
+        <span className="crumb-sep" aria-hidden="true">
+          ›
+        </span>
+        <span className="page-crumb-here">{name}</span>
+      </nav>
+      {!it && props.missing !== undefined && <NotExplained why={props.missing} go={go} onFeatures />}
+      <div className="band">
+        <div className="band-kind">{feature ? 'Feature · a process, end to end' : 'A chain · entry points joined by how data moves'}</div>
+        <h1 className={`band-title ${feature ? '' : 'mono'}`}>{name}</h1>
+        {feature && <p className="band-line interp-sentence">{feature.says}</p>}
+        {feature?.process?.overview?.text && <p className="band-told interp-sentence">{feature.process.overview.text}</p>}
+        <p className="band-meta">
+          {feature ? (
+            feature.mark === 'written-by-ai' ? <AIMark line="Named and told by AI · its steps, forks and failures are proven from the code" by={by} /> : <span>Made by a rule</span>
+          ) : (
+            <span>
+              <TruthMark state="proven" /> Proven from the code{chain?.why?.length ? ` · joined: ${chain.why.join(', ')}` : ''}
             </span>
-          </div>
-        </div>
+          )}
+        </p>
+      </div>
 
-        <div className="proc-cols">
-          <section className="proc-main" aria-label="The process">
-            <div className="proc-main-head">
-              <h2>The process</h2>
-              <span className="small muted">every branch, standing still</span>
-              {start !== main && (
-                <span className="small">
-                  from <span className="mono">{entryLabel(model, start!)}</span>{' '}
-                  <button className="link-btn" onClick={() => open({ start: undefined, step: undefined })}>
-                    back to {entryLabel(model, main!)}
-                  </button>
-                </span>
-              )}
-            </div>
-            {litScenario && (
-              <div className="proc-lit">
-                <span>
-                  <strong>Lit: the path “{litScenario.title}” takes</strong>{' '}
-                  <span className="muted">— {plural([...(path ?? [])].filter((x) => 'k' in x && x.k === 'step').length, 'step', 'steps')} of the {rail.steps}</span>
-                </span>
-                <button className="btn btn-ink" onClick={() => go({ screen: 'scenario', focus: route.lit, way: 'played' })}>
-                  Play this example
-                </button>
-                <button className="link-btn" onClick={() => open({ lit: undefined })}>
+      <div className="proc-facts">
+        <div className="proc-fact">
+          <div className="eyebrow-sm">What starts it</div>
+          {rail.starts.slice(0, 3).map((s, i) => (
+            <span key={i} className="proc-fact-start">
+              <StartIcon kind={s.kind} /> <span>{s.text}</span>
+            </span>
+          ))}
+          {rail.starts.length > 3 && <span className="small muted">and {rail.starts.length - 3} more, on the rail</span>}
+        </div>
+        <div className="proc-fact">
+          <div className="eyebrow-sm">{feature ? 'What it ends in' : 'Its last step'}</div>
+          <span className={feature?.ends ? 'proc-fact-text interp-sentence' : 'mono small'}>{feature?.ends || chain?.last || '—'}</span>
+        </div>
+        <div className="proc-fact">
+          <div className="eyebrow-sm">How it fails</div>
+          {fails.length === 0 && <span className="small muted">{rail.straight ? 'No early end is read from its code.' : 'It ends early only without failing.'}</span>}
+          {fails.slice(0, 4).map((x, i) => (
+            <button
+              key={i}
+              className="proc-fact-fail"
+              title={`${x.job ? `In ${x.job}: ` : ''}${x.when ? `if ${x.when}: ` : ''}${x.what}`}
+              onClick={() => x.i >= 0 && document.getElementById(`rail-x-${x.i}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+            >
+              <FailMark />
+              <span>{failLabel(x.what)}</span>
+            </button>
+          ))}
+          {fails.length > 4 && <span className="small muted">and {fails.length - 4} more, on the rail</span>}
+        </div>
+        <div className="proc-fact">
+          <div className="eyebrow-sm">Its steps</div>
+          <span className="proc-fact-n">{waits + later}</span>
+          <span className="small muted">
+            {waits} while you wait{later ? ` · ${later} in the background` : ''}
+          </span>
+        </div>
+      </div>
+
+      <div className="proc-cols">
+        <section className="proc-main" aria-label="The process">
+          <div className="proc-main-head">
+            <h2>The process</h2>
+            <span className="muted">every branch, standing still</span>
+            {examples.length > 0 && (
+              <div className="proc-show" role="group" aria-label="Show">
+                <span className="muted">Show</span>
+                <button className={`pill ${litScenario ? '' : 'on'}`} aria-pressed={!litScenario} onClick={() => open({ lit: undefined })}>
                   Every branch
                 </button>
+                {examples.map(({ s, index }) => (
+                  <button key={index} className={`pill ${route.lit === slugs[index] ? 'on' : ''}`} aria-pressed={route.lit === slugs[index]} onClick={() => showPath(index, s)} title={s.title}>
+                    {pathName(s.title)}
+                  </button>
+                ))}
               </div>
             )}
-            <div className="rail-key small muted" aria-hidden="true">
+          </div>
+          {start !== main && (
+            <p className="small">
+              From <span className="mono">{entryLabel(model, start!)}</span>{' '}
+              <button className="link-btn" onClick={() => open({ start: undefined, step: undefined })}>
+                back to {entryLabel(model, main!)}
+              </button>
+            </p>
+          )}
+          {litScenario && (
+            <div className="proc-lit">
               <span>
-                <span className="key-glyph k-step" /> a step, while you wait
+                <strong>Lit: the path “{litScenario.title}” takes</strong>{' '}
+                <span className="muted">— {plural([...(path ?? [])].filter((x) => 'k' in x && x.k === 'step').length, 'step', 'steps')} of the {rail.steps}</span>
               </span>
-              <span>
-                <span className="key-glyph k-later" /> in the background
-              </span>
-              <span>
-                <span className="key-glyph k-fork" /> where it ends early
-              </span>
-              <span>Select a step for its code</span>
+              <button className="btn btn-ink" onClick={() => go({ screen: 'scenario', focus: route.lit, way: 'played' })}>
+                <PlayMark /> Play this example
+              </button>
+              <button className="link-btn quiet" onClick={() => open({ lit: undefined })}>
+                Every branch
+              </button>
             </div>
-            {rail.straight && rail.items.length > 0 && <p className="small muted">No condition or early end is read in this flow: the rail is straight.</p>}
-            {rail.items.length === 0 && <p className="small muted">archdoc did not follow this entry point into the code: what starts it is all that is known.</p>}
-            <TheRail
-              rail={rail}
-              open={route.step}
-              onOpen={(n) => open({ step: n })}
-              lit={path}
-              ends={feature?.ends}
-              says={says}
-              onLane={(job) => (members.includes(job) ? open({ start: job, step: undefined }) : go({ screen: 'entries', focus: job }))}
-              model={model}
-            />
-          </section>
+          )}
+          <div className="rail-key" aria-hidden="true">
+            <span>
+              <span className="key-glyph k-step" /> A step, while you wait
+            </span>
+            <span>
+              <span className="key-glyph k-later" /> In the background
+            </span>
+            <span>
+              <span className="key-glyph k-fork" /> A fork
+            </span>
+            <span>
+              <FailMark /> Where it ends early
+            </span>
+            <span>Select a step for its code</span>
+          </div>
+          {rail.straight && rail.items.length > 0 && <p className="small muted">No condition or early end is read in this flow: the rail is straight.</p>}
+          {rail.items.length === 0 && <p className="small muted">archdoc did not follow this entry point into the code: what starts it is all that is known.</p>}
+          <TheRail
+            rail={rail}
+            open={route.step}
+            onOpen={(n) => open({ step: n })}
+            lit={path}
+            ends={feature?.ends}
+            failsSaid={feature?.process?.fails?.text}
+            says={says}
+            onLane={(job) => (members.includes(job) ? open({ start: job, step: undefined }) : go({ screen: 'entries', focus: job }))}
+            model={model}
+          />
+        </section>
 
-          <aside className="proc-side" aria-label="Beside the process">
-            <section className="proc-map">
-              <div className="proc-side-head">
-                <h2>Its parts</h2>
-                <span className="small muted">
-                  {opened ? `step ${route.step}` : `${boxes.filter((b) => drawn.some((n) => n.id === b)).length} of the ${drawn.length}`}
-                </span>
-              </div>
-              <ViewDiagram scene={scene} highlight={{ lit: new Set(boxes) }} find="" onFind={() => {}} small />
-            </section>
-            <section>
-              <h2>Data in and out</h2>
+        <aside className="proc-side" aria-label="Beside the process">
+          <section className="proc-map">
+            <div className="proc-side-head">
+              <h2>Its parts</h2>
+              <span className="muted">{opened ? `step ${route.step}` : `uses ${boxes.filter((b) => drawn.some((n) => n.id === b)).length} of the ${drawn.length}`}</span>
+            </div>
+            <PartsMap model={scene.model} lit={new Set(boxes)} height={200} label={`The parts ${name} uses, lit`} />
+            <span className="proc-map-line">Lit: the parts it uses; the others are dimmed.</span>
+          </section>
+          <section>
+            <h2>Data in and out</h2>
+            {rail.writes.length > 0 || rail.reads.length > 0 || rail.queues.length > 0 ? (
               <dl className="proc-data">
                 {rail.writes.length > 0 && (
-                  <>
+                  <div>
                     <dt>Writes</dt>
-                    <dd className="mono">{rail.writes.join(', ')}</dd>
-                  </>
+                    <dd className="mono">{rail.writes.join(' · ')}</dd>
+                  </div>
                 )}
                 {rail.reads.length > 0 && (
-                  <>
+                  <div>
                     <dt>Reads</dt>
-                    <dd className="mono">{rail.reads.join(', ')}</dd>
-                  </>
+                    <dd className="mono">{rail.reads.join(' · ')}</dd>
+                  </div>
                 )}
                 {rail.queues.length > 0 && (
-                  <>
+                  <div>
                     <dt>Queues</dt>
-                    <dd className="mono">{rail.queues.join(', ')}</dd>
-                  </>
+                    <dd className="mono">{rail.queues.join(' · ')}</dd>
+                  </div>
                 )}
               </dl>
-              {!rail.writes.length && !rail.reads.length && !rail.queues.length && <p className="small muted">It reaches no table and queues nothing archdoc followed.</p>}
-            </section>
-            {chains.some((c) => (c.sets_off ?? []).length) && (
-              <section>
-                <h2>What it sets off</h2>
-                <p className="small muted">Jobs of their own, which other processes set off too:</p>
-                <ul className="plain-list">
-                  {[...new Set(chains.flatMap((c) => c.sets_off ?? []))].map((j) => (
-                    <li key={j}>
-                      <button className="part-link mono small" onClick={() => go({ screen: 'entries', focus: j })}>
-                        {entryLabel(model, j)}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
+            ) : (
+              <p className="small muted">It reaches no table and queues nothing archdoc followed.</p>
             )}
+          </section>
+          {setsOff.length > 0 && (
             <section>
-              <h2>Examples</h2>
-              {!it && <p className="small muted">Examples come with Enhance with AI.</p>}
-              {it && examples.length === 0 && <p className="small muted">None of the scenarios is an example of it. Its whole process is here.</p>}
-              {examples.map(({ s, index }) => (
-                <div key={index} className="proc-example">
-                  <span className="interp-sentence">{s.title}</span>
-                  {s.moment && <span className="small muted interp-sentence">{s.moment}</span>}
-                  <span className="proc-example-ways">
-                    <button className="link-btn" onClick={() => open({ lit: slugs[index], start: s.flow !== main && members.includes(s.flow) ? s.flow : undefined })}>
-                      Show its path
-                    </button>
-                    <button className="link-btn" onClick={() => go({ screen: 'scenario', focus: slugs[index], way: 'played' })}>
-                      Play it
-                    </button>
-                  </span>
-                </div>
-              ))}
+              <h2>What it sets off in the background</h2>
+              <div className="proc-rows">
+                {setsOff.map((j) => (
+                  <button key={j} className="proc-row-link mono" onClick={() => go({ screen: 'entries', focus: j })}>
+                    {entryLabel(model, j)}
+                  </button>
+                ))}
+              </div>
             </section>
-            {others.length > 0 && (
-              <section>
-                <h2>Its other ways in</h2>
-                <p className="small muted">The rail starts from {entryLabel(model, start!)}. The process starts these ways too:</p>
-                <ul className="plain-list">
-                  {others.slice(0, 30).map((m) => (
-                    <li key={m}>
-                      <button className="part-link mono small" onClick={() => open({ start: m, step: undefined, lit: undefined })}>
-                        {entryLabel(model, m)}
-                      </button>
-                    </li>
-                  ))}
-                  {others.length > 30 && <li className="small muted">and {others.length - 30} more, in Every entry point</li>}
-                </ul>
-              </section>
-            )}
-            <div className="step-away">
-              <span className="page-q">One step away</span>
-              <button className="link-btn" onClick={() => go({ screen: 'entries', focus: start })}>
-                Its entry point, in Reference →
-              </button>
-              {(rail.writes.length > 0 || rail.reads.length > 0) && (
-                <button className="link-btn" onClick={() => go({ screen: 'data' })}>
-                  What it stores, in Data →
-                </button>
-              )}
+          )}
+          <section>
+            <div className="proc-side-head">
+              <h2>Examples</h2>
+              {examples.length > 0 && <span className="muted">{plural(examples.length, 'path, played', 'paths, played')}</span>}
             </div>
-          </aside>
-        </div>
+            {!it && <p className="proc-none">Examples come with Enhance with AI.</p>}
+            {it && examples.length === 0 && <p className="proc-none">None of the scenarios is an example of it. Its whole process is here.</p>}
+            {examples.map(({ s, index }) => (
+              <div key={index} className={`proc-example ${route.lit === slugs[index] ? 'on' : ''}`}>
+                <span className="eyebrow-sm">Scenario · one path</span>
+                <span className="proc-example-title">{s.title}</span>
+                {s.moment && <span className="proc-example-moment interp-sentence">{s.moment}</span>}
+                <span className="proc-example-ways">
+                  <button className="btn btn-outline" aria-pressed={route.lit === slugs[index]} onClick={() => (route.lit === slugs[index] ? open({ lit: undefined }) : showPath(index, s))}>
+                    {route.lit === slugs[index] ? 'Every branch' : 'Show its path'}
+                  </button>
+                  <button className="btn btn-ink" onClick={() => go({ screen: 'scenario', focus: slugs[index], way: 'played' })}>
+                    <PlayMark /> Play it
+                  </button>
+                </span>
+              </div>
+            ))}
+          </section>
+          {others.length > 0 && (
+            <section>
+              <h2>Its other ways in</h2>
+              <p className="small muted">The rail starts from {entryLabel(model, start!)}. The process starts these ways too:</p>
+              <div className="proc-rows">
+                {others.slice(0, 30).map((m) => (
+                  <button key={m} className="proc-row-link mono" onClick={() => open({ start: m, step: undefined, lit: undefined })}>
+                    {entryLabel(model, m)}
+                  </button>
+                ))}
+                {others.length > 30 && <span className="small muted">and {others.length - 30} more, in Every entry point</span>}
+              </div>
+            </section>
+          )}
+          <section className="step-away">
+            <h2>One step away</h2>
+            <button className="away-row" onClick={() => go({ screen: 'entries', focus: start })}>
+              <span className="away-l">Its entry point →</span>
+              <span className="away-s">In Reference: the route, page or job it starts from</span>
+            </button>
+            {(rail.writes.length > 0 || rail.reads.length > 0) && (
+              <button className="away-row" onClick={() => go({ screen: 'data' })}>
+                <span className="away-l">What it stores →</span>
+                <span className="away-s">In Data: the tables it writes, as concepts</span>
+              </button>
+            )}
+          </section>
+        </aside>
       </div>
     </div>
+  )
+}
+
+/** The play glyph, on what plays a walk. */
+function PlayMark() {
+  return (
+    <svg aria-hidden="true" width="9" height="9" viewBox="0 0 14 14" fill="currentColor">
+      <path d="M3 1.5l9.5 5.5L3 12.5z" />
+    </svg>
   )
 }
 
@@ -744,15 +830,17 @@ export function Scenarios(props: { it?: Interpretation; missing?: string; summar
   const card = ({ s, index }: { s: Scenario; index: number }) => (
     <div key={sslugs[index]} className="scenario-card">
       <div className="scenario-card-title">{s.title}</div>
-      {s.moment && <div className="small muted interp-sentence">{s.moment}</div>}
-      <PathStrip s={s} model={model} />
-      <div className="muted small">{stepsLine(s)}</div>
+      {s.moment && <div className="scenario-card-moment interp-sentence">{s.moment}</div>}
+      <div className="scenario-card-path">
+        <PathStrip s={s} model={model} />
+        <span>{stepsLine(s)}</span>
+      </div>
       <div className="scenario-ways">
         <button className="btn btn-ink" onClick={() => go({ screen: 'scenario', focus: sslugs[index], way: 'played' })}>
-          Play it
+          <PlayMark /> Play it
         </button>
         {s.feature && fslugs[Number(s.feature.slice(8)) - 1] && (
-          <button className="link-btn" onClick={() => go({ screen: 'feature', focus: fslugs[Number(s.feature!.slice(8)) - 1], lit: sslugs[index] })}>
+          <button className="btn btn-outline" onClick={() => go({ screen: 'feature', focus: fslugs[Number(s.feature!.slice(8)) - 1], lit: sslugs[index] })}>
             Its path in the feature
           </button>
         )}
@@ -773,11 +861,11 @@ export function Scenarios(props: { it?: Interpretation; missing?: string; summar
         <section key={fslugs[i]} className="scen-group">
           <div className="scen-group-head">
             <span className="eyebrow-sm">Examples of</span>
-            <button className="link-btn scen-group-name" onClick={() => go({ screen: 'feature', focus: fslugs[i] })}>
-              {f.name}
+            <button className="scen-group-name" onClick={() => go({ screen: 'feature', focus: fslugs[i] })}>
+              {f.name} <span aria-hidden="true">→</span>
             </button>
             {(f.starts || f.ends) && (
-              <span className="small muted interp-sentence">
+              <span className="scen-group-line interp-sentence">
                 {f.starts}
                 {f.starts && f.ends ? ' → ' : ''}
                 {f.ends}
@@ -796,7 +884,7 @@ export function Scenarios(props: { it?: Interpretation; missing?: string; summar
         </section>
       )}
       {all.length > 0 && without > 0 && (
-        <p className="small muted coverage-line">
+        <p className="scen-foot">
           {without} of the {features.length} features {without === 1 ? 'has' : 'have'} no example. Each one’s page shows its whole process.
         </p>
       )}

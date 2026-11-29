@@ -23,7 +23,7 @@ import type { Look } from './look'
 import { rememberLook, rememberedLook } from './look'
 import { pngOf, save } from '../../ui/download'
 import { styleOf } from '../../ui/kinds'
-import { Lens } from '../../ui/Lens'
+import { Lens, DownGlyph } from '../../ui/Lens'
 
 /** "context", "container", or "component:<container id>" — one container's components. */
 export type Level = string
@@ -602,6 +602,8 @@ function Arranged(props: {
           />
         </div>
         </div>
+        {/* Nav F: the panel at the right opens on what is selected, and only then. */}
+        {props.selected && (
         <Inspector
           model={scene.model}
           id={props.selected}
@@ -616,6 +618,7 @@ function Arranged(props: {
           onOpenData={(id) => props.go({ screen: 'architecture', level: dataLevel(id), from: props.route.from })}
           changes={props.selected && props.delta ? { from: props.delta.from, mark: props.delta.nodes.get(props.selected) ?? props.delta.edges.get(props.selected), list: props.delta.changes.get(props.selected) ?? [] } : undefined}
         />
+        )}
       </div>
       <StatusBar scene={scene} selected={props.selected} route={props.route} delta={props.delta} />
     </>
@@ -1037,7 +1040,7 @@ function Download(props: { level: string; q: string; look: Look; c4: boolean }) 
   return (
     <div className="pop-anchor">
       <button className={`tool ${open ? 'on' : ''}`} aria-expanded={open} onClick={() => setOpen((o) => !o)} title="This diagram as a file">
-        Download ▾
+        <DownGlyph /> Download
       </button>
       {open && (
         <div className="pop download-pop" role="menu">
@@ -1125,7 +1128,8 @@ function ExplainedBeneath(props: { it: Interpretation; view: string; version: nu
   if (!m.data) return null
   return (
     <div className="explained-beneath">
-      <Notice it={props.it} view={props.view.replace(/:all$/, '')} model={m.data.model} go={props.go} />
+      {/* The C4 levels say what to notice; where the explanation wrote nothing on this one, its note on another level, named. */}
+      <Notice it={props.it} view={props.view.replace(/:all$/, '')} others={props.view.startsWith('data') ? undefined : ['container', 'context', 'deployment']} model={m.data.model} go={props.go} />
       <Areas it={props.it} container={inside} model={m.data.model} go={props.go} />
     </div>
   )

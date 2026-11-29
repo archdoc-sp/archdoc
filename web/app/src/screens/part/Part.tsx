@@ -82,6 +82,16 @@ export function Part(props: { route: Route; go: Go; version: number | null; onNa
   return (
     <div className="part-view">
       <div className="explorer-toolbar part-bar">
+        {/* Nav F: where it is, before what is asked of it. */}
+        <nav className="page-crumb part-crumb" aria-label="Where this is">
+          <button className="link-btn" onClick={() => go({ screen: 'architecture', level: 'container' })}>
+            Architecture
+          </button>
+          <span className="crumb-sep" aria-hidden="true">
+            ›
+          </span>
+          <span className="page-crumb-here">{n}</span>
+        </nav>
         <div className="tabs" role="tablist" aria-label="The question">
           {questions.map((w) => (
             <button key={w} role="tab" aria-selected={question === w} className={`tab ${question === w ? 'on' : ''}`} onClick={() => move({ question: w, all: undefined })}>

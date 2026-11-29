@@ -3,10 +3,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Interpretation, Model, ModelResponse, Scenario, SceneResponse, Summary, Version } from '../../api'
 import { useApi } from '../../api'
 import type { Route } from '../../route'
+import { levelName } from '../../route'
 import { Failure, Loading, TruthMark } from '../../ui/marks'
 import { useCapabilities } from '../../source'
 import { hiddenWhy } from '../../aiwork'
 import { ViewDiagram } from '../explorer/ViewDiagram'
+import { PartsMap } from '../../ui/PartsMap'
+import { askIt } from '../../shell/ask'
 import { ReturnVisit } from '../home/ReturnVisit'
 import { PathStrip } from './Processes'
 import type { Highlight } from '../explorer/scene'
@@ -118,6 +121,7 @@ const tourParts = ['What is it?', 'What is it for?', 'What happens when…?', 'W
 export function Tour(props: { it: Interpretation; summary: Summary; version: number | null; go: Go; seen?: number; versions: Version[] }) {
   const { it, go } = props
   const { model, scene, error } = useFacts(props.version)
+  const can = useCapabilities()
   const refs = useRef<(HTMLElement | null)[]>([])
   const strip = useRef<HTMLElement | null>(null)
   const [at, setAt] = useState(0)
@@ -158,6 +162,13 @@ export function Tour(props: { it: Interpretation; summary: Summary; version: num
     .filter((b) => b.kind === 'application')
     .map((b) => ({ b, n: features.filter((x) => boxesOfAll(featureFacts(x, model), model).includes(b.id)).length }))
     .sort((a, b) => b.n - a.n)[0]?.b
+  // Three questions to ask it (Nav F, Home): AI answers two where it can be asked; the third is the
+  // busiest part's, read from the code. Without AI, each opens where the facts answer it.
+  const asks: { l: string; go: () => void }[] = [
+    { l: 'Where is the data kept?', go: can.ask ? () => askIt('Where is the data kept?') : () => go({ screen: 'data' }) },
+    ...(busiest ? [{ l: `What happens if ${busiest.name} is down?`, go: () => go({ screen: 'part', focus: busiest.id, question: 'down' }) }] : []),
+    { l: 'What does it send outside?', go: can.ask ? () => askIt('What does it send outside?') : () => go({ screen: 'overview' }) },
+  ]
   const parts = [
     ...(features.length ? [1] : []),
     ...(scenarios.length ? [2] : []),
@@ -197,20 +208,22 @@ export function Tour(props: { it: Interpretation; summary: Summary; version: num
               How much can you trust it? →
             </button>
           </div>
-          {busiest && (
-            <p className="tour-ask">
-              Or ask it something:{' '}
-              <button className="link-btn" onClick={() => go({ screen: 'part', focus: busiest.id, question: 'down' })}>
-                What happens if {busiest.name} is down?
-              </button>
-            </p>
+          {asks.length > 0 && (
+            <div className="tour-ask">
+              <span>Or ask it something:</span>
+              {asks.map((a) => (
+                <button key={a.l} className="tour-ask-q" onClick={a.go}>
+                  {a.l}
+                </button>
+              ))}
+            </div>
           )}
         </section>
 
         {features.length > 0 && (
           <section ref={(el) => void (refs.current[order.indexOf(1)] = el)} className="tour-part">
             <div className="page-q">{order.indexOf(1) + 1} · What is it for?</div>
-            <p className="lede">Pick a feature to see which parts of {name} it uses.</p>
+            <p className="tour-say">Pick a feature to see which parts of {name} it uses.</p>
             <div className="tour-features">
               <ul className="tour-feature-list">
                 {shown.map((x, i) => (
@@ -222,16 +235,18 @@ export function Tour(props: { it: Interpretation; summary: Summary; version: num
                   </li>
                 ))}
                 <li>
-                  <button className="link-btn" onClick={() => go({ screen: 'features' })}>
+                  <button className="tour-feature-all" onClick={() => go({ screen: 'features' })}>
                     All {features.length} features →
                   </button>
                 </li>
               </ul>
               <div className="tour-map">
-                <ViewDiagram scene={scene} highlight={{ lit: new Set(fLit) }} find="" onFind={() => {}} small />
+                <PartsMap model={scene.model} lit={new Set(fLit)} label={f ? `The parts ${f.name} uses, lit` : undefined} />
                 {f && (
-                  <p className="small">
-                    <em>{f.name}</em> uses {used} of the {boxes.length} parts.{' '}
+                  <p className="tour-map-line">
+                    <span>
+                      <em>{f.name}</em> uses {used} of the {boxes.length} parts.
+                    </span>
                     <button className="link-btn" onClick={() => go({ screen: 'feature', focus: featureSlugs(it)[picked] })}>
                       Open the feature →
                     </button>
@@ -245,7 +260,7 @@ export function Tour(props: { it: Interpretation; summary: Summary; version: num
         {scenarios.length > 0 && (
           <section ref={(el) => void (refs.current[order.indexOf(2)] = el)} className="tour-part">
             <div className="page-q">{order.indexOf(2) + 1} · What happens when…?</div>
-            <p className="lede">
+            <p className="tour-say">
               {scenarios.length === 1 ? 'One story explains' : `${scenarios.length} stories explain`} how {name} works. Play one and watch it cross the parts, step by step.
             </p>
             <ScenarioCards it={it} model={model} go={go} />
@@ -255,7 +270,7 @@ export function Tour(props: { it: Interpretation; summary: Summary; version: num
         {review.length > 0 && (
           <section ref={(el) => void (refs.current[order.indexOf(3)] = el)} className="tour-part">
             <div className="page-q">{order.indexOf(3) + 1} · What should you know?</div>
-            <p className="lede">What an architect would point out, reading the same facts.</p>
+            <p className="tour-say">What an architect would point out, reading the same facts.</p>
             <Points points={review.slice(0, 3)} model={model} it={it} go={go} />
             {review.length > 3 && (
               <button className="link-btn" onClick={() => go({ screen: 'review' })}>
@@ -266,17 +281,18 @@ export function Tour(props: { it: Interpretation; summary: Summary; version: num
         )}
 
         <section className="tour-close">
-          <p>
-            That is {name}, in {order.length} {order.length === 1 ? 'part' : 'parts'}. The next time you open it, this page starts with what changed since today.
+          <p className="tour-say">
+            That is {name}, in {order.length} {order.length === 1 ? 'part' : 'parts'}.
           </p>
+          <p className="tour-close-line">The next time you open it, this page starts with what changed since today.</p>
           <div className="tour-doors">
-            <button className="link-btn" onClick={() => go({ screen: 'architecture', level: 'container' })}>
+            <button className="btn btn-ink" onClick={() => go({ screen: 'architecture', level: 'container' })}>
               See the architecture, as C4 →
             </button>
-            <button className="link-btn" onClick={() => go({ screen: 'reference' })}>
+            <button className="btn btn-outline" onClick={() => go({ screen: 'reference' })}>
               Every part, in Reference →
             </button>
-            <button className="link-btn" onClick={() => go({ screen: 'unread' })}>
+            <button className="btn btn-outline" onClick={() => go({ screen: 'unread' })}>
               What archdoc couldn’t read, or the AI write →
             </button>
           </div>
@@ -293,7 +309,9 @@ function Points({ points, model, it, go }: { points: NonNullable<Interpretation[
       {points.map((p, i) => (
         <li key={i} className="point">
           <span className={`point-kind ${p.kind}`}>{p.kind === 'question' ? 'Question' : 'Observation'}</span>
-          <span className="interp-sentence">{p.text}</span> <Cites ids={p.cites} model={model} it={it} go={go} />
+          <span>
+            <span className="interp-sentence">{p.text}</span> <Cites ids={p.cites} model={model} it={it} go={go} />
+          </span>
         </li>
       ))}
     </ol>
@@ -336,6 +354,15 @@ function ExplainedState({ q: question, missing, go }: { q: string; missing?: str
 
 // ——— Scenarios ———
 
+/** The play glyph on a Play it button (Nav F). */
+export function PlayGlyph() {
+  return (
+    <svg aria-hidden="true" width="11" height="11" viewBox="0 0 14 14" fill="currentColor">
+      <path d="M3 1.5l9 5.5-9 5.5z" />
+    </svg>
+  )
+}
+
 function Dots({ s, at, onPick }: { s: Scenario; at?: number; onPick?: (i: number) => void }) {
   const first = s.steps.findIndex((x) => x.background)
   return (
@@ -351,7 +378,7 @@ function Dots({ s, at, onPick }: { s: Scenario; at?: number; onPick?: (i: number
               onClick={() => onPick(i)}
             />
           ) : (
-            <span className={`step-dot ${x.background ? 'later' : ''}`} />
+            <span className={`step-dot n ${x.background ? 'later' : ''}`}>{i + 1}</span>
           )}
         </span>
       ))}
@@ -382,7 +409,7 @@ function ScenarioCards({ it, model, go, full }: { it: Interpretation; model: Mod
           )}
           <div className="scenario-ways">
             <button className="btn btn-ink" onClick={() => go({ screen: 'scenario', focus: slugs[i], way: 'played' })}>
-              Play it
+              <PlayGlyph /> Play it
             </button>
             {full && (
               <>
@@ -824,15 +851,38 @@ export function Dynamic(props: { it?: Interpretation; missing?: string; route: R
 
 // ——— Under a diagram: what to notice, and areas ———
 
-/** What to notice (app-design-screens §4, item 4): beneath a diagram, where the explanation wrote one. */
-export function Notice({ it, view, model, go }: { it?: Interpretation; view?: string; model?: Model; go: Go }) {
-  const note = (it?.notes ?? []).find((n) => n.diagram === view)
+/**
+ * What to notice (app-design-screens §4, item 4; Nav F): beneath a diagram, the explanation's note on it —
+ * "◇ What to notice." and its sentence. Where it wrote none for this diagram, the note of the first of
+ * `others` it wrote one for, saying which diagram that is and opening it.
+ */
+export function Notice({ it, view, model, go, others }: { it?: Interpretation; view?: string; model?: Model; go: Go; others?: string[] }) {
+  const notes = it?.notes ?? []
+  const own = notes.find((n) => n.diagram === view)
+  const note = own ?? (others ?? []).map((v) => notes.find((n) => n.diagram === v)).find((n) => !!n)
   if (!it || !note || !model) return null
+  const name = (id: string) => (model.nodes ?? []).find((n) => n.id === id)?.name ?? id.replace(/^[a-z]+:/, '')
+  const open = () => go(note.diagram.startsWith('data:') ? { screen: 'data', level: note.diagram } : { screen: 'architecture', level: note.diagram })
   return (
     <aside className="notice-block" aria-label="What to notice">
-      <span className="notice-diamond" aria-hidden="true">◆</span>
-      <span className="page-q">What to notice</span>
-      <span className="interp-sentence">{note.text}</span> <Cites ids={note.cites} model={model} it={it} go={go} />
+      <span className="notice-diamond" aria-hidden="true" />
+      <span className="notice-text">
+        <strong>
+          What to notice
+          {own ? (
+            '.'
+          ) : (
+            <>
+              , in{' '}
+              <button className="link-btn" onClick={open}>
+                {levelName(note.diagram, name)}
+              </button>
+              .
+            </>
+          )}
+        </strong>{' '}
+        <span className="interp-sentence">{note.text}</span> <Cites ids={note.cites} model={model} it={it} go={go} />
+      </span>
     </aside>
   )
 }

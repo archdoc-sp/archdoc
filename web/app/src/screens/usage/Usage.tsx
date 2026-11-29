@@ -1,10 +1,11 @@
 import { useMemo } from 'react'
-import type { Entry, ModelResponse, SceneResponse, Summary } from '../../api'
+import type { Entry, Flow, Model, ModelResponse, SceneResponse, Summary } from '../../api'
 import { useApi } from '../../api'
 import type { Route } from '../../route'
 import { Cite } from '../../ui/Cite'
 import { Failure, Loading, TruthMark } from '../../ui/marks'
-import { ViewDiagram } from '../explorer/ViewDiagram'
+import { PartsMap } from '../../ui/PartsMap'
+import { boxesOfAll } from '../../explain'
 import type { Face } from './faces'
 import { addressOf, countOf, faceHeading, faceMark, faceName, faceOfEntry, facesOf, matches, nameOf, setsOff, setsOffSentence, usedSentence } from './faces'
 import { Lens } from '../../ui/Lens'
@@ -67,7 +68,7 @@ export function Usage(props: { route: Route; go: Go; version: number | null; sum
           <p className="usage-mark">
             <TruthMark state="proven" /> {faceMark(face, m.flows ?? [])}
           </p>
-          <Columns face={face} route={route} open={open} go={go} name={name} scene={scene.data} flows={flows} />
+          <Columns face={face} route={route} open={open} go={go} name={name} scene={scene.data} model={m} flows={flows} />
         </>
       )}
     </div>
@@ -81,7 +82,8 @@ function Columns(props: {
   go: Go
   name: (id: string) => string
   scene?: SceneResponse
-  flows: Map<string, NonNullable<ModelResponse['model']['flows']>[number]>
+  model: Model
+  flows: Map<string, Flow>
 }) {
   const { face, route } = props
   const shown = face.entries.filter((e) => matches(e, route.q ?? ''))
@@ -119,19 +121,27 @@ function Columns(props: {
           </button>
         </div>
       </section>
-      {chosen && <Chosen e={chosen} name={props.name} scene={props.scene} flow={props.flows.get(chosen.id)} go={props.go} />}
+      {chosen && <Chosen e={chosen} name={props.name} scene={props.scene} model={props.model} flow={props.flows.get(chosen.id)} go={props.go} />}
     </div>
   )
 }
 
-/** The chosen entry: what it is, what handles it, what it uses, what it sets off, and where it runs. */
-function Chosen(props: { e: Entry; name: (id: string) => string; scene?: SceneResponse; flow?: Parameters<typeof setsOff>[0]; go: Go }) {
-  const { e } = props
-  const lit = useMemo(() => ({ lit: new Set([e.container]) }), [e.container])
+/** The chosen entry: what it is, what handles it, what it uses, what it sets off, and the parts it touches. */
+function Chosen(props: { e: Entry; name: (id: string) => string; scene?: SceneResponse; model: Model; flow?: Flow; go: Go }) {
+  const { e, flow, model } = props
+  // The parts it touches: where it runs, and every part its flow reaches — components, tables, jobs — by its box.
+  const lit = useMemo(() => {
+    const ids = [e.container, ...(flow?.participants ?? []).flatMap((p) => [p.component, p.element, p.kind === 'table' ? `table:${p.name}` : undefined]).filter((x): x is string => !!x)]
+    return new Set(boxesOfAll(ids, model))
+  }, [e.container, flow, model])
+  const drawn = (props.scene?.model.nodes ?? []).filter((n) => !n.parent && !['actor', 'person'].includes(n.kind))
+  const touched = drawn.filter((n) => lit.has(n.id)).length
   return (
     <aside className="usage-entry" aria-label="The chosen entry">
-      <h2 className="usage-entry-name">{nameOf(e)}</h2>
-      {e.summary && <div className="usage-entry-address">{addressOf(e)}</div>}
+      <div className="usage-entry-title">
+        <h2 className="usage-entry-name">{nameOf(e)}</h2>
+        {e.summary && <div className="usage-entry-address">{addressOf(e)}</div>}
+      </div>
       {e.summary ? (
         <p className="usage-entry-says">
           What its code says it does. <Cite p={e.summary_provenance} compact />
@@ -141,44 +151,64 @@ function Chosen(props: { e: Entry; name: (id: string) => string; scene?: SceneRe
       )}
 
       <dl className="usage-facts">
-        <dt>Handled by</dt>
-        <dd>
-          <span className="mono">{e.handler}</span> <Cite p={e.provenance} compact />
-          {e.path_note && <div className="usage-note">{e.path_note}</div>}
-        </dd>
-        <dt>Uses</dt>
-        <dd>
-          {e.uses?.length ? (
-            e.uses.map((u, i) => (
-              <div key={i} className="usage-use">
-                <span className="mono">{u.name}</span>
-                {u.component && <span className="muted"> · in {props.name(u.component)}</span>} <Cite p={u.provenance} compact />
-              </div>
-            ))
-          ) : (
-            <span className="muted">Nothing it is given that archdoc could name.</span>
-          )}
-        </dd>
-        <dt>Sets off</dt>
-        <dd>
-          {setsOffSentence(setsOff(props.flow))}
-          {props.flow && props.flow.steps.length > 0 && (
-            <div>
-              <button className="link-btn" onClick={() => props.go({ screen: 'entries', focus: e.id })}>
-                Its {props.flow.steps.length} steps, each at its line →
-              </button>
-            </div>
-          )}
-        </dd>
+        <div>
+          <dt>Handled by</dt>
+          <dd>
+            <span>
+              <span className="mono">{e.handler}</span> <Cite p={e.provenance} compact />
+            </span>
+            {e.path_note && <div className="usage-note">{e.path_note}</div>}
+          </dd>
+        </div>
+        <div>
+          <dt>Uses</dt>
+          <dd>
+            {e.uses?.length ? (
+              e.uses.map((u, i) => (
+                <div key={i} className="usage-use">
+                  <span className="mono">{u.name}</span>
+                  {u.component && <span className="muted"> · in {props.name(u.component)}</span>} <Cite p={u.provenance} compact />
+                </div>
+              ))
+            ) : (
+              <span className="muted">Nothing it is given that archdoc could name.</span>
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt>Sets off</dt>
+          <dd>{setsOffSentence(setsOff(flow))}</dd>
+        </div>
       </dl>
 
-      <div className="usage-where">
-        <div className="usage-where-head">Where it runs</div>
-        {/* Keyed by its part, so a new part is framed anew. */}
-        {props.scene && <ViewDiagram key={e.container} scene={props.scene} highlight={lit} find="" onFind={() => {}} small />}
-        <p className="usage-where-line">
-          It runs in {props.name(e.container)}. Which other parts each entry reaches isn’t recorded yet.
-        </p>
+      {props.scene && (
+        <div className="usage-where">
+          <div className="usage-where-head">The parts it touches</div>
+          <PartsMap model={props.scene.model} lit={lit} label={`The parts ${nameOf(e)} touches, lit`} />
+          <p className="usage-where-line">
+            It runs in {props.name(e.container)}
+            {touched > 1 ? ` and reaches ${touched - 1} more of the ${drawn.length} parts` : ''}, as far as archdoc followed it.
+          </p>
+        </div>
+      )}
+
+      <div className="usage-links">
+        {flow && flow.steps.length > 0 && (
+          <button className="usage-link" onClick={() => props.go({ screen: 'entries', focus: e.id })}>
+            <span>
+              <span className="usage-link-l">Its {flow.steps.length} steps</span>
+              <span className="usage-link-s">In Reference: each at its line in the code</span>
+            </span>
+            <span aria-hidden="true">→</span>
+          </button>
+        )}
+        <button className="usage-link" onClick={() => props.go({ screen: 'part', focus: e.container })}>
+          <span>
+            <span className="usage-link-l">Where it runs, {props.name(e.container)}</span>
+            <span className="usage-link-s">In Architecture: what it is and what it touches</span>
+          </span>
+          <span aria-hidden="true">→</span>
+        </button>
       </div>
     </aside>
   )

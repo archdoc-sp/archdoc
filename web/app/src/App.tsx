@@ -42,6 +42,7 @@ import { NoticeBand } from './shell/Notice'
 import { useReconnect } from './connection'
 import { AIView } from './aiview'
 import { Toaster } from './shell/Toast'
+import { onAsk } from './shell/ask'
 
 
 /**
@@ -105,6 +106,8 @@ function Shell() {
   // A diagram fills the page: Architecture and Data.
   const canvas = route.screen === 'architecture' || route.screen === 'data'
   useEffect(() => setNavOpen(false), [route.screen])
+  // A question a page asks opens in the rail, where the place can ask.
+  useEffect(() => (can.ask ? onAsk((question) => setRail({ kind: 'ask', question })) : undefined), [can.ask])
 
   // The keys (platform-surface §17.6): ⌘K opens search and ask; Esc closes what is open; ? shows
   // the keys. `/` belongs to the diagram, which moves to Find a part. None works while typing.
@@ -166,7 +169,7 @@ function Shell() {
           <div className="main-col">
           {/* Two notices never stack (UI consistency, 9): the marks' hint goes first, the next waits. */}
           {!marksShown && <NoticeBand summary={s} />}
-          <main className={`shell-main ${canvas || ['part', 'change', 'overview', 'feature', 'scenario'].includes(route.screen) ? 'full' : 'page'}`}>
+          <main className={`shell-main ${canvas || ['part', 'change', 'overview', 'scenario'].includes(route.screen) ? 'full' : 'page'}`}>
             {unknownPath ? (
               <Gone kind="page" address={unknownPath} go={go} />
             ) : versionGone ? (

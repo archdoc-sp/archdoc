@@ -258,7 +258,7 @@ button.trust {
 }
 .rail-item.on {
   border-left-color: var(--accent);
-  background: var(--hover);
+  background: var(--selected);
   font-weight: 600;
 }
 .rail-item.base {
@@ -1274,8 +1274,8 @@ button.runs-row:hover {
   color: var(--muted);
 }
 .read-row {
-  padding: 8px 0;
-  border-bottom: 1px solid var(--hair);
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule-soft);
 }
 .read-why {
   font-size: 12px;
@@ -2353,10 +2353,9 @@ button.runs-row:hover {
 }
 
 /* Projects, on this machine (Projects on this machine; UI consistency, 6 and 10): a page with no side
-   menu — one centred column, the same as the account pages' (880, with 16 inside) — and the hosted
-   card's look. */
+   menu — one centred column, its content 880 wide as the account pages' — and the hosted card's look. */
 .projects-page {
-  max-width: 848px;
+  max-width: 880px;
   margin: 0 auto;
   display: grid;
   gap: 16px;
@@ -3083,23 +3082,23 @@ button.projects-card-title:focus-visible {
 }
 .usage-cols {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 20px;
+  grid-template-columns: minmax(280px, 430px) minmax(0, 1fr);
+  gap: 26px;
   align-items: start;
 }
+/* Nav F, Usage: the list unboxed, a row per entry over a rule; the chosen one tinted, its edge magenta. */
 .usage-list {
-  border: 1px solid var(--rule-soft);
-  background: var(--surface);
+  display: grid;
+  min-width: 0;
 }
 .usage-list-head {
   display: grid;
   gap: 8px;
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--rule-soft);
+  padding: 0 0 8px;
 }
 .usage-list-head h2 {
   margin: 0;
-  font: 600 var(--t-eyebrow) var(--font-sans);
+  font: 600 10px var(--font-sans);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted);
@@ -3109,16 +3108,15 @@ button.projects-card-title:focus-visible {
   max-width: none;
 }
 .usage-rows {
-  max-height: 62vh;
-  overflow: auto;
+  display: grid;
 }
 .usage-row {
   display: grid;
-  gap: 2px;
+  gap: 3px;
   width: 100%;
-  padding: 9px 14px;
+  padding: 11px 12px;
   border: 0;
-  border-top: 1px solid var(--hair);
+  border-top: 1px solid var(--rule-soft);
   border-left: 2px solid transparent;
   background: none;
   color: var(--ink);
@@ -3126,78 +3124,88 @@ button.projects-card-title:focus-visible {
   text-align: left;
   cursor: pointer;
 }
-.usage-row:first-child {
-  border-top: 0;
-}
 .usage-row:hover {
-  background: var(--hover);
+  background: var(--panel);
 }
 .usage-row.on {
-  background: var(--hover);
+  background: var(--selected);
   border-left-color: var(--accent);
 }
 .usage-row-name {
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
 }
 .usage-row-address {
   font-family: var(--font-mono);
   font-size: 11.5px;
+  color: var(--muted);
   overflow-wrap: anywhere;
 }
 .usage-row-line {
-  font-size: 12px;
+  font-size: 12.5px;
+  line-height: 1.45;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
 .usage-none {
-  padding: 12px 14px;
+  padding: 12px;
 }
 .usage-list-foot {
-  padding: 10px 14px;
+  padding: 12px 12px 0;
   border-top: 1px solid var(--rule-soft);
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--muted);
 }
-/* The chosen entry stays in view while the list scrolls. */
+/* The chosen entry, in a box that stays in view while the list scrolls. */
 .usage-entry {
   position: sticky;
-  top: 12px;
+  top: 0;
   display: grid;
-  gap: 8px;
-  padding: 16px 18px;
-  border: 1px solid var(--rule-soft);
+  gap: 16px;
+  min-width: 0;
+  padding: 18px 20px 20px;
+  border: 1px solid var(--rule);
   background: var(--surface);
+}
+.usage-entry-title {
+  display: grid;
+  gap: 5px;
 }
 .usage-entry-name {
   margin: 0;
-  font: 400 21px/1.3 var(--font-serif);
+  font: 400 22px/1.3 var(--font-serif);
 }
 .usage-entry-address {
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: 12px;
+  color: var(--muted);
   overflow-wrap: anywhere;
 }
 .usage-entry-says {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 14.5px;
+  line-height: 1.55;
 }
 .usage-facts {
   display: grid;
-  grid-template-columns: 92px minmax(0, 1fr);
-  gap: 10px 14px;
-  margin: 6px 0 0;
-  padding-top: 12px;
+  margin: 0;
+}
+.usage-facts > div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 4px 14px;
+  padding: 9px 0;
   border-top: 1px solid var(--rule-soft);
   font-size: 13px;
+  line-height: 1.55;
 }
 .usage-facts dt {
+  padding-top: 3px;
   font-weight: 600;
-  font-size: var(--t-eyebrow);
-  letter-spacing: 0.12em;
+  font-size: 10px;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
-  padding-top: 2px;
 }
 .usage-facts dd {
   margin: 0;
@@ -3212,13 +3220,15 @@ button.projects-card-title:focus-visible {
 .usage-where {
   display: grid;
   gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--rule-soft);
+  min-width: 0;
+}
+.usage-where .parts-map {
+  width: 600px;
 }
 .usage-where-head {
   font-weight: 600;
-  font-size: var(--t-eyebrow);
-  letter-spacing: 0.12em;
+  font-size: 10px;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -3226,6 +3236,38 @@ button.projects-card-title:focus-visible {
   margin: 0;
   font-size: 12.5px;
   color: var(--muted);
+}
+.usage-links {
+  display: grid;
+}
+.usage-link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+  border: 0;
+  border-top: 1px solid var(--rule-soft);
+  background: none;
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+}
+.usage-link > span:first-child {
+  flex: 1 1 auto;
+  display: grid;
+  gap: 2px;
+}
+.usage-link-l {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.usage-link-s {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.usage-link > span:last-child {
+  color: var(--accent);
 }
 @media (max-width: 900px) {
   .usage-cols {
@@ -3403,6 +3445,13 @@ button.projects-card-title:focus-visible {
 }
 .cov-diagram-row {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.cov-diagram-hint {
+  font-size: 12px;
+  color: var(--muted);
 }
 .cov-diagram-toggle {
   gap: 7px;

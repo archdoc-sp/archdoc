@@ -4,7 +4,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Model, Process, Scenario } from '../src/api.ts'
-import { chainName, chainSlugs, kindsLine, mainEntry, pathOn, railOf, saysOn, startsOf } from '../src/process.ts'
+import { chainName, chainSlugs, failLabel, kindsLine, mainEntry, pathOn, railOf, saysOn, startsOf } from '../src/process.ts'
 
 const at = (file: string, line: number) => ({ file, line })
 
@@ -153,4 +153,12 @@ test('a process as AI told it: each sentence on the first step drawn in its run,
   assert.deepEqual(says.later, ['Shipping, then a receipt.', 'It ships later.'])
   assert.equal(saysOn(railOf('job:api ship', model), p).steps.size, 0, 'told along another flow: nothing on this rail')
   assert.equal(mainEntry({ name: 'Ordering', says: '', members: ['page:web /cart'], chains: ['chain:route:api POST /orders'], process: { ...p, flow: 'page:web /cart' }, mark: 'written-by-ai' }, model), 'page:web /cart', 'the flow its process was told along')
+})
+
+test('an early end is named by the message its code answers with, else by the kind of error', () => {
+  assert.equal(failLabel("ConflictException('Sold out')"), 'Sold out')
+  assert.equal(failLabel('BadRequestException(`An order is for 1 to ${MAX} tickets`)'), 'An order is for 1 to … tickets')
+  assert.equal(failLabel('new NotFoundException()'), 'not found')
+  assert.equal(failLabel('ServiceUnavailableError'), 'service unavailable')
+  assert.equal(failLabel('return null'), 'return null')
 })

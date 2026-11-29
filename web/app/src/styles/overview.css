@@ -51,8 +51,8 @@
 }
 
 .whole-canvas {
-  /* Fit draws the picture at the gutter's width; 100% scrolls inside it. */
-  justify-self: stretch;
+  /* The drawing's own size (Nav F); Fit makes it smaller to fit the gutter, 100% scrolls inside it. */
+  justify-self: start;
   max-width: 100%;
   box-sizing: border-box;
   background: #ffffff;

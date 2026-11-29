@@ -165,6 +165,7 @@
 .tool {
   display: inline-flex;
   align-items: center;
+  gap: 6px;
   padding: 5px 10px;
   border: 1px solid var(--rule);
   border-radius: var(--radius);

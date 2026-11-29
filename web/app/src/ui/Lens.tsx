@@ -6,3 +6,12 @@ export function Lens() {
     </svg>
   )
 }
+
+/** The arrow a Download button starts with (Nav F). */
+export function DownGlyph() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+      <path d="M7 1.5v8M3.5 6.5L7 10l3.5-3.5M2 12.5h10" />
+    </svg>
+  )
+}

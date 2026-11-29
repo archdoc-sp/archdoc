@@ -85,6 +85,9 @@ export function Trust(props: { route: Route; go: Go; version: number | null; sum
           </svg>
           {diagram ? 'Hide the diagram' : 'Show it on the diagram'}
         </button>
+        <span className="cov-diagram-hint">
+          {tab === 'ai' ? 'The parts, by whether the AI wrote about them' : tab === 'unread' ? 'Where something wasn’t read, or couldn’t be followed' : 'Apps and services, hatched where read in part'}
+        </span>
       </div>
       {diagram && (
         <div className="cov-diagram">

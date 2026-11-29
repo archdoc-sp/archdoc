@@ -32,7 +32,7 @@ kbd {
 /* ——— top bar ——— */
 
 .topbar {
-  flex: 0 0 48px;
+  flex: 0 0 50px;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -52,11 +52,6 @@ kbd {
   font-size: 15px;
   padding: 6px 8px;
   cursor: pointer;
-}
-.brand-mark {
-  font-size: 14px;
-  font-weight: 500;
-  letter-spacing: -0.02em;
 }
 
 
@@ -658,16 +653,26 @@ kbd {
   min-height: 0;
 }
 /* The top bar (platform-surface §4.3; App.dc.html): the mark, where you are, whether it is current. */
+/* The wordmark (Nav F): Spectral 19, then a thin divider before where you are. */
 .brand-mark {
   flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   border: 0;
   background: none;
   color: var(--ink);
-  font: 500 14px var(--font-mono);
-  letter-spacing: -0.02em;
+  font: 600 19px var(--font-serif);
+  letter-spacing: -0.01em;
   padding: 0;
-  margin-right: 4px;
+  margin-right: 0;
   cursor: pointer;
+}
+.brand-mark::after {
+  content: '';
+  width: 1px;
+  height: 20px;
+  background: var(--rule);
 }
 .crumbs {
   display: flex;

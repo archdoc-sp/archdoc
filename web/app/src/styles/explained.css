@@ -86,10 +86,14 @@
 }
 .tour-step.on {
   color: var(--ink);
+  font-weight: 600;
   border-bottom-color: var(--accent);
 }
+/* The step you are on, and those read, numbered in ink (Nav F); those to come in an outline. */
+.tour-step.on .tour-n,
 .tour-step.done .tour-n {
   background: var(--ink);
+  border-color: var(--ink);
   color: var(--on-ink);
 }
 .tour-n {
@@ -98,115 +102,177 @@
   width: 18px;
   height: 18px;
   box-sizing: border-box;
-  border: 1px solid var(--ink);
+  border: 1px solid var(--rule);
   border-radius: 50%;
-  font: 10px var(--font-mono);
+  font: 400 10px var(--font-mono);
+  color: var(--muted);
 }
 .tour-time {
   margin-left: auto;
   font-size: 11.5px;
   white-space: nowrap;
 }
+/* Nav F, Home: the four parts 46 apart, each its question, its sentence at 21, then what it shows. */
+.tour {
+  display: grid;
+  gap: 46px;
+  padding-top: 12px;
+}
 .tour-part {
-  padding: 18px 0 22px;
-  border-bottom: 1px solid var(--rule-soft);
+  display: grid;
+  gap: 14px;
+  align-content: start;
   /* A part scrolled to lands under the strip, not behind it. */
-  scroll-margin-top: 56px;
+  scroll-margin-top: 60px;
+}
+.tour-part > *,
+.tour-close > * {
+  margin: 0;
 }
 .tour-thesis {
-  margin: 8px 0 8px;
-  font: 400 21px/1.5 var(--font-serif);
+  font: 400 21px/1.55 var(--font-serif);
   color: var(--ink);
+}
+.tour-say {
+  max-width: 820px;
+  font: 400 21px/1.45 var(--font-serif);
+  color: var(--ink);
+  text-wrap: pretty;
 }
 .tour-mark {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 4px 14px;
-  margin-top: 8px;
 }
 .tour-ask {
-  margin: 10px 0 0;
-  font-size: 13px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 12.5px;
   color: var(--muted);
+}
+.tour-ask-q {
+  padding: 6px 11px;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  color: var(--ink);
+  font: 400 12.5px var(--font-sans);
+  cursor: pointer;
+}
+.tour-ask-q:hover {
+  border-color: var(--ink);
 }
 .tour-features {
   display: grid;
-  grid-template-columns: minmax(230px, 290px) minmax(0, 600px);
+  grid-template-columns: minmax(230px, 290px) minmax(0, 1fr);
   gap: 22px;
   align-items: start;
-  margin-top: 10px;
 }
 @media (max-width: 760px) {
   .tour-features {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* The features as rows over rules, the one picked with a magenta edge and the selection's tint. */
 .tour-feature-list {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 4px;
 }
-.tour-feature {
+.tour-feature,
+.tour-feature-all {
   display: grid;
-  gap: 2px;
+  gap: 3px;
   width: 100%;
   text-align: left;
-  padding: 8px 10px;
-  background: var(--surface);
-  border: 1px solid var(--rule-soft);
-  border-left: 3px solid transparent;
+  padding: 10px 12px;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--rule-soft);
+  border-left: 2px solid transparent;
+  font: inherit;
   cursor: pointer;
 }
 .tour-feature.on {
   border-left-color: var(--accent);
+  background: var(--selected);
 }
 .tour-feature-name {
   font-weight: 600;
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--ink);
 }
 .tour-feature-says {
-  font-size: 12px;
+  font-size: 12.5px;
+  line-height: 1.45;
   color: var(--muted);
 }
-.tour-map .view-diagram.small {
-  height: 260px;
+.tour-feature-all {
+  font-size: 12.5px;
+  color: var(--accent);
+}
+.tour-map {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.tour-map .parts-map {
+  width: 600px;
+}
+.tour-map-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  margin: 0;
+  font-size: 13px;
 }
 .tour-close {
-  padding: 18px 0;
-  font-size: 13.5px;
+  display: grid;
+  gap: 14px;
+  padding-top: 22px;
+  border-top: 1px solid var(--rule);
+}
+.tour-close-line {
+  max-width: 760px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
 }
 .tour-doors {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 18px;
+  gap: 10px;
 }
 
 /* Review points */
+/* Nav F, Home: each point a row over a rule, its kind in the AI's ink at the left. */
 .points {
-  margin: 10px 0;
-  padding-left: 20px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: grid;
-  gap: 10px;
+  max-width: 860px;
   font-size: 13.5px;
-  line-height: 1.55;
+  line-height: 1.6;
+}
+.point {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 6px 16px;
+  padding: 13px 0;
+  border-top: 1px solid var(--rule-soft);
 }
 .point-kind {
-  display: inline-block;
-  margin-right: 8px;
-  padding: 0 6px;
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
+  padding-top: 3px;
+  font: 400 10px var(--font-mono);
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  border: 1px solid var(--rule);
-  border-radius: 3px;
-  color: var(--muted);
-}
-.point-kind.question {
-  border-style: dashed;
+  color: var(--interp-ink);
 }
 
 /* Features */
@@ -258,20 +324,24 @@
 /* Scenarios and the player */
 .scenario-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 10px;
-  margin: 12px 0;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 12px;
 }
 .scenario-card {
-  display: grid;
-  gap: 8px;
-  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
   background: var(--surface);
-  border: 1px solid var(--rule-soft);
+  border: 1px solid var(--rule);
+}
+.scenario-card > .scenario-ways {
+  margin-top: auto;
 }
 .scenario-card-title {
-  font: 400 16px/1.35 var(--font-serif);
+  font: 400 18px/1.3 var(--font-serif);
   color: var(--ink);
+  text-wrap: balance;
 }
 .scenario-crosses {
   display: flex;
@@ -316,6 +386,19 @@ button.step-dot.past {
 button.step-dot.now {
   background: var(--accent);
   border-color: var(--accent);
+}
+.step-dot.n {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  border-width: 1.3px;
+  color: var(--on-ink);
+  font: 700 10.5px var(--font-sans);
+}
+.step-dot.n.later {
+  color: var(--ink);
 }
 .step-rule {
   display: inline-block;
@@ -502,14 +585,27 @@ button.step-dot.now {
 }
 .notice-block {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
+  gap: 10px;
+  align-items: flex-start;
+  max-width: 820px;
   font-size: 13px;
   line-height: 1.5;
+  color: var(--interp-ink);
 }
 .notice-diamond {
-  color: var(--interp);
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  margin-top: 6px;
+  box-sizing: border-box;
+  border: 1.3px solid var(--interp);
+  transform: rotate(45deg);
+}
+.notice-text {
+  text-wrap: pretty;
+}
+.notice-text strong {
+  font-weight: 600;
 }
 .areas-block summary {
   display: flex;

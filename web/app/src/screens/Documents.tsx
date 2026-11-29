@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { DownGlyph } from '../ui/Lens'
 import { safeMarkdown } from '../ui/safeMarkdown'
 import type { CompletenessResponse, DocsResponse, Summary, Version } from '../api'
 import { useApi, useEditorLink, useLinkTarget, when } from '../api'
@@ -140,7 +141,7 @@ function Download(props: { summary: Summary; versions: Version[]; chapter?: stri
   return (
     <div className="pop-anchor doc-download">
       <button className={`tool ${open ? 'on' : ''}`} aria-expanded={open} onClick={() => setOpen((o) => !o)} title="The documentation as a file">
-        Download ▾
+        <DownGlyph /> Download
       </button>
       {open && (
         <div className="pop download-pop" role="menu">

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import type { OverviewResponse } from '../../api'
+import type { Interpretation, ModelResponse, OverviewResponse } from '../../api'
 import { useApi } from '../../api'
+import { Notice } from '../explained/Explained'
 import { useCapabilities, useSource } from '../../source'
 import type { Route } from '../../route'
 import { Failure, Loading } from '../../ui/marks'
 import { pngOf, save } from '../../ui/download'
-import { Lens } from '../../ui/Lens'
+import { Lens, DownGlyph } from '../../ui/Lens'
 
 type Go = (r: Partial<Route>, o?: { keep?: boolean; replace?: boolean }) => void
 type Drawing = OverviewResponse['drawing']
@@ -47,6 +48,10 @@ export function Whole(props: {
 }) {
   const q = props.version ? `?version=${props.version}` : ''
   const r = useApi<OverviewResponse>(props.api ?? `/api/overview${q}`)
+  // What to notice, beneath it as beneath Architecture: a repository's overview only, not a system's map.
+  const ownPage = !props.api && !!props.route
+  const it = useApi<Interpretation>(ownPage ? `/api/interpretation${q}` : null).data
+  const model = useApi<ModelResponse>(ownPage && it ? `/api/model${q}` : null)
   const [zoom, setZoom] = useState<'fit' | number>('fit')
   const [copied, setCopied] = useState(false)
   const [ownSelected, setOwnSelected] = useState<string | null>(null)
@@ -91,7 +96,8 @@ export function Whole(props: {
     (where.length ? ` — ${where.join(' and ')}${d.zones.some((z) => z.kind === 'closed') ? ', with a network that has no way out' : ''}` : '') +
     (count('external') ? ` — and ${n(count('external'), 'outside service', 'outside services')} they reach` : '') +
     '. Each arrow says its protocol and port; what it does is the C4 diagrams’.'
-  const width = zoom === 'fit' ? '100%' : `${d.width * zoom}px`
+  // As Nav F draws it: the canvas the drawing's own size, made smaller only to fit the gutter.
+  const width = `${d.width * (zoom === 'fit' ? 1 : zoom)}px`
 
   return (
     <div className="whole">
@@ -161,7 +167,7 @@ export function Whole(props: {
         <svg
           className="whole-svg"
           viewBox={`0 0 ${d.width} ${d.height}`}
-          style={{ width, maxWidth: zoom === 'fit' ? d.width * 1.25 : undefined }}
+          style={{ width, maxWidth: zoom === 'fit' ? '100%' : undefined }}
           role="img"
           aria-label={r.data.title}
           onClick={(e) => e.target === e.currentTarget && select(null)}
@@ -237,6 +243,11 @@ export function Whole(props: {
         />
       )}
       </div>
+      {ownPage && it && model.data && go && (it.notes ?? []).length > 0 && (
+        <div className="explained-beneath">
+          <Notice it={it} view="overview" others={['container', 'deployment', 'context']} model={model.data.model} go={go} />
+        </div>
+      )}
     </div>
   )
 }
@@ -442,7 +453,7 @@ function Download(props: { svg: string }) {
   return (
     <div className="pop-anchor">
       <button className={`tool ${open ? 'on' : ''}`} aria-expanded={open} onClick={() => setOpen((o) => !o)} title="The overview as a file">
-        Download ▾
+        <DownGlyph /> Download
       </button>
       {open && (
         <div className="pop download-pop" role="menu">
