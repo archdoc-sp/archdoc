@@ -8,27 +8,82 @@ import (
 	"github.com/cruzambrociogl/archdoc/internal/core"
 )
 
-// The glossary, from the facts: every element the model holds, grouped by what a reader looks one
-// up for — what the system keeps, the jobs it runs, its parts, and what is outside it — each with
-// what it is, what uses it, and where it is declared. A table's meaning is told by its columns and
-// by the flows that write and read it, since a table name alone says little and the code says the
+// The glossary, from the facts, as arc42 has it: one table of terms and their definitions. Every
+// element the model holds is a term — what the system keeps, the jobs it runs, its parts, what is
+// outside it — and, where the explanation named them, the domain's own concepts. Each definition says
+// what it is, what uses it, and is cited where it is declared; a table's meaning is told by its columns
+// and by the flows that write and read it, since a table name alone says little and the code says the
 // rest. Terms only a person can define stay in section 8.
+
+// term is one row: the term, its definition, and where it is declared ("" for AI's concepts).
+type term struct{ name, says, at string }
 
 func glossarySection(m core.Model, ex *Explanation) string {
 	x := indexRuntime(m)
 	names := shownNames(m)
 
-	var b strings.Builder
-	b.WriteString("Every element the model contains, grouped: what the system keeps, the jobs it runs, its parts, and\n")
-	b.WriteString("what is outside it — each with what it is, what uses it, and where it is declared. All of it is read\n")
-	b.WriteString("from the code and the configuration. Terms only a person can define belong in section 8.\n")
+	var terms []term
+	terms = append(terms, glossaryConcepts(ex, m)...)
+	terms = append(terms, glossaryTables(m, x, names)...)
+	terms = append(terms, glossaryJobs(m, x)...)
+	terms = append(terms, glossaryParts(m, names)...)
+	terms = append(terms, glossaryOutside(m, names)...)
+	sort.SliceStable(terms, func(i, j int) bool {
+		a, c := strings.ToLower(strings.Trim(terms[i].name, "*")), strings.ToLower(strings.Trim(terms[j].name, "*"))
+		if a != c {
+			return a < c
+		}
+		return terms[i].at < terms[j].at
+	})
 
-	b.WriteString(conceptsExplained(ex, m))
-	glossaryTables(&b, m, x, names)
-	glossaryJobs(&b, m, x)
-	glossaryParts(&b, m, names)
-	glossaryOutside(&b, m, names)
+	var b strings.Builder
+	b.WriteString("The terms this documentation uses for the system, each with its definition: the things it keeps,\n")
+	b.WriteString("the jobs it runs, its parts, and what is outside it — what each is, what uses it, and where it is\n")
+	b.WriteString("declared, read from the code and the configuration. Terms only a person can define belong in section 8.\n\n")
+	if ex != nil && len(ex.Concepts) > 0 {
+		b.WriteString(writtenByAI(ex))
+	}
+	if len(terms) == 0 {
+		b.WriteString("None: the model holds no element.\n")
+		return b.String()
+	}
+	b.WriteString("| Term | Definition | Declared at |\n|---|---|---|\n")
+	for _, t := range terms {
+		fmt.Fprintf(&b, "| %s | %s | %s |\n", t.name, t.says, dash(t.at))
+	}
 	return b.String()
+}
+
+// glossaryConcepts are the domain's things as the explanation named them, each with the tables that
+// hold it — AI's words, marked as such.
+func glossaryConcepts(ex *Explanation, m core.Model) []term {
+	if ex == nil || len(ex.Concepts) == 0 {
+		return nil
+	}
+	name := map[string]string{}
+	for _, n := range m.Nodes {
+		name[n.ID] = n.Name
+	}
+	by := ""
+	if ex.Model != "" {
+		by = " <sup>`model: " + ex.Model + "`</sup>"
+	}
+	var out []term
+	for _, c := range ex.Concepts {
+		var ts []string
+		for _, t := range c.Members {
+			if n, ok := name[t]; ok {
+				t = n
+			}
+			ts = append(ts, "`"+t+"`")
+		}
+		says := "A concept of the domain — *" + strings.TrimSpace(c.Says) + "*" + by
+		if len(ts) > 0 {
+			says += " Kept in " + strings.Join(ts, ", ") + "."
+		}
+		out = append(out, term{name: "**" + c.Name + "**", says: says})
+	}
+	return out
 }
 
 // shownNames is each node's name as the glossary shows it: with the container it is in when
@@ -116,10 +171,10 @@ func tableUse(m core.Model) (writes, reads map[string][]string) {
 	return writes, reads
 }
 
-func glossaryTables(b *strings.Builder, m core.Model, x runtimeIndex, names map[string]string) {
+func glossaryTables(m core.Model, x runtimeIndex, names map[string]string) []term {
 	tables := sortedNodes(m, func(n core.Node) bool { return n.Kind == core.Table }, names)
 	if len(tables) == 0 {
-		return
+		return nil
 	}
 	writes, reads := tableUse(m)
 	queried := map[string][]string{} // a table → the components whose queries touch it
@@ -134,22 +189,28 @@ func glossaryTables(b *strings.Builder, m core.Model, x runtimeIndex, names map[
 		}
 		queried[key] = append(queried[key], c)
 	}
-
-	b.WriteString("\n### What it keeps\n\n")
-	b.WriteString("Each table, with what its columns say and the flows that write and read it — the routes, pages,\n")
-	b.WriteString("commands and jobs whose own steps reach it (section 6).\n\n")
-	b.WriteString("| Table | What it holds | Written by | Read by | Declared at |\n|---|---|---|---|---|\n")
+	var out []term
 	for _, t := range tables {
 		w := append(append([]string(nil), writes[t.ID]...), writes["name:"+t.Name]...)
 		r := append(append([]string(nil), reads[t.ID]...), reads["name:"+t.Name]...)
 		wr, rd := x.flowNames(w, 4), x.flowNames(r, 4)
-		if wr == "" && rd == "" {
+		says := "A table"
+		if h := holds(t, names); h != "Table" {
+			says += " — " + h
+		}
+		if wr != "" {
+			says += ". Written by " + wr
+		}
+		if rd != "" {
+			says += ". Read by " + rd
+		} else if wr == "" {
 			if q := uniqueNames(queried[t.ID], names); q != "" {
-				rd = "no flow reaches it; queried by " + q
+				says += ". No flow reaches it; queried by " + q
 			}
 		}
-		fmt.Fprintf(b, "| %s | %s | %s | %s | `%s` |\n", names[t.ID], holds(t, names), dash(wr), dash(rd), t.Prov)
+		out = append(out, term{name: names[t.ID], says: says + ".", at: "`" + t.Prov.String() + "`"})
 	}
+	return out
 }
 
 // holds is what a table's columns say: how many, its key, and what it points to.
@@ -226,39 +287,37 @@ func unique(xs []string) []string {
 	return out
 }
 
-func glossaryJobs(b *strings.Builder, m core.Model, x runtimeIndex) {
-	var jobs []core.Entry
+func glossaryJobs(m core.Model, x runtimeIndex) []term {
+	var out []term
 	for _, e := range m.Entries {
-		if e.Kind == "job" {
-			jobs = append(jobs, e)
+		if e.Kind != "job" {
+			continue
 		}
-	}
-	if len(jobs) == 0 {
-		return
-	}
-	sort.Slice(jobs, func(i, j int) bool {
-		return jobName(jobs[i]) < jobName(jobs[j]) || (jobName(jobs[i]) == jobName(jobs[j]) && jobs[i].ID < jobs[j].ID)
-	})
-	b.WriteString("\n### The jobs it runs\n\n")
-	b.WriteString("Work that runs out of line — queued by a flow, or started by a schedule.\n\n")
-	b.WriteString("| Job | Started by | What it does | Declared at |\n|---|---|---|---|\n")
-	for _, e := range jobs {
 		who, _ := x.start(e)
-		does := "—"
+		says := "A job, started by " + who
 		if f, ok := x.flowOf[e.ID]; ok {
-			does = upperFirst(touches(own(f)))
+			says += ". " + upperFirst(touches(own(f)))
 		}
-		fmt.Fprintf(b, "| %s | %s | %s | `%s` |\n", jobName(e), who, does, e.Prov)
+		out = append(out, term{name: jobName(e), says: says + ".", at: "`" + e.Prov.String() + "`"})
 	}
+	return out
 }
 
-func glossaryParts(b *strings.Builder, m core.Model, names map[string]string) {
+func glossaryParts(m core.Model, names map[string]string) []term {
+	// A folder the by-folder view draws is the same term as the component declared at the same place —
+	// in most code each folder is one — so it is defined once, as the component.
+	component := map[string]bool{}
+	for _, n := range m.Nodes {
+		if n.Kind == core.Component {
+			component[n.Parent+"\x00"+n.Name+"\x00"+n.Prov.String()] = true
+		}
+	}
 	parts := sortedNodes(m, func(n core.Node) bool {
+		if n.Kind == core.Module && component[n.Parent+"\x00"+n.Name+"\x00"+n.Prov.String()] {
+			return false
+		}
 		return n.Kind != core.Table && n.Kind != core.External && n.Kind != core.Actor
 	}, names)
-	if len(parts) == 0 {
-		return
-	}
 	handles := map[string]map[string]int{} // a container or component → entry kind → count
 	for _, e := range m.Entries {
 		for _, id := range []string{e.Container, e.Component} {
@@ -271,12 +330,10 @@ func glossaryParts(b *strings.Builder, m core.Model, names map[string]string) {
 			handles[id][e.Kind]++
 		}
 	}
-	b.WriteString("\n### Its parts\n\n")
-	b.WriteString("What the system is made of: the containers and what runs in them, and the parts of their code.\n\n")
-	b.WriteString("| Part | What it is | Declared at |\n|---|---|---|\n")
+	var out []term
 	for _, n := range parts {
 		var says []string
-		kind := typeName(n.Kind)
+		kind := article(typeName(n.Kind))
 		if n.Technology != "" {
 			kind += ", " + n.Technology
 		}
@@ -295,8 +352,9 @@ func glossaryParts(b *strings.Builder, m core.Model, names map[string]string) {
 		if n.UsedBy > 0 {
 			says = append(says, fmt.Sprintf("used by %d of the %d others", n.UsedBy, n.Among))
 		}
-		fmt.Fprintf(b, "| %s | %s | `%s` |\n", names[n.ID], strings.Join(says, " — "), n.Prov)
+		out = append(out, term{name: names[n.ID], says: strings.Join(says, " — "), at: "`" + n.Prov.String() + "`"})
 	}
+	return out
 }
 
 // handled says what entry points a part handles: "handles 12 routes and 2 jobs".
@@ -320,17 +378,15 @@ func handled(kinds map[string]int) string {
 	return "handles " + strings.Join(out, ", ")
 }
 
-func glossaryOutside(b *strings.Builder, m core.Model, names map[string]string) {
+func glossaryOutside(m core.Model, names map[string]string) []term {
 	outside := sortedNodes(m, func(n core.Node) bool { return n.Kind == core.External || n.Kind == core.Actor }, names)
-	if len(outside) == 0 {
-		return
-	}
-	b.WriteString("\n### Outside it\n\n")
-	b.WriteString("Who reaches in, and the systems it reaches out to — named by the configuration and the code, defined\n")
-	b.WriteString("elsewhere.\n\n")
-	b.WriteString("| Term | What it is | Declared at |\n|---|---|---|\n")
+	var out []term
 	for _, n := range outside {
-		says := []string{typeName(n.Kind)}
+		kind := article(typeName(n.Kind))
+		if n.Kind == core.Actor {
+			kind += " outside the system"
+		}
+		says := []string{kind}
 		if n.Description != "" {
 			says = append(says, cited(n.Description, n.DescProv))
 		}
@@ -350,6 +406,20 @@ func glossaryOutside(b *strings.Builder, m core.Model, names map[string]string) 
 				says = append(says, "reached by "+strings.Join(with, ", "))
 			}
 		}
-		fmt.Fprintf(b, "| %s | %s | `%s` |\n", names[n.ID], strings.Join(says, " — "), n.Prov)
+		out = append(out, term{name: names[n.ID], says: strings.Join(says, " — "), at: "`" + n.Prov.String() + "`"})
 	}
+	return out
+}
+
+// article is a kind as the start of a definition: "Container" → "A container", "External system" →
+// "An external system".
+func article(kind string) string {
+	if kind == "" {
+		return ""
+	}
+	lower := strings.ToLower(kind[:1]) + kind[1:]
+	if strings.ContainsRune("aeiou", rune(lower[0])) {
+		return "An " + lower
+	}
+	return "A " + lower
 }

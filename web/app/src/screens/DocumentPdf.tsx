@@ -1,11 +1,15 @@
 import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { CompletenessResponse, DocsResponse, Summary, Version } from '../api'
+import type { CompletenessResponse, CoverageResponse, DocsResponse, ModelResponse, Summary, Version } from '../api'
 import { useEditorLink } from '../api'
 import { useSource } from '../source'
-import type { Chapter } from '../pdf'
-import { byline, chapters, cssText, forPaper, modelsIn, onPaper, openingOf, pagesOf, pdfName, stampOf, titleOf } from '../pdf'
+import type { Chapter, Proof } from '../pdf'
+import { arc42Credit, byline, chapters, cssText, forPaper, modelsIn, onPaper, openingOf, pagesOf, pdfName, proofOf, stampOf, titleOf } from '../pdf'
+import { aiWritten } from './trust/facts'
+import type { Tick } from '../ui/PaperRuler'
+import { PaperRuler } from '../ui/PaperRuler'
+import { lockupImage } from '../ui/lockupFile'
 import type { PaperSequence as Sequence } from '../paperSequence'
 import { splitSequences } from '../paperSequence'
 import { safeMarkdown } from '../ui/safeMarkdown'
@@ -28,6 +32,8 @@ interface Whole {
   coverage?: Part[]
   commit?: string
   tool?: string
+  /** What the documentation proves, for the cover; none where the place keeps no coverage report. */
+  proof?: Proof
 }
 
 const day = (iso?: string) => {
@@ -95,7 +101,12 @@ export function DocumentPdf(props: { summary: Summary; versions: Version[]; onCl
         }),
       )
       const coverageText = generated.includes('coverage.generated.md') ? await text('/api/docs/coverage.generated.md').catch(() => '') : ''
-      if (live) setWhole({ chapters: read, coverage: coverageText ? render(coverageText) : undefined, ...stamp })
+      // The cover's proof: the coverage report's counts, and what AI wrote, counted on the model.
+      const json = async <T,>(path: string) => source.get(path).then((r) => (r.ok ? (r.json() as Promise<T>) : undefined)).catch(() => undefined)
+      const [cov, model] = await Promise.all([json<CoverageResponse>('/api/coverage'), json<ModelResponse>('/api/model')])
+      const ai = model?.model ? aiWritten(model.model) : undefined
+      const proof = proofOf(cov, ai ? { boxes: ai.boxes.size, arrows: ai.arrows } : undefined)
+      if (live) setWhole({ chapters: read, coverage: coverageText ? render(coverageText) : undefined, proof, ...stamp })
     })().catch((e) => live && setProblem(e instanceof Error ? e.message : String(e)))
     return () => {
       live = false
@@ -148,15 +159,26 @@ export function DocumentPdf(props: { summary: Summary; versions: Version[]; onCl
   const elsewhere = theirs.some((r) => r.chapter.shows === 'elsewhere')
   const ours = (whole?.chapters.length ?? 0) - theirs.length
   const pages = pagesOf(whole?.chapters.map((r) => r.chapter) ?? [])
-  // The last words, at the end of the last section, on its page: what made it, and whose the team's chapters are.
+  // The last words, at the end of the last section, on its page: what made it, and whose the team's
+  // chapters are, signed with the lockup — the name standing alone, so the large one (docs/brand.md).
   const colophon = (
-    <p className="pdf-colophon">
-      Made by archdoc{whole?.tool ? ` ${whole.tool}` : ''}, from commit {short ?? 'unknown'}, on {day(new Date().toISOString())}. Every element and
-      relationship in the chapters written from the code is traced to the file and line that declare it. The team’s chapters are theirs:
-      archdoc puts them here and never changes them.
-    </p>
+    <div className="pdf-colophon">
+      <Lockup large />
+      <p>
+        Made with archdoc{whole?.tool ? ` ${whole.tool}` : ''}, from commit {short ?? 'unknown'}, on {day(new Date().toISOString())}. Every element and
+        relationship in the chapters written from the code is traced to the file and line that declare it; what AI wrote is marked as
+        its own. The team’s chapters are theirs: archdoc puts them here and never changes them.
+      </p>
+      <p className="pdf-credit">{arc42Credit}</p>
+    </div>
   )
   const n = (k: number) => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'][k] ?? String(k)
+  // The ruler's ticks: arc42's chapters in order, then the appendix.
+  const ticks: Tick[] = [
+    ...(whole?.chapters ?? []).map((r) => ({ label: String(r.chapter.number), title: r.chapter.title, written: r.chapter.shows === 'document' || r.chapter.shows === 'theirs' || r.chapter.shows === 'elsewhere' })),
+    ...(whole?.coverage ? [{ label: 'A', title: 'What archdoc could not see', written: true }] : []),
+  ]
+  const written = ticks.filter((t) => t.written).length
 
   return createPortal(
     <div className="pdf-view" role="dialog" aria-modal="true" aria-label="The documentation as a PDF">
@@ -191,33 +213,38 @@ export function DocumentPdf(props: { summary: Summary; versions: Version[]; onCl
           <>
             <style>{pageFrame(name, whole.chapters, pages, short, documented, !!whole.coverage)}</style>
             <section className="pdf-cover">
-              <div className="pdf-eyebrow">Architecture documentation · arc42</div>
+              {/* The masthead, as the app's bar is: the header lockup, a divider, what this is. */}
+              <div className="pdf-masthead">
+                <Lockup />
+                <span className="pdf-masthead-rule" />
+                <span className="pdf-eyebrow">Architecture documentation · arc42</span>
+              </div>
               <h1 className="pdf-name">{name}</h1>
-              <dl className="pdf-stamp">
+              <p className="pdf-stamp">
                 {short && (
                   <>
-                    <dt>From commit</dt>
-                    <dd className="mono">{short}</dd>
+                    From commit <span className="mono">{short}</span>
                   </>
                 )}
-                {documented && (
-                  <>
-                    <dt>Documented</dt>
-                    <dd>{day(documented)}</dd>
-                  </>
-                )}
-                <dt>Printed</dt>
-                <dd>{day(new Date().toISOString())}</dd>
-              </dl>
+                {documented && <> · documented {day(documented)}</>} · printed {day(new Date().toISOString())}
+              </p>
+
+              {whole.proof && <ProofBand proof={whole.proof} />}
+
               <p className="pdf-snapshot">
                 A snapshot. The code may have moved on since commit {short ?? 'this was made from'}; the documentation archdoc keeps current
                 is in <span className="mono">docs/architecture/</span>, beside the code.
               </p>
 
               <h2 className="pdf-contents-head">Contents</h2>
+              <PaperRuler ticks={ticks} />
+              <p className="pdf-ruler-key">
+                {written} of {ticks.length} written · a short tick is a chapter nobody has written yet · on each chapter’s page, the accent marks
+                where you are
+              </p>
               <ol className="pdf-contents">
                 {whole.chapters.map(({ chapter: c }) => (
-                  <li key={c.file}>
+                  <li key={c.file} className={c.shows === 'questions' || c.shows === 'gone' ? 'open' : undefined}>
                     <a href={`#pdf-${c.number}`}>
                       <span className="pdf-contents-num">{c.number}</span>
                       <span className="pdf-contents-title">{c.title}</span>
@@ -228,16 +255,16 @@ export function DocumentPdf(props: { summary: Summary; versions: Version[]; onCl
                 {whole.coverage && (
                   <li>
                     <a href="#pdf-coverage">
-                      <span className="pdf-contents-num" />
+                      <span className="pdf-contents-num">A</span>
                       <span className="pdf-contents-title">What archdoc could not see</span>
-                      <span className="pdf-contents-by">Written by archdoc from the code</span>
+                      <span className="pdf-contents-by">Appendix · written by archdoc from the code</span>
                     </a>
                   </li>
                 )}
               </ol>
               <p className="pdf-key">
-                archdoc writes {n(ours)} {ours === 1 ? 'chapter' : 'chapters'} from the code and rewrites them every time it runs. The other{' '}
-                {n(theirs.length)} {theirs.length === 1 ? 'is' : 'are'} the team’s:
+                The twelve chapters are arc42’s, in its order. archdoc writes {n(ours)} of them from the code and rewrites them every time it
+                runs. The other {n(theirs.length)} {theirs.length === 1 ? 'is' : 'are'} the team’s:
                 {reads
                   ? ' archdoc never changes them, and read them only to put them here.'
                   : elsewhere
@@ -245,12 +272,6 @@ export function DocumentPdf(props: { summary: Summary; versions: Version[]; onCl
                     : ' archdoc never changes them.'}{' '}
                 A chapter nobody has written yet shows the questions it asks of {name}.
               </p>
-
-              {/* archdoc signs the cover at its foot: the project is what the page is about (docs/brand.md). */}
-              <div className="pdf-signature">
-                <Lockup large />
-                <p>Made with archdoc: every box and arrow read from the code.</p>
-              </div>
             </section>
 
             {whole.chapters.map((r, i) => (
@@ -258,6 +279,7 @@ export function DocumentPdf(props: { summary: Summary; versions: Version[]; onCl
                 key={r.chapter.file}
                 read={r}
                 project={name}
+                ticks={ticks}
                 continues={pages.get(r.chapter.file)?.continues ?? false}
                 host={link(`docs/architecture/${r.chapter.file}`)}
                 end={!whole.coverage && i === whole.chapters.length - 1 ? colophon : undefined}
@@ -266,16 +288,18 @@ export function DocumentPdf(props: { summary: Summary; versions: Version[]; onCl
 
             {whole.coverage && (
               <section className="pdf-chapter" id="pdf-coverage">
-                <h1 className="pdf-chapter-title">What archdoc could not see</h1>
+                <h1 className="pdf-chapter-title">
+                  <span className="pdf-chapter-num">A</span> What archdoc could not see
+                </h1>
+                <PaperRuler ticks={ticks} at="A" labelled={false} />
                 <div className="pdf-opening">
-                  <span>From the code · rewritten each time archdoc runs</span>
+                  <span>Appendix · from the code · rewritten each time archdoc runs</span>
                   <span className="pdf-opening-file">docs/architecture/coverage.generated.md</span>
                 </div>
                 <Parts parts={whole.coverage} />
                 {colophon}
               </section>
             )}
-
           </>
         )}
       </div>
@@ -285,11 +309,56 @@ export function DocumentPdf(props: { summary: Summary; versions: Version[]; onCl
 }
 
 /**
- * The page's frame, for print (Chrome reads it): each chapter on pages of its own name, its number and
- * title at the top right and the project at the top left; at the foot, the commit and the day on the
- * left, and archdoc with the page's number on the right. Every edge says something, even the cover's,
- * where it is empty: an edge left alone is filled by the browser with its date, the tab's title and the
- * address. A browser without page margins prints none of it; the cover still says it all.
+ * What the documentation proves, before anything else it says — archdoc's three marks, as the app draws
+ * them: proven, written by AI, could not be resolved; each with how much.
+ */
+function ProofBand({ proof }: { proof: Proof }) {
+  const k = (x: number) => x.toLocaleString('en-US')
+  const ai = [proof.aiBoxes && `${k(proof.aiBoxes)} ${proof.aiBoxes === 1 ? 'element' : 'elements'}`, proof.aiArrows && `${k(proof.aiArrows)} ${proof.aiArrows === 1 ? 'arrow' : 'arrows'}`].filter(Boolean)
+  const loose = proof.unresolvedCalls + proof.gaps
+  return (
+    <div className="pdf-proof">
+      <div className="pdf-proof-item proven">
+        <span className="pdf-proof-mark" aria-hidden="true" />
+        <span className="pdf-proof-num">
+          {k(proof.traced)} <span className="pdf-proof-of">of {k(proof.of)}</span>
+        </span>
+        <span className="pdf-proof-word">Proven</span>
+        <span className="pdf-proof-says">elements and relationships traced to the file and line that declare them</span>
+      </div>
+      <div className="pdf-proof-item ai">
+        <span className="pdf-proof-mark" aria-hidden="true" />
+        <span className="pdf-proof-num">{k(proof.aiBoxes + proof.aiArrows)}</span>
+        <span className="pdf-proof-word">Written by AI</span>
+        <span className="pdf-proof-says">
+          {ai.length ? `${ai.join(' and ')} described in AI’s words, on top of the facts — set in italics wherever they appear` : 'nothing: every word comes from the code, its configuration, or archdoc’s catalog'}
+        </span>
+      </div>
+      <div className="pdf-proof-item unresolved">
+        <span className="pdf-proof-mark" aria-hidden="true">
+          ?
+        </span>
+        <span className="pdf-proof-num">{k(loose)}</span>
+        <span className="pdf-proof-word">Couldn’t be resolved</span>
+        <span className="pdf-proof-says">
+          {loose
+            ? [proof.unresolvedCalls && `${k(proof.unresolvedCalls)} ${proof.unresolvedCalls === 1 ? 'call goes' : 'calls go'} where only a run decides`, proof.gaps && `${k(proof.gaps)} ${proof.gaps === 1 ? 'thing' : 'things'} the configuration leaves unsaid`]
+                .filter(Boolean)
+                .join('; ') + ' — listed in the appendix, never guessed'
+            : 'nothing: every call and relationship was settled'}
+        </span>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The page's frame, for print (Chrome reads it), as the app's bar is: the header lockup at the top left
+ * and where you are at the right — the project, then the chapter; at the foot, the commit and the day on
+ * the left and the page on the right. The lockup is the brand's own picture, since a page's edge takes
+ * text or an image (docs/brand.md). Every edge says something, even the cover's, where it is empty: an
+ * edge left alone is filled by the browser with its date, the tab's title and the address. A browser
+ * without page margins prints none of it; the cover still says it all.
  */
 function pageFrame(project: string, list: Read[], pages: Map<string, { name: string; head: string }>, short?: string, documented?: string, coverage?: boolean): string {
   const q = (s: string) => `"${cssText(s)}"`
@@ -302,23 +371,23 @@ function pageFrame(project: string, list: Read[], pages: Map<string, { name: str
     const p = pages.get(r.chapter.file)
     if (p && !named.has(p.name)) named.set(p.name, p.head)
   }
-  if (coverage) named.set('pdf-cov', 'What archdoc could not see')
+  if (coverage) named.set('pdf-cov', 'Appendix · What archdoc could not see')
   named.set('pdf-cover', 'Contents')
   const rules: string[] = [
-    `@page { margin: 20mm 16mm 18mm;
-      @top-left { content: ${q(project)}; ${sans} font-weight: 600; color: #15201e; ${top} }
+    `@page { margin: 22mm 16mm 18mm;
+      @top-left { content: url("${lockupImage(54)}"); ${top} }
       @top-center { content: ""; ${top} }
-      @top-right { content: ""; ${sans} color: #46514f; ${top} }
+      @top-right { content: ${q(project)}; ${sans} color: #46514f; ${top} }
       @bottom-left { content: ${q(where)}; ${sans} color: #46514f; ${foot} }
       @bottom-center { content: ""; ${foot} }
-      @bottom-right { content: "archdoc · " counter(page) " of " counter(pages); font: 500 7.5pt 'JetBrains Mono', Menlo, monospace; color: #46514f; ${foot} } }`,
+      @bottom-right { content: counter(page) " of " counter(pages); font: 7.5pt 'JetBrains Mono', Menlo, monospace; color: #46514f; ${foot} } }`,
     // The cover: nothing at its edges, but said, so the browser adds nothing either. Named as its page
     // is, since a page's name outranks :first.
     `@page pdf-cover:first { @top-left { content: ""; border: 0 } @top-center { content: ""; border: 0 } @top-right { content: ""; border: 0 }
       @bottom-left { content: ""; border: 0 } @bottom-center { content: ""; border: 0 } @bottom-right { content: ""; border: 0 } }`,
     `.pdf-cover { page: pdf-cover } #pdf-coverage { page: pdf-cov }`,
   ]
-  for (const [name, head] of named) rules.push(`@page ${name} { @top-right { content: ${q(head)} } }`)
+  for (const [name, head] of named) rules.push(`@page ${name} { @top-right { content: ${q(`${project}  ›  ${head}`)} } }`)
   for (const r of list) {
     const p = pages.get(r.chapter.file)
     if (p) rules.push(`#pdf-${r.chapter.number} { page: ${p.name} }`)
@@ -340,7 +409,7 @@ function Parts({ parts, questions }: { parts: Part[]; questions?: boolean }) {
   )
 }
 
-function ChapterPage({ read, project, host, continues, end }: { read: Read; project: string; host?: string; continues: boolean; end?: ReactNode }) {
+function ChapterPage({ read, project, host, continues, end, ticks }: { read: Read; project: string; host?: string; continues: boolean; end?: ReactNode; ticks: Tick[] }) {
   const c = read.chapter
   const file = `docs/architecture/${c.file}`
   return (
@@ -348,9 +417,14 @@ function ChapterPage({ read, project, host, continues, end }: { read: Read; proj
       <h1 className="pdf-chapter-title">
         <span className="pdf-chapter-num">{c.number}</span> {c.title}
       </h1>
+      <PaperRuler ticks={ticks} at={String(c.number)} labelled={false} />
       <div className="pdf-opening">
         <span>{openingOf(c, project)}</span>
-        {read.models && read.models.length > 0 && <span>Words in italics are written by AI · {read.models.join(', ')}</span>}
+        {read.models && read.models.length > 0 && (
+          <span>
+            <em className="ai">Words in italics like these</em> are written by AI · {read.models.join(', ')}
+          </span>
+        )}
         <span className="pdf-opening-file">{file}</span>
       </div>
       {read.error ? (

@@ -210,7 +210,7 @@ func TestRuntimeViewDrawsFlowsFromTheCode(t *testing.T) {
 		Participants: []core.Participant{{ID: "A", Name: "A", Kind: "class"}, {ID: "table:t", Name: "t", Kind: "table"}},
 		Steps:        []core.Step{{From: "A", To: "table:t", Call: "reads", Prov: core.Provenance{File: "a.ts", Line: 4}}}}}
 	out := Arc42(m, fixtureFacts(), Sections(), meta(), nil)["06-runtime-view.generated.md"]
-	if !strings.Contains(out, "sequenceDiagram") || !strings.Contains(out, "p0->>p1: reads") || !strings.Contains(out, "### GET /a") {
+	if !strings.Contains(out, "sequenceDiagram") || !strings.Contains(out, "p0->>p1: reads") || !strings.Contains(out, "### 6.1 GET /a") {
 		t.Errorf("the runtime view does not draw the flow:\n%s", out)
 	}
 	if strings.Contains(out, "cannot fill this section") {
@@ -218,17 +218,22 @@ func TestRuntimeViewDrawsFlowsFromTheCode(t *testing.T) {
 	}
 }
 
-// A component is inside a container, not infrastructure left out of the view beside it.
+// A component is inside a container, not infrastructure left out of the view beside it: arc42's 5.2
+// Level 2 shows it in its container's white box.
 func TestPartsAreNotListedAsNotShown(t *testing.T) {
 	m := fixture()
 	parent := m.Container().Nodes[0].ID
 	m.Nodes = append(m.Nodes, core.Node{ID: "cmp:x/services", Name: "services-part", Kind: core.Component, Parent: parent,
 		Evidence: core.Declared, Prov: core.Provenance{File: "a.ts", Line: 1}})
 	out := Arc42(m, fixtureFacts(), Sections(), meta(), nil)["05-building-block-view.generated.md"]
-	if i := strings.Index(out, "### Not shown"); i >= 0 && strings.Contains(out[i:], "services-part") {
+	level2 := strings.Index(out, "### 5.2 Level 2")
+	if i := strings.Index(out, " Not shown\n"); i >= 0 && strings.Contains(out[i:max(i, level2)], "services-part") {
 		t.Error("a component was listed as infrastructure not shown")
 	}
-	if !strings.Contains(out, "### Inside the containers") {
+	if level2 < 0 || !strings.Contains(out[level2:], "#### 5.2.1 White Box") || !strings.Contains(out[level2:], "| services-part |") {
+		t.Errorf("the component is not in its container's white box, at 5.2 Level 2:\n%s", out)
+	}
+	if !strings.Contains(out, "]("+ComponentsFile+")") {
 		t.Error("the building block view does not point at the component pages")
 	}
 }

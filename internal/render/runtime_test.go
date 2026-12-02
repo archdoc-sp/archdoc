@@ -59,20 +59,20 @@ func TestRuntimeViewTellsAFlowWithItsBackground(t *testing.T) {
 	out := Arc42(shop(), fixtureFacts(), Sections(), meta(), nil)["06-runtime-view.generated.md"]
 
 	for _, want := range []string{
-		"### POST /orders",
+		"### 6.1 POST /orders",
 		"**Started by** a person, from `/checkout`.",
 		"**While the caller waits, it** writes `orders`, reads `customers`, queues `ship`.",
 		"**Then in the background**, each job as it is queued:\n  - `ship` writes `shipments`.",
 		"**In all** it writes 2 tables, reads 1 more and sets off 1 job.",
 		"In the background: the job ship, as a sequence",
-		"### The job nightly",
+		" The job nightly\n",
 		"**Started by** a schedule — every day at 02:00.",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the runtime view does not say %q:\n%s", want, out)
 		}
 	}
-	if strings.Contains(out, "### The job ship") {
+	if strings.Contains(out, " The job ship\n") {
 		t.Error("a job another flow queues is told as a start of its own")
 	}
 }
@@ -82,11 +82,11 @@ func TestRuntimeViewTellsAFlowWithItsBackground(t *testing.T) {
 func TestRuntimeViewChoosesByWhatEachAdds(t *testing.T) {
 	out := Arc42(shop(), fixtureFacts(), Sections(), meta(), nil)["06-runtime-view.generated.md"]
 
-	orders, nightly := strings.Index(out, "### POST /orders"), strings.Index(out, "### The job nightly")
+	orders, nightly := strings.Index(out, "### 6.1 POST /orders"), strings.Index(out, " The job nightly\n")
 	if orders < 0 || nightly < 0 || orders > nightly {
 		t.Errorf("the flow that writes and sets off the most is not first:\n%s", out)
 	}
-	if strings.Contains(out, "### GET /report") {
+	if strings.Contains(out, " GET /report\n") {
 		t.Error("a flow that only reads what was already shown is told in full")
 	}
 	if !strings.Contains(out, "| GET /report | a request | — | — | `api/report.ts:3` |") {
@@ -94,22 +94,22 @@ func TestRuntimeViewChoosesByWhatEachAdds(t *testing.T) {
 	}
 }
 
-// The glossary tells a table by its columns and by the flows that write and read it, names a part
-// with its container when two share a name, and says what reaches outside.
+// The glossary is arc42's table of terms and definitions: it tells a table by its columns and by the
+// flows that write and read it, names a part with its container when two share a name, and says what
+// reaches outside — in alphabetical order.
 func TestGlossaryTellsWhatUsesEachTerm(t *testing.T) {
 	out := Arc42(shop(), fixtureFacts(), Sections(), meta(), nil)["12-glossary.generated.md"]
 
 	for _, want := range []string{
-		"### What it keeps",
-		"| orders | 3 columns; its key `id`; points to `customers` | POST /orders | GET /report | `db/1.sql:1` |",
-		"| shipments | Table | the job ship | — |",
-		"### The jobs it runs",
-		"| nightly | a schedule — every day at 02:00 | Updates… ",
-		"| ship | another flow, which queues it — `POST /orders` |",
+		"| Term | Definition | Declared at |",
+		"| orders | A table — 3 columns; its key `id`; points to `customers`. Written by POST /orders. Read by GET /report. | `db/1.sql:1` |",
+		"| shipments | A table. Written by the job ship. |",
+		"| nightly | A job, started by a schedule — every day at 02:00. Updates… ",
+		"| ship | A job, started by another flow, which queues it — `POST /orders`.",
 		"shared (in api)",
 		"shared (in db)",
-		"| s3.amazonaws.com | External system — reached by `api` |",
-		"| User | Person — reaches `api` |",
+		"| s3.amazonaws.com | An external system — reached by `api` |",
+		"| User | A person outside the system — reaches `api` |",
 	} {
 		want = strings.TrimSuffix(want, "Updates… ")
 		if !strings.Contains(out, want) {
@@ -135,7 +135,7 @@ func TestDeploymentViewTellsItsShape(t *testing.T) {
 			t.Errorf("the deployment view does not say %q:\n%s", want, out)
 		}
 	}
-	if strings.Index(out, "**In short.**") > strings.Index(out, "### Containers") {
+	if !strings.Contains(out, "### 7.1 Infrastructure Level 1") || strings.Index(out, "**In short.**") > strings.Index(out, "Mapping of Building Blocks to Infrastructure") {
 		t.Error("the sentences come after the tables")
 	}
 }

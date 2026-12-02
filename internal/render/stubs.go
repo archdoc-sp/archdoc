@@ -52,18 +52,30 @@ func Questions(section int, m core.Model) string {
 	return questions(section, m, m.Container())
 }
 
+// questions are asked under arc42's own sub-sections where the template has them (1, 8, 10), so the
+// answers land where an arc42 reader looks for them; numbered gives them the template's numbers.
 func questions(section int, m core.Model, view core.Model) string {
+	return numbered(section, asked(section, m, view))
+}
+
+func asked(section int, m core.Model, view core.Model) string {
 	var b strings.Builder
 
 	switch section {
 	case 1: // Introduction and Goals
 		b.WriteString("archdoc found what this system is *made of*. It cannot find what it is *for*.\n\n")
+		b.WriteString("### Requirements Overview\n\n")
 		fmt.Fprintf(&b, "- What does **%s** do, in two sentences, for someone who has never seen it?\n", m.Name)
+		b.WriteString("- What are the few things it must let people do — its main tasks?\n")
+		b.WriteString("\n### Quality Goals\n\n")
+		b.WriteString("- What are the top three quality goals? Section 10 is where they get measured.\n")
+		b.WriteString("\n### Stakeholders\n\n")
 		if actors := kindOf(view, core.Actor); len(actors) > 0 {
 			b.WriteString("- Configuration shows something outside reaching in, but not who. Who are the\n")
 			b.WriteString("  users, and what are they trying to do?\n")
 		}
-		b.WriteString("- What are the top three quality goals? Section 10 is where they get measured.\n")
+		b.WriteString("- Who else has a stake in it — who runs it, pays for it, or depends on it — and what do\n")
+		b.WriteString("  they expect of this documentation?\n")
 
 	case 2: // Architecture Constraints
 		b.WriteString("A constraint is something you could not choose. archdoc sees the result of\n")
@@ -87,15 +99,17 @@ func questions(section int, m core.Model, view core.Model) string {
 				strings.Join(ext, ", "))
 		}
 
-	case 8: // Cross-cutting Concepts
+	case 8: // Cross-cutting Concepts — one sub-section a concept, as arc42 lays them out
 		b.WriteString("Concerns that touch every container, and that configuration never names.\n\n")
-		b.WriteString("- **Authentication and authorisation** — where is identity established, and how\n")
-		b.WriteString("  does it travel between containers?\n")
-		b.WriteString("- **Logging, metrics, tracing** — is there a shared approach?\n")
-		b.WriteString("- **Configuration and secrets** — how do they reach a running container?\n")
+		b.WriteString("### Authentication and Authorisation\n\n")
+		b.WriteString("- Where is identity established, and how does it travel between containers?\n")
+		b.WriteString("\n### Logging, Metrics and Tracing\n\n")
+		b.WriteString("- Is there a shared approach?\n")
+		b.WriteString("\n### Configuration and Secrets\n\n")
+		b.WriteString("- How do they reach a running container?\n")
 		if stores := kindOf(view, core.Datastore); len(stores) > 0 {
-			fmt.Fprintf(&b, "- **Persistence** — %s hold state. What is the backup and migration story?\n",
-				strings.Join(stores, ", "))
+			b.WriteString("\n### Persistence\n\n")
+			fmt.Fprintf(&b, "- %s hold state. What is the backup and migration story?\n", strings.Join(stores, ", "))
 		}
 
 	case 9: // Architecture Decisions
@@ -112,6 +126,10 @@ func questions(section int, m core.Model, view core.Model) string {
 	case 10: // Quality Requirements
 		b.WriteString("Goals stated so they can be checked. \"Fast\" is not checkable; \"95th percentile\n")
 		b.WriteString("under 200 ms at 500 requests per second\" is.\n\n")
+		b.WriteString("### Quality Requirements Overview\n\n")
+		b.WriteString("- Beyond the top three goals in section 1.2, which qualities matter, and how much?\n")
+		b.WriteString("\n### Quality Scenarios\n\n")
+		b.WriteString("- For each quality, a situation and the response it must get, stated so it can be checked.\n")
 		if entry := entryPoints(view); len(entry) > 0 {
 			fmt.Fprintf(&b, "- %s is reachable from outside the system. What are its availability\n",
 				strings.Join(entry, ", "))
@@ -121,7 +139,7 @@ func questions(section int, m core.Model, view core.Model) string {
 			b.WriteString("- What is the acceptable data loss window if a data store fails?\n")
 		}
 
-	case 11: // Risks and Technical Debt
+	case 11: // Risks and Technical Debts
 		b.WriteString("What worries you, written down before it happens.\n\n")
 		if busy := mostDependedOn(view); busy != "" {
 			fmt.Fprintf(&b, "- **%s** has more inbound relationships than anything else in the model.\n", busy)

@@ -34,7 +34,7 @@ Nothing here is new drawing. Every file is the sheet's mark or its tile, sized f
 | A link to the website | `og-image.png` (1200 × 630), as `og:image` | Not on a published site: its pages are about the reader's project |
 | The repository's social preview | `social-preview.png` (1280 × 640) | Uploaded by hand: Settings → General |
 | A GitHub App, an organisation or account picture | `icon-square-512.png` | Uploaded by hand. GitHub draws it in a circle or a rounded square, so the file is square |
-| Places where CSS cannot reach (a slide, a document) | `lockup-header-light.svg` and `lockup-header-dark.svg` | |
+| Places where CSS cannot reach (a slide, a document) | `lockup-header-light.svg` and `lockup-header-dark.svg` | The PDF's page edges: an edge takes text or an image, so the light file, copied verbatim into `web/app/src/ui/lockupFile.ts` (a test holds it to this file) |
 
 **Never inside the reader's project:** not on a diagram, in a legend, or in an exported SVG. Those
 drawings are theirs.

@@ -3,8 +3,6 @@ package render
 import (
 	"fmt"
 	"strings"
-
-	"github.com/cruzambrociogl/archdoc/internal/core"
 )
 
 // The documents carry the explanation. What Enhance with AI wrote about the whole system — the thesis,
@@ -97,7 +95,7 @@ func contextExplained(ex *Explanation) string {
 	if ex == nil || ex.Thesis.Text == "" {
 		return ""
 	}
-	return "### What it is\n\n" + writtenByAI(ex) + ex.Thesis.line() + "\n\n"
+	return writtenByAI(ex) + ex.Thesis.line() + "\n\n"
 }
 
 // areasExplained is the building blocks' grouping of one container's parts by responsibility.
@@ -106,7 +104,7 @@ func areasExplained(ex *Explanation) string {
 		return ""
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "\n### Its areas\n\nThe parts of `%s`, grouped by what they are responsible for.\n\n", ex.AreasOf)
+	fmt.Fprintf(&b, "\n**Its areas.** The parts of `%s`, grouped by what they are responsible for.\n\n", ex.AreasOf)
 	b.WriteString(writtenByAI(ex))
 	for _, a := range ex.Areas {
 		used := ""
@@ -114,31 +112,6 @@ func areasExplained(ex *Explanation) string {
 			used = " Nearly every other part uses it."
 		}
 		fmt.Fprintf(&b, "- **%s** — %s%s (%s)\n", a.Name, strings.TrimSpace(a.Says), used, plural(len(a.Members), "1 part", fmt.Sprintf("%d parts", len(a.Members))))
-	}
-	return b.String()
-}
-
-// conceptsExplained is the glossary's opening: the domain's things, each a group of tables.
-func conceptsExplained(ex *Explanation, m core.Model) string {
-	if ex == nil || len(ex.Concepts) == 0 {
-		return ""
-	}
-	name := map[string]string{}
-	for _, n := range m.Nodes {
-		name[n.ID] = n.Name
-	}
-	var b strings.Builder
-	b.WriteString("\n### Its concepts\n\nThe things the system keeps, as its users would name them, each with the tables that hold it.\n\n")
-	b.WriteString(writtenByAI(ex))
-	for _, c := range ex.Concepts {
-		var ts []string
-		for _, t := range c.Members {
-			if n, ok := name[t]; ok {
-				t = n
-			}
-			ts = append(ts, "`"+t+"`")
-		}
-		fmt.Fprintf(&b, "- **%s** — %s Tables: %s.\n", c.Name, strings.TrimSpace(c.Says), strings.Join(ts, ", "))
 	}
 	return b.String()
 }
@@ -251,13 +224,15 @@ func Drafts(plan []Section, meta Meta, ex *Explanation) map[string]string {
 			continue
 		}
 		var body string
+		// Under arc42's sub-sections where the template has them (1, 8), numbered as it numbers them, so
+		// what is right can be copied into the chapter where an arc42 reader looks for it.
 		switch s.Number {
 		case 1:
-			body = introductionDraft(ex)
+			body = numbered(1, introductionDraft(ex))
 		case 4:
 			body = strategyDraft(ex)
 		case 8:
-			body = crossCuttingDraft(ex)
+			body = numbered(8, crossCuttingDraft(ex))
 		case 11:
 			body = risksDraft(ex)
 		}
@@ -281,11 +256,12 @@ func introductionDraft(ex *Explanation) string {
 		return ""
 	}
 	var b strings.Builder
+	b.WriteString("### Requirements Overview\n\n")
 	if ex.Thesis.Text != "" {
-		b.WriteString("## What it is\n\n" + ex.Thesis.line() + "\n\n")
+		b.WriteString(ex.Thesis.line() + "\n\n")
 	}
 	if len(ex.Features) > 0 {
-		b.WriteString("## What people do with it\n\n")
+		b.WriteString("What people do with it:\n\n")
 		for _, f := range ex.Features {
 			fmt.Fprintf(&b, "- **%s** — %s", f.Name, strings.TrimSpace(f.Says))
 			if f.Starts != "" {
@@ -295,7 +271,8 @@ func introductionDraft(ex *Explanation) string {
 		}
 		b.WriteString("\n")
 	}
-	b.WriteString("## Quality goals\n\nYours to say: the code shows what was built, not what it must be good at.\n")
+	b.WriteString("### Quality Goals\n\nYours to say: the code shows what was built, not what it must be good at.\n")
+	b.WriteString("\n### Stakeholders\n\nYours to say: the code shows who reaches it, not who has a stake in it.\n")
 	return b.String()
 }
 
@@ -307,16 +284,16 @@ func strategyDraft(ex *Explanation) string {
 	}
 	var b strings.Builder
 	if ex.Thesis.Text != "" {
-		b.WriteString("## The approach\n\n" + ex.Thesis.line() + "\n\n")
+		b.WriteString("### The approach\n\n" + ex.Thesis.line() + "\n\n")
 	}
 	if len(ex.Areas) > 0 {
-		fmt.Fprintf(&b, "## How `%s` is organised\n\n", ex.AreasOf)
+		fmt.Fprintf(&b, "### How `%s` is organised\n\n", ex.AreasOf)
 		for _, a := range ex.Areas {
 			fmt.Fprintf(&b, "- **%s** — %s\n", a.Name, strings.TrimSpace(a.Says))
 		}
 		b.WriteString("\n")
 	}
-	b.WriteString("## Why\n\nYours to say: the code shows the choices, not the reasons for them.\n")
+	b.WriteString("### Why\n\nYours to say: the code shows the choices, not the reasons for them.\n")
 	return b.String()
 }
 
@@ -327,11 +304,11 @@ func crossCuttingDraft(ex *Explanation) string {
 	var b strings.Builder
 	for _, a := range ex.Areas {
 		if a.Everywhere {
-			fmt.Fprintf(&b, "## What every part relies on\n\n**%s** — %s Nearly every other part of `%s` uses it.\n\n", a.Name, strings.TrimSpace(a.Says), ex.AreasOf)
+			fmt.Fprintf(&b, "### What every part relies on\n\n**%s** — %s Nearly every other part of `%s` uses it.\n\n", a.Name, strings.TrimSpace(a.Says), ex.AreasOf)
 		}
 	}
 	if len(ex.Concepts) > 0 {
-		b.WriteString("## The domain's concepts\n\n")
+		b.WriteString("### The domain's concepts\n\n")
 		for _, c := range ex.Concepts {
 			fmt.Fprintf(&b, "- **%s** — %s\n", c.Name, strings.TrimSpace(c.Says))
 		}
@@ -357,10 +334,10 @@ func risksDraft(ex *Explanation) string {
 	}
 	var b strings.Builder
 	if len(risks) > 0 {
-		b.WriteString("## What the code shows\n\n" + strings.Join(risks, "\n") + "\n\n")
+		b.WriteString("### What the code shows\n\n" + strings.Join(risks, "\n") + "\n\n")
 	}
 	if len(questions) > 0 {
-		b.WriteString("## What it cannot settle\n\n" + strings.Join(questions, "\n") + "\n\n")
+		b.WriteString("### What it cannot settle\n\n" + strings.Join(questions, "\n") + "\n\n")
 	}
 	b.WriteString("Which of these are risks the team accepts, and what debt it knows of that the code does not show, are yours to say.\n")
 	return b.String()

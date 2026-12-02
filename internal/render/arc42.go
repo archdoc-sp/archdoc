@@ -59,7 +59,7 @@ func Sections() []Section {
 		{8, "Cross-cutting Concepts", "cross-cutting-concepts", Human},
 		{9, "Architecture Decisions", "architecture-decisions", Human},
 		{10, "Quality Requirements", "quality-requirements", Human},
-		{11, "Risks and Technical Debt", "risks-and-technical-debt", Human},
+		{11, "Risks and Technical Debts", "risks-and-technical-debt", Human},
 		{12, "Glossary", "glossary", Generated},
 	}
 }
@@ -110,15 +110,16 @@ func Arc42(m core.Model, facts core.FactSet, plan []Section, meta Meta, ex *Expl
 		fmt.Fprintf(&b, "# %d. %s\n\n", s.Number, s.Title)
 		b.WriteString(meta.stamp())
 
+		// Each body writes arc42's sub-sections by name; numbered gives them the template's numbers.
 		switch s.Number {
 		case 3:
-			b.WriteString(contextSection(m, meta, ex))
+			b.WriteString(numbered(3, contextSection(m, meta, ex)))
 		case 5:
-			b.WriteString(buildingBlockSection(m, meta, ex))
+			b.WriteString(numbered(5, buildingBlockSection(m, meta, ex)))
 		case 6:
-			b.WriteString(runtimeSection(m, ex))
+			b.WriteString(numbered(6, runtimeSection(m, ex)))
 		case 7:
-			b.WriteString(deploymentSection(m, facts, meta))
+			b.WriteString(numbered(7, deploymentSection(m, facts, meta)))
 		case 12:
 			b.WriteString(glossarySection(m, ex))
 		}
@@ -136,11 +137,13 @@ func contextSection(m core.Model, meta Meta, ex *Explanation) string {
 	b.WriteString("The system as a whole, and what surrounds it. Everything the repository declares is\n")
 	b.WriteString("inside one box; everything it only references sits outside.\n\n")
 	b.WriteString(contextExplained(ex))
+	b.WriteString("### Business Context\n\n")
+	b.WriteString("Who and what the system deals with: the people who reach in, and the systems it reaches out to.\n\n")
 	drawn := Overview(m, view)
 	b.WriteString(figure(meta, "System context", "context.svg", Mermaid(drawn, false)))
 	b.WriteString(folded(drawn, nil))
 	b.WriteString("\n")
-	b.WriteString(elementTable(view))
+	b.WriteString(elementTable(view, "#### Communication Partners"))
 
 	outside := 0
 	for _, n := range view.Nodes {
@@ -153,6 +156,7 @@ func contextSection(m core.Model, meta Meta, ex *Explanation) string {
 		b.WriteString("about this repository, not a gap in the tool: where a system's external\n")
 		b.WriteString("dependencies are configured at deploy time, the repository never names them.\n")
 	}
+	b.WriteString(technicalContext(m))
 
 	return b.String()
 }
@@ -161,22 +165,19 @@ func buildingBlockSection(m core.Model, meta Meta, ex *Explanation) string {
 	view := m.Container()
 
 	var b strings.Builder
-	b.WriteString("The separately deployable pieces inside the system, and what talks to what.\n\n")
+	b.WriteString("The separately deployable pieces inside the system, and what talks to what — level by level.\n\n")
+	b.WriteString("### Whitebox Overall System\n\n")
+	b.WriteString("The system as one white box: the containers inside it, and how they connect.\n\n")
 	drawn := Overview(m, view)
 	b.WriteString(figure(meta, "Containers", "container.svg", Mermaid(drawn, true)))
 	b.WriteString(folded(drawn, nil))
 	b.WriteString("\n")
-	b.WriteString(elementTable(view))
+	b.WriteString(elementTable(view, "#### Contained Building Blocks"))
 	b.WriteString("\n")
-	b.WriteString(relationshipTable(view))
-	b.WriteString(networkTable(m, view))
-	b.WriteString(excluded(m, view))
-	b.WriteString(areasExplained(ex))
-	if n := len(m.Components()); n > 0 {
-		fmt.Fprintf(&b, "\n### Inside the containers\n\nThe code of %d of these was read. [Components](%s) has a page for each of their parts —\n", n, ComponentsFile)
-		b.WriteString("what it is made of, what it uses, the routes it handles and the tables it declares —\n")
-		b.WriteString("and the index draws each container's component and data views.\n")
-	}
+	b.WriteString(relationshipTable(view, "#### Important Interfaces"))
+	b.WriteString(networkTable(m, view, "####"))
+	b.WriteString(excluded(m, view, "####"))
+	b.WriteString(levelTwo(m, meta, ex))
 
 	return b.String()
 }
@@ -229,6 +230,7 @@ func deploymentSection(m core.Model, facts core.FactSet, meta Meta) string {
 	b.WriteString("this release. What the configuration does state is below, and all of it is declared:\n")
 	b.WriteString("the image each container runs, what is published to the host, which networks each\n")
 	b.WriteString("sits on, and what the repository mounts into it.\n\n")
+	b.WriteString("### Infrastructure Level 1\n\n")
 	b.WriteString(deploymentStory(m, facts))
 
 	// The deployment diagram: the Compose file as its one deployment node, and what it runs.
@@ -249,7 +251,7 @@ func deploymentSection(m core.Model, facts core.FactSet, meta Meta) string {
 		}
 	}
 
-	b.WriteString("### Containers\n\n")
+	b.WriteString("#### Mapping of Building Blocks to Infrastructure\n\n")
 	b.WriteString("| Container | Runs | Reachable from outside | Networks | Declared at |\n|---|---|---|---|---|\n")
 	for _, n := range view.Nodes {
 		if !n.Kind.Container() {
@@ -260,9 +262,9 @@ func deploymentSection(m core.Model, facts core.FactSet, meta Meta) string {
 			dash(strings.Join(n.Networks, ", ")), n.Prov)
 	}
 
-	b.WriteString(portTable(facts))
-	b.WriteString(networkTable(m, view))
-	b.WriteString(mountTable(facts))
+	b.WriteString(portTable(facts, "####"))
+	b.WriteString(networkTable(m, view, "####"))
+	b.WriteString(mountTable(facts, "####"))
 
 	return b.String()
 }
@@ -282,7 +284,7 @@ func runs(s core.Service, n core.Node) string {
 
 // portTable is the host's side of the boundary: every published port, which is the only thing
 // Compose says outright about what the outside world can touch.
-func portTable(facts core.FactSet) string {
+func portTable(facts core.FactSet, h string) string {
 	type row struct{ service, published, target, protocol, prov string }
 	var rows []row
 
@@ -307,7 +309,7 @@ func portTable(facts core.FactSet) string {
 	})
 
 	var b strings.Builder
-	b.WriteString("\n### Published ports\n\n")
+	b.WriteString("\n" + h + " Published ports\n\n")
 	b.WriteString("| Container | On the host | In the container | Protocol | Declared at |\n|---|---|---|---|---|\n")
 	for _, r := range rows {
 		fmt.Fprintf(&b, "| %s | %s | %s | %s | `%s` |\n", r.service, r.published, r.target, r.protocol, r.prov)
@@ -318,7 +320,7 @@ func portTable(facts core.FactSet) string {
 // mountTable is what the repository hands to a container. It matters twice: it is how a gateway's
 // routing table arrives, and it is the one place configuration says which of its own files a
 // running container depends on.
-func mountTable(facts core.FactSet) string {
+func mountTable(facts core.FactSet, h string) string {
 	type row struct{ service, source, target, prov string }
 	var rows []row
 
@@ -339,7 +341,7 @@ func mountTable(facts core.FactSet) string {
 	})
 
 	var b strings.Builder
-	b.WriteString("\n### What the repository mounts into containers\n\n")
+	b.WriteString("\n" + h + " What the repository mounts into containers\n\n")
 	b.WriteString("| Container | From the repository | Seen inside as | Declared at |\n|---|---|---|---|\n")
 	for _, r := range rows {
 		fmt.Fprintf(&b, "| %s | `%s` | `%s` | `%s` |\n", r.service, r.source, r.target, r.prov)

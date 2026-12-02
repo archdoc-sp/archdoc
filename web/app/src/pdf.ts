@@ -45,12 +45,30 @@ export const isDraft = (f: string) => /\.draft\.generated\.md$/.test(f)
 /** The draft beside a chapter a person owns: "11-risks-and-technical-debt.md" → its draft's file. */
 export const draftOf = (chapter: string) => chapter.replace(/\.md$/, '.draft.generated.md')
 
-/** "05-building-block-view.generated.md" → [5, "Building block view"] */
+/** arc42's chapters, by number, titled as its template titles them — as the engine's Sections() does (a test holds them together). */
+export const arc42Titles: Record<number, string> = {
+  1: 'Introduction and Goals',
+  2: 'Architecture Constraints',
+  3: 'Context and Scope',
+  4: 'Solution Strategy',
+  5: 'Building Block View',
+  6: 'Runtime View',
+  7: 'Deployment View',
+  8: 'Cross-cutting Concepts',
+  9: 'Architecture Decisions',
+  10: 'Quality Requirements',
+  11: 'Risks and Technical Debts',
+  12: 'Glossary',
+}
+
+/** "05-building-block-view.generated.md" → [5, "Building Block View"]: arc42's title for its chapters, else the file's words. */
 export function fromFile(f: string): [number | undefined, string] {
   const m = f.match(/^(\d+)-(.+?)\.generated\.md$/)
   if (!m) return [undefined, f]
+  const n = Number(m[1])
+  if (arc42Titles[n]) return [n, arc42Titles[n]]
   const words = m[2].replace(/-/g, ' ')
-  return [Number(m[1]), words.charAt(0).toUpperCase() + words.slice(1)]
+  return [n, words.charAt(0).toUpperCase() + words.slice(1)]
 }
 
 /**
@@ -93,16 +111,15 @@ const modelTag = /\s*<sup>`model: ([^`]+)`<\/sup>/g
 
 /**
  * The Markdown as the PDF prints it: without its own title at the top (the page carries it), without
- * archdoc's stamp (the cover does), without a folded block's Mermaid source — a folded block on
- * screen, a page of code on paper — and without the model's name after each thing AI wrote: on paper
- * it is said once, under the chapter's title (modelsIn).
+ * archdoc's stamp (the cover does), and without a folded block's Mermaid source — a folded block on
+ * screen, a page of code on paper. The model's name after each thing AI wrote stays for onPaper, which
+ * marks the words it follows as AI's and says the name once, under the chapter's title (modelsIn).
  */
 export function forPaper(markdown: string): string {
   return markdown
     .replace(/^\s*#\s[^\n]*\n?/, '')
     .replace(/<!--[\s\S]*?-->\n?/g, '')
     .replace(/<details>[\s\S]*?<\/details>\n?/g, '')
-    .replace(modelTag, '')
     .replace(/\n{3,}/g, '\n\n')
 }
 
@@ -121,7 +138,7 @@ const escapeAttr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;
  * `svg(name)`; any other picture that isn't on the web is named, not left as a broken image.
  */
 export function onPaper(html: string, inPdf: Set<string>, svg: (name: string) => string): string {
-  return breakable(html)
+  return breakable(marked(html))
     .replace(/<a href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g, (all, ref: string, words: string) => {
       if (!relative(ref)) return all
       const file = decodeURI(ref.split('#')[0])
@@ -137,11 +154,65 @@ export function onPaper(html: string, inPdf: Set<string>, svg: (name: string) =>
 
 /**
  * A path in code may break only after a slash: "api/src/payments/payments.service.ts:2" goes over
- * two lines at a folder, never inside a name. The rest of the text breaks only between words.
+ * two lines at a folder, never inside a name. The rest of the text breaks only between words. A
+ * citation — a file and its line, or a fact by its ID — is marked one, to take the citation's colour.
  */
 export function breakable(html: string): string {
-  return html.replace(/<code>([^<]*)<\/code>/g, (_, text: string) => `<code>${text.replace(/\/(?=[^/\s])/g, '/<wbr>')}</code>`)
+  return html.replace(/<code>([^<]*)<\/code>/g, (_, text: string) => {
+    const cls = isCitation(text) ? ' class="cite"' : ''
+    return `<code${cls}>${text.replace(/\/(?=[^/\s])/g, '/<wbr>')}</code>`
+  })
 }
+
+/** A file at its line ("compose.yaml:36", "api/src/app.ts:4-9"), or a fact by its ID ("svc:api", "table:orders"). */
+export function isCitation(text: string): boolean {
+  const t = text.trim()
+  return /^[\w@.\-/[\]()+]+\.[A-Za-z0-9]+:\d+(?:-\d+)?$/.test(t) || /^(?:svc|ext|actor|cmp|table|tbl|ui|route|code|feature|job):\S/.test(t)
+}
+
+/**
+ * The truth marks, on paper as in the app: the words AI wrote — in italics, followed by the model's
+ * name — are marked AI's, and the name goes (it is said once, under the chapter's title).
+ */
+export function marked(html: string): string {
+  return html
+    .replace(/<em>([\s\S]*?)<\/em>\s*<sup><code>model: [^<]*<\/code><\/sup>/g, '<em class="ai">$1</em>')
+    .replace(/\s*<sup><code>model: [^<]*<\/code><\/sup>/g, '')
+}
+
+/**
+ * What the documentation proves, as the cover says it: how much is traced to a file and a line, how
+ * much of what is said AI wrote — on how many boxes and arrows — and what could not be resolved: calls
+ * whose target only a run decides, and what the checks found missing. Nothing when the place has no
+ * coverage report.
+ */
+export interface Proof {
+  traced: number
+  of: number
+  aiBoxes: number
+  aiArrows: number
+  unresolvedCalls: number
+  gaps: number
+}
+
+export function proofOf(
+  coverage: { traced?: number; of?: number; unresolved?: unknown[]; gaps?: { gaps: unknown[] }[] } | undefined,
+  ai: { boxes: number; arrows: number } | undefined,
+): Proof | undefined {
+  if (!coverage || coverage.traced === undefined || !coverage.of) return undefined
+  return {
+    traced: coverage.traced,
+    of: coverage.of,
+    aiBoxes: ai?.boxes ?? 0,
+    aiArrows: ai?.arrows ?? 0,
+    unresolvedCalls: coverage.unresolved?.length ?? 0,
+    gaps: (coverage.gaps ?? []).reduce((k, g) => k + g.gaps.length, 0),
+  }
+}
+
+/** The template the documentation follows, credited as its authors ask: what it is, its version, and theirs. */
+export const arc42Version = '9.1.3'
+export const arc42Credit = `Structured after arc42, the template for documentation of software and system architecture, version ${arc42Version} — created, maintained and © by Dr. Peter Hruschka, Dr. Gernot Starke and contributors. arc42.org`
 
 /** The PDF's file name, as a browser takes it from the page's title: the project, and the commit. */
 export function pdfName(project: string, commit?: string): string {

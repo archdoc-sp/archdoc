@@ -158,7 +158,8 @@ app/src/                 @archdoc/app
                          parts.tsx (element, table, boundary, routed edge, tags, ghosts), Legend, SaveView
   ui/                    Cite, TruthMark/TruthChip, markInfo (the four marks, what each means), KindTile,
                          kinds (icons and hues), Sequence (a flow), PaperSequence (a flow on the PDF's page, read
-                         back from its Mermaid by paperSequence.ts), Lens (what a search or filter box starts with)
+                         back from its Mermaid by paperSequence.ts), PaperRuler (the chapters as the lockup's ruler),
+                         lockupFile (the brand's header lockup, verbatim, for the PDF's page edges), Lens (what a search or filter box starts with)
   styles/                tokens, fonts, base, shell, ui, inspector, explorer, page
 host/                    the build the binary embeds
   index.html, vite.config.ts

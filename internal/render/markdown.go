@@ -33,12 +33,12 @@ func Document(m core.Model) string {
 	b.WriteString(fence(Mermaid(container, true)))
 
 	b.WriteString("\n## Evidence\n\n")
-	b.WriteString(elementTable(container))
+	b.WriteString(elementTable(container, "### Elements"))
 	b.WriteString("\n")
-	b.WriteString(relationshipTable(container))
-	b.WriteString(networkTable(m, container))
+	b.WriteString(relationshipTable(container, "### Relationships"))
+	b.WriteString(networkTable(m, container, "###"))
 
-	b.WriteString(excluded(m, container))
+	b.WriteString(excluded(m, container, "###"))
 
 	return b.String()
 }
@@ -72,11 +72,12 @@ func folded(view core.Model, in *Section) string {
 		MainExternals, view.Folded, where)
 }
 
-// elementTable is the answer to "how do you know?" for every box on the diagram.
-func elementTable(m core.Model) string {
+// elementTable is the answer to "how do you know?" for every box on the diagram, under the heading
+// given — arc42 names it by where it stands ("#### Contained Building Blocks").
+func elementTable(m core.Model, heading string) string {
 	var b strings.Builder
 
-	b.WriteString("### Elements\n\n")
+	b.WriteString(heading + "\n\n")
 	b.WriteString("| Element | Type | Technology | Description | Evidence | Declared at |\n")
 	b.WriteString("|---|---|---|---|---|---|\n")
 
@@ -96,10 +97,10 @@ func elementTable(m core.Model) string {
 // relationshipTable does the same for every arrow. An edge may cite more than one line: the
 // same relationship declared twice, or an edge bridged through infrastructure the container
 // view excludes.
-func relationshipTable(m core.Model) string {
+func relationshipTable(m core.Model, heading string) string {
 	var b strings.Builder
 
-	b.WriteString("### Relationships\n\n")
+	b.WriteString(heading + "\n\n")
 
 	if len(m.Edges) == 0 {
 		b.WriteString("None. The configuration declares no relationship between these elements —\n")
@@ -131,13 +132,13 @@ func relationshipTable(m core.Model) string {
 // A network is the one reachability claim configuration makes outright: two containers sharing
 // no network cannot reach each other. Compose's own `internal: true` goes further and says the
 // network has no route out at all. Both are declared, so both can be cited.
-func networkTable(full, view core.Model) string {
+func networkTable(full, view core.Model, h string) string {
 	if len(full.Networks) == 0 {
 		return ""
 	}
 
 	var b strings.Builder
-	b.WriteString("\n### Networks\n\n")
+	b.WriteString("\n" + h + " Networks\n\n")
 	b.WriteString("| Network | Reachability | Containers | Declared at |\n")
 	b.WriteString("|---|---|---|---|\n")
 
@@ -168,7 +169,7 @@ func networkTable(full, view core.Model) string {
 // A diagram that silently drops elements is not traceable in the direction that matters most: a
 // reader who knows the system will look for the gateway and needs to be told it was a decision
 // rather than a miss.
-func excluded(full, view core.Model) string {
+func excluded(full, view core.Model, h string) string {
 	shown := map[string]bool{}
 	for _, n := range view.Nodes {
 		shown[n.ID] = true
@@ -187,7 +188,7 @@ func excluded(full, view core.Model) string {
 	}
 
 	var b strings.Builder
-	b.WriteString("\n### Not shown\n\n")
+	b.WriteString("\n" + h + " Not shown\n\n")
 	b.WriteString("Infrastructure stays in the model and leaves the container view: with everything\n")
 	b.WriteString("routed through a gateway, a diagram looks hub-and-spoke and hides the real\n")
 	b.WriteString("couplings.\n\n")

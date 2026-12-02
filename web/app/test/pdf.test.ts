@@ -3,7 +3,9 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { breakable, byline, chapters, draftOf, forPaper, isDraft, modelsIn, onPaper, openingOf, pagesOf, pdfName, stampOf, titleOf } from '../src/pdf.ts'
+import { arc42Titles, arc42Version, breakable, byline, chapters, draftOf, forPaper, isCitation, isDraft, marked, modelsIn, onPaper, openingOf, pagesOf, pdfName, proofOf, stampOf, titleOf } from '../src/pdf.ts'
+import { lockupHeaderLight, lockupImage } from '../src/ui/lockupFile.ts'
+import { readFileSync } from 'node:fs'
 
 const generated = [
   'index.generated.md',
@@ -103,18 +105,52 @@ test("AI's drafts beside the team's chapters are no chapters of their own: not i
   assert.ok(isDraft('04-solution-strategy.draft.generated.md') && !isDraft('05-building-block-view.generated.md'))
 })
 
-test('on paper the model is named once a chapter, not after every sentence it wrote', () => {
+test('on paper AI’s words are marked as AI’s, and the model is named once a chapter, not after each', () => {
   const md = '| a | *A buyer.* <sup>`model: claude-haiku-5-5`</sup> |\n| b | *A store.* <sup>`model: claude-haiku-5-5`</sup> <sup>`catalog: postgres`</sup> |\n'
   assert.deepEqual(modelsIn(md), ['claude-haiku-5-5'])
-  const paper = forPaper('# Title\n\n' + md)
-  assert.ok(!paper.includes('model:'), paper)
-  assert.ok(paper.includes('<sup>`catalog: postgres`</sup>'), 'the catalog it came from stays: it is evidence')
   assert.deepEqual(modelsIn('No AI here.'), [])
+  const html = marked('<td><em>A buyer.</em> <sup><code>model: claude-haiku-5-5</code></sup></td><td>PostgreSQL <sup><code>model: x</code></sup> <sup><code>catalog: postgres</code></sup></td>')
+  assert.ok(html.includes('<em class="ai">A buyer.</em>'), html)
+  assert.ok(!html.includes('model:'), html)
+  assert.ok(html.includes('<sup><code>catalog: postgres</code></sup>'), 'the catalog it came from stays: it is evidence')
+  assert.ok(forPaper('# T\n\n' + md).includes('model: claude-haiku-5-5'), 'the name stays in the Markdown, for marked to find')
+})
+
+test('a citation is marked one, to take the citation’s colour; other code is not', () => {
+  for (const c of ['compose.yaml:36', 'api/src/payments/payments.service.ts:2', 'web/src/routes/+page.svelte:1', 'a.ts:4-9', 'svc:api', 'table:orders', 'route:api POST /api/orders'])
+    assert.ok(isCitation(c), c)
+  for (const c of ['refund', 'NotFoundException(\'No order\')', 'docs/architecture/', 'postgres :5432', 'http :3000']) assert.ok(!isCitation(c), c)
+  assert.equal(breakable('<code>api/app.ts:4</code>'), '<code class="cite">api/<wbr>app.ts:4</code>')
+})
+
+test('the cover’s proof counts what is traced, what AI wrote and what could not be resolved', () => {
+  const p = proofOf({ traced: 136, of: 136, unresolved: [{}, {}], gaps: [{ gaps: [{}, {}, {}] }] }, { boxes: 4, arrows: 0 })
+  assert.deepEqual(p, { traced: 136, of: 136, aiBoxes: 4, aiArrows: 0, unresolvedCalls: 2, gaps: 3 })
+  assert.equal(proofOf({ of: 10 }, undefined), undefined, 'a report from before the count says nothing')
+  assert.equal(proofOf(undefined, undefined), undefined)
+})
+
+test('the page edge’s lockup is the brand’s own file, byte for byte, drawn at the size asked', () => {
+  assert.equal(lockupHeaderLight, readFileSync(new URL('../../brand/lockup-header-light.svg', import.meta.url), 'utf8'))
+  const img = decodeURIComponent(lockupImage(54).replace('data:image/svg+xml,', ''))
+  assert.ok(img.includes('width="54" height="21.2"'), img.slice(0, 160))
+  assert.equal(img.replace('width="54" height="21.2"', 'width="71.40" height="28.00"'), lockupHeaderLight)
+})
+
+test('the arc42 version the PDF credits is the one the engine follows', () => {
+  const engine = readFileSync(new URL('../../../internal/render/arc42std.go', import.meta.url), 'utf8')
+  assert.ok(engine.includes(`const Arc42Version = "${arc42Version}"`), 'the engine and the PDF name different versions of arc42')
+})
+
+test('a chapter is titled as arc42 and the engine title it, wherever the app names it', () => {
+  const engine = readFileSync(new URL('../../../internal/render/arc42.go', import.meta.url), 'utf8')
+  const sections = Object.fromEntries([...engine.matchAll(/\{(\d+), "([^"]+)", "[a-z-]+", (?:Human|Generated)\}/g)].map((m) => [Number(m[1]), m[2]]))
+  assert.deepEqual(sections, arc42Titles)
 })
 
 test('a path breaks after a slash, never inside a name', () => {
-  assert.equal(breakable('<code>api/src/mail/mail.service.ts:2</code>'), '<code>api/<wbr>src/<wbr>mail/<wbr>mail.service.ts:2</code>')
-  assert.equal(breakable('<code>compose.yaml:36</code>'), '<code>compose.yaml:36</code>')
+  assert.equal(breakable('<code>api/src/mail/mail.service.ts:2</code>'), '<code class="cite">api/<wbr>src/<wbr>mail/<wbr>mail.service.ts:2</code>')
+  assert.equal(breakable('<code>docs/architecture/x.md</code>'), '<code>docs/<wbr>architecture/<wbr>x.md</code>')
   assert.equal(breakable('<code>a / b</code>'), '<code>a / b</code>', 'a slash between words is not a path')
   assert.ok(onPaper('<p><code>api/src/app.module.ts:1</code></p>', new Set(), (n) => n).includes('api/<wbr>src/<wbr>app.module.ts:1'))
 })
@@ -141,7 +177,7 @@ test('each chapter names itself at the top of its pages; unwritten ones next to 
   const at = (n: number) => pages.get(list.find((c) => c.number === n)!.file)!
   assert.deepEqual(at(1), { name: 'pdf-q-1', head: '1–2 · Not written yet', continues: false })
   assert.deepEqual(at(2), { name: 'pdf-q-1', head: '1–2 · Not written yet', continues: true })
-  assert.deepEqual(at(3), { name: 'pdf-ch-3', head: '3 · Context and scope', continues: false })
+  assert.deepEqual(at(3), { name: 'pdf-ch-3', head: '3 · Context and Scope', continues: false })
   assert.deepEqual(at(4), { name: 'pdf-q-4', head: '4 · Solution Strategy', continues: false }, 'one alone keeps its own name')
   assert.equal(at(9).name, 'pdf-ch-9')
 })

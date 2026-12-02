@@ -1,6 +1,7 @@
 package render
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -36,13 +37,14 @@ func TestTheSectionsCarryTheExplanation(t *testing.T) {
 	ex := shopExplained()
 	got := Arc42(shop(), fixtureFacts(), Sections(), meta(), ex)
 	for file, wants := range map[string][]string{
-		"03-context-and-scope.generated.md": {"### What it is", "*◇ Written by AI (claude-haiku-5-5)",
+		"03-context-and-scope.generated.md": {"### 3.1 Business Context", "### 3.2 Technical Context", "*◇ Written by AI (claude-haiku-5-5)",
 			"A shop: an API takes orders and ships them later. — *rests on* `svc:api`, `tbl:orders`"},
-		"05-building-block-view.generated.md": {"### Its areas", "The parts of `svc:api`", "- **Ordering** — Takes orders. (1 part)",
+		"05-building-block-view.generated.md": {"#### 5.2.1 White Box api", "**Its areas.** The parts of `svc:api`", "- **Ordering** — Takes orders. (1 part)",
 			"- **Shared** — What every part uses. Nearly every other part uses it. (2 parts)"},
 		"06-runtime-view.generated.md": {"**Placing an order** — An order is kept and shipped later. — *rests on* `route:api POST /orders`",
-			"*An example: Maya orders a lamp* — Sunday evening, on her phone.", "### The processes, as AI told them", "#### Reading the report"},
-		"12-glossary.generated.md": {"### Its concepts", "- **Orders** — What customers bought. Tables: `orders`, `shipments`."},
+			"*An example: Maya orders a lamp* — Sunday evening, on her phone.", " The processes, as AI told them\n"},
+		"12-glossary.generated.md": {"| Term | Definition | Declared at |",
+			"| **Orders** | A concept of the domain — *What customers bought.* <sup>`model: claude-haiku-5-5`</sup> Kept in `orders`, `shipments`. | — |"},
 	} {
 		for _, want := range wants {
 			if !strings.Contains(got[file], want) {
@@ -50,9 +52,16 @@ func TestTheSectionsCarryTheExplanation(t *testing.T) {
 			}
 		}
 	}
+	// The context opens with what the system is, before arc42's first sub-section.
+	if ctx := got["03-context-and-scope.generated.md"]; strings.Index(ctx, "A shop: an API") > strings.Index(ctx, "### 3.1 Business Context") {
+		t.Error("the thesis does not open the context")
+	}
 	runtime := got["06-runtime-view.generated.md"]
-	if told, rest := strings.Index(runtime, "**Placing an order**"), strings.Index(runtime, "### The processes, as AI told them"); told < 0 || told > rest ||
-		strings.Contains(runtime[rest:], "#### Placing an order") {
+	if !regexp.MustCompile(`(?m)^#### 6\.\d+\.1 Reading the report$`).MatchString(runtime) {
+		t.Errorf("a process not told above is not a numbered scenario after:\n%s", runtime)
+	}
+	if told, rest := strings.Index(runtime, "**Placing an order**"), strings.Index(runtime, " The processes, as AI told them"); told < 0 || told > rest ||
+		regexp.MustCompile(`#### [\d.]+ Placing an order`).MatchString(runtime[rest:]) {
 		t.Error("a process told above its own flow is not told again after")
 	}
 	for file, content := range Arc42(shop(), fixtureFacts(), Sections(), meta(), nil) {
@@ -77,11 +86,12 @@ func TestDraftsSitBesideFourChapters(t *testing.T) {
 	}
 	for file, wants := range map[string][]string{
 		"01-introduction-and-goals.draft.generated.md": {"# Draft — 1. Introduction and Goals", "[1. Introduction and Goals](01-introduction-and-goals.md), which is yours",
-			"- **Placing an order** — A customer orders at the checkout. Starts: A customer, at the checkout.", "## Quality goals"},
-		"04-solution-strategy.draft.generated.md":      {"## How `svc:api` is organised", "- **Ordering** — Takes orders."},
-		"08-cross-cutting-concepts.draft.generated.md": {"## What every part relies on", "**Shared** — What every part uses.", "- **Orders** — What customers bought."},
-		"11-risks-and-technical-debt.draft.generated.md": {"## What the code shows\n\n- Orders and shipments share one database. — *rests on*",
-			"## What it cannot settle\n\n- Is the nightly job safe to run twice?"},
+			"- **Placing an order** — A customer orders at the checkout. Starts: A customer, at the checkout.",
+			"### 1.1 Requirements Overview", "### 1.2 Quality Goals", "### 1.3 Stakeholders"},
+		"04-solution-strategy.draft.generated.md":      {"### How `svc:api` is organised", "- **Ordering** — Takes orders."},
+		"08-cross-cutting-concepts.draft.generated.md": {"### 8.1 What every part relies on", "**Shared** — What every part uses.", "### 8.2 The domain's concepts", "- **Orders** — What customers bought."},
+		"11-risks-and-technical-debt.draft.generated.md": {"### What the code shows\n\n- Orders and shipments share one database. — *rests on*",
+			"### What it cannot settle\n\n- Is the nightly job safe to run twice?"},
 	} {
 		for _, want := range wants {
 			if !strings.Contains(drafts[file], want) {
@@ -93,7 +103,7 @@ func TestDraftsSitBesideFourChapters(t *testing.T) {
 		}
 	}
 	index := Index(shop(), Sections(), meta(), drafts)
-	if !strings.Contains(index, "| 11 | [Risks and Technical Debt](11-risks-and-technical-debt.md) | you | never changed · [a draft by AI](11-risks-and-technical-debt.draft.generated.md) beside it |") {
+	if !strings.Contains(index, "| 11 | [Risks and Technical Debts](11-risks-and-technical-debt.md) | you | never changed · [a draft by AI](11-risks-and-technical-debt.draft.generated.md) beside it |") {
 		t.Errorf("the index does not say where the drafts are:\n%s", index)
 	}
 	if len(Drafts(Sections(), meta(), nil)) != 0 {

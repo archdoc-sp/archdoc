@@ -127,6 +127,7 @@ func Index(m core.Model, plan []Section, meta Meta, drafts map[string]string) st
 
 	b.WriteString("\nA section you have not written yet holds questions derived from this model rather\n")
 	b.WriteString("than a blank template. archdoc cannot answer them; it can say which ones matter.\n")
+	b.WriteString("\n" + Arc42Credit + "\n")
 
 	if len(m.Entries) > 0 {
 		fmt.Fprintf(&b, "\n## What it does\n\n[Features](%s) lists the %d routes the code declares, each at its line.\n", FeaturesFile, len(m.Entries))

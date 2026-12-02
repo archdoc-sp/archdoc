@@ -2238,3 +2238,26 @@ after each sentence. Sequences are drawn, not printed as Mermaid: read back from
 (`paperSequence.ts`), names at 60° over narrow lanes (a flow has up to thirty), a row a step, a table so
 it breaks between steps. The cover is signed at its foot with the large lockup; a colophon ends it.
 → `screens/DocumentPdf.tsx`, `ui/PaperSequence.tsx`, `paperSequence.ts`, `pdf.ts`, `styles/page.css`; tests `pdf.test.ts`, `paperSequence.test.ts`
+
+**2026-12-02 — The chapters follow arc42's template inside, not only its twelve sections**
+The user: the documentation should follow the arc42 standard. Read against the template as published
+(version 9.1.3, Nov 2026): the twelve sections matched, their insides did not. Now each generated chapter
+writes arc42's own sub-sections, numbered as the template numbers them — 3.1 Business Context and 3.2
+Technical Context (new: the channels across the system's edge); 5.1 Whitebox Overall System and 5.2
+Level 2, a white box per container whose code was read, with its component diagram (it was only on the
+index); 6.1… a runtime scenario each; 7.1 Infrastructure Level 1 — with archdoc's evidence tables a level
+down. The glossary is one Term / Definition table. The team's chapters ask under 1.1–1.3, one sub-section
+a concept in 8, 10.1–10.2, and so do AI's drafts beside them. 11 is "Risks and Technical Debts", as the
+template titles it; no file is renamed. The index credits the template, its version and its authors.
+→ `internal/render/arc42std.go`, `arc42.go`, `glossary.go`, `stubs.go`, `explained.go`, `index.go`; test `arc42std_test.go`
+
+**2026-12-02 — The PDF says what it proves, and is archdoc's**
+The PDF looked professional and could have come from any tool. archdoc's character is its promise, so
+the cover opens with it: the three marks as the app draws them — proven (traced of all), written by AI,
+couldn't be resolved — each with how much. Citations take the citation's magenta and AI's words its
+blue, as on screen. Under each chapter's title, the lockup's ruler: a tick a chapter, short where none is
+written, the head at the one being read. The cover opens as the app's bar does, the lockup at every
+page's top left (the brand's own picture: a page edge takes text or an image), the colophon is signed
+with the large lockup and credits arc42; the coverage report is the appendix.
+→ `screens/DocumentPdf.tsx`, `ui/PaperRuler.tsx`, `ui/lockupFile.ts`, `pdf.ts` (`proofOf`, `marked`, `isCitation`), `styles/page.css`
+
