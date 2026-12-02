@@ -66,7 +66,7 @@ type gridEdge struct {
 	pts          []core.Point
 }
 
-func gridLayout(view core.Model, group bool) (core.Layout, bool) {
+func gridPlace(view core.Model, group bool) (core.Layout, bool) {
 	if len(view.Stages) > 0 || len(view.Nodes) == 0 {
 		return core.Layout{}, false
 	}
@@ -139,8 +139,8 @@ func gridLayout(view core.Model, group bool) (core.Layout, bool) {
 
 	// Channels and lanes first by index: channel i is below row i; lane j is right of column j.
 	type span struct {
-		a, b float64 // along the channel or lane
-		edge *gridEdge
+		a, b  float64 // along the channel or lane
+		edge  *gridEdge
 		which int // 0: chanA, 1: chanB, 2: lane
 	}
 	chans := map[int][]span{}
@@ -186,27 +186,16 @@ func gridLayout(view core.Model, group bool) (core.Layout, bool) {
 	// Tracks, shared: a box's arrows leave along one line in the channel below it and branch to each
 	// target; the arrows into a box arrive along one line in the channel above it; a box's arrows down
 	// one lane share it. Lines that overlap along a channel or lane take different tracks.
-	// Where arrows carry words — context, containers — each arrives on its own line, with its own label;
-	// where they do not — components — the arrows into one box share their last stretches.
-	bundle := true
-	for _, ge := range edges {
-		if ge.label != "" {
-			bundle = false
-			break
-		}
-	}
+	// The arrows into one box that say the same — no words, as a component view's imports, or the same
+	// words, as seven services that each "depend on" one registry — share their last stretch, one
+	// arrowhead and one label. Each different saying arrives on a line of its own, with its own label.
 	type key struct {
 		kind  int // 0: out of a box, 1: into a box, 2: down a lane
 		where int
 		node  *gridNode
-		edge  *gridEdge // an arrow on a line of its own
+		words string // what the arrows into a box say, where they arrive together
 	}
-	keyName := func(k key) string {
-		if k.node != nil {
-			return k.node.n.ID
-		}
-		return k.edge.e.From + "\x00" + k.edge.e.To
-	}
+	keyName := func(k key) string { return k.node.n.ID + "\x00" + k.words }
 	type run struct {
 		k    key
 		a, b float64
@@ -226,17 +215,11 @@ func gridLayout(view core.Model, group bool) (core.Layout, bool) {
 	keyOf := func(sp span) key {
 		switch sp.which {
 		case 0:
-			return key{0, sp.edge.chanA, sp.edge.from, nil}
+			return key{0, sp.edge.chanA, sp.edge.from, ""}
 		case 1:
-			if bundle {
-				return key{1, sp.edge.chanB, sp.edge.to, nil}
-			}
-			return key{1, sp.edge.chanB, nil, sp.edge}
+			return key{1, sp.edge.chanB, sp.edge.to, sp.edge.label}
 		}
-		if bundle { // one trunk down a lane into each box
-			return key{2, sp.edge.lane, sp.edge.to, nil}
-		}
-		return key{2, sp.edge.lane, nil, sp.edge}
+		return key{2, sp.edge.lane, sp.edge.to, sp.edge.label} // one trunk down a lane for each saying
 	}
 	for c, ss := range chans {
 		for _, sp := range ss {
@@ -331,8 +314,13 @@ func gridLayout(view core.Model, group bool) (core.Layout, bool) {
 	// above a box is as tall as the labels arriving there need.
 	chanLabel := map[int]float64{}
 	stack := map[*gridNode]float64{}
+	labelled := map[string]bool{} // a box and a saying whose one label is counted
 	for _, ge := range edges {
 		if ge.label != "" && !ge.up && !ge.same {
+			if labelled[ge.to.n.ID+"\x00"+ge.label] {
+				continue
+			}
+			labelled[ge.to.n.ID+"\x00"+ge.label] = true
 			stack[ge.to] += ge.lh + 4
 			chanLabel[ge.chanB] = math.Max(chanLabel[ge.chanB], stack[ge.to])
 		}
@@ -428,32 +416,45 @@ func gridLayout(view core.Model, group bool) (core.Layout, bool) {
 			ge.in.x += aside
 		}
 	}
-	if !bundle {
-		for _, g := range order {
-			for _, ends := range [][]*gridEnd{g.topPorts, g.downPorts} {
-				var ins []*gridEnd
-				for _, e := range ends {
-					if e == e.edge.in {
-						ins = append(ins, e)
-					}
+	// Each saying arriving at a box has a port of its own along the edge, in the order of where its first
+	// arrow comes from; its arrows all arrive there.
+	for _, g := range order {
+		for _, ends := range [][]*gridEnd{g.topPorts, g.downPorts} {
+			var ins []*gridEnd
+			for _, e := range ends {
+				if e == e.edge.in {
+					ins = append(ins, e)
 				}
-				sort.SliceStable(ins, func(i, j int) bool {
-					a, b := ins[i].other, ins[j].other
-					if a.col != b.col {
-						return a.col < b.col
-					}
-					if a.row != b.row {
-						return a.row < b.row
-					}
-					return a.n.ID < b.n.ID
-				})
-				k := float64(len(ins))
-				use := math.Min(g.w-40, (k-1)*44)
-				for i, e := range ins {
-					if k > 1 {
-						e.x = g.x + g.w/2 - use/2 + use*float64(i)/(k-1)
-					}
+			}
+			sort.SliceStable(ins, func(i, j int) bool {
+				a, b := ins[i].other, ins[j].other
+				if a.col != b.col {
+					return a.col < b.col
 				}
+				if a.row != b.row {
+					return a.row < b.row
+				}
+				return a.n.ID < b.n.ID
+			})
+			var sayings []string
+			seen := map[string]bool{}
+			for _, e := range ins {
+				if !seen[e.edge.label] {
+					seen[e.edge.label] = true
+					sayings = append(sayings, e.edge.label)
+				}
+			}
+			k := float64(len(sayings))
+			if k < 2 {
+				continue // one saying: at the middle, where every port starts
+			}
+			use := math.Min(g.w-40, (k-1)*44)
+			at := map[string]float64{}
+			for i, w := range sayings {
+				at[w] = g.x + g.w/2 - use/2 + use*float64(i)/(k-1)
+			}
+			for _, e := range ins {
+				e.x = at[e.edge.label]
 			}
 		}
 	}
@@ -527,6 +528,7 @@ func gridLayout(view core.Model, group bool) (core.Layout, bool) {
 
 	var paths []core.Path
 	below := map[*gridNode]float64{} // labels already stacked above each box
+	saidAt := map[string]bool{}      // a box and a saying whose one label is drawn
 	for _, ge := range edges {
 		f, t := ge.from, ge.to
 		var pts []core.Point
@@ -564,12 +566,20 @@ func gridLayout(view core.Model, group bool) (core.Layout, bool) {
 		pts = tidy(pts)
 		curve, tip := headed(pts)
 		p := core.Path{From: ge.e.From, To: ge.e.To, Curve: curve, Tip: &tip}
-		if ge.label != "" {
+		// Arrows that arrive together carry their words once, on the stretch they share.
+		said := t.n.ID + "\x00" + ge.label
+		shown := ge.label != "" && (ge.up || ge.same || !saidAt[said])
+		if shown && !ge.up && !ge.same {
+			saidAt[said] = true
+		}
+		if shown {
 			var at core.Point
 			if !ge.up && !ge.same && len(pts) >= 2 {
-				// on the last stretch, over the line on its own ground, the first label nearest the track
+				// on the last stretch, over the line on its own ground: stacked from one line below the
+				// channel's last track, so labels arriving at one box never cover each other
 				last := pts[len(pts)-2]
-				at = core.Point{X: last.X, Y: last.Y + gridLabelGap + below[t] + ge.lh/2}
+				base := trackY(ge.chanB, max(chanTracks[ge.chanB]-1, 0)) + gridLabelGap
+				at = core.Point{X: last.X, Y: base + below[t] + ge.lh/2}
 				below[t] += ge.lh + 4
 			} else {
 				at = labelPoint(pts, ge.lw, ge.lh, placed)
