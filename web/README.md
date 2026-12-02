@@ -7,6 +7,9 @@ builds from the same code. What it shows and why is specified in
 React 19, TypeScript, Vite, React Flow for the diagrams. Built into `web/host/dist` and embedded in
 the binary, so users install nothing.
 
+The tab icon, the header lockup and every other logo file are in `brand/`. Which goes where, and
+how they follow the theme: [`../docs/brand.md`](../docs/brand.md).
+
 **One app, several places** (platform-plan step 2). An npm workspace of two packages:
 
 - **`app/` — `@archdoc/app`**: the shell and every page, the styles, the data types. It reads every
