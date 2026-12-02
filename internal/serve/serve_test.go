@@ -470,3 +470,46 @@ func TestTheOverviewIsServedToDrawAndToKeep(t *testing.T) {
 		t.Error("a version that does not exist has an overview")
 	}
 }
+
+// The tab's icons (docs/brand.md) are linked from the page relative to it, and found wherever the page
+// is: at the root, at a repository's page and deeper, where the app asks for them under that path.
+// The SVG keeps its own light and dark, so it follows the browser's theme. Only in a build that
+// carries the web app.
+func TestTheTabIconsAreFoundFromEveryPage(t *testing.T) {
+	if web.DevServer() != "" {
+		t.Skip("the dev build proxies the page to Vite")
+	}
+	if _, built := web.Assets(); !built {
+		t.Skip("this build carries no web app")
+	}
+	fetch := func(p string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		frontend().ServeHTTP(rec, httptest.NewRequest("GET", p, nil))
+		return rec
+	}
+	page := fetch("/").Body.String()
+	links := map[string]string{}
+	for _, rel := range []string{`rel="icon" type="image/svg+xml"`, `rel="icon" type="image/png" sizes="32x32"`, `rel="apple-touch-icon" sizes="180x180"`} {
+		_, after, ok := strings.Cut(page, "<link "+rel+` href="`)
+		if !ok {
+			t.Fatalf("the page has no <link %s>", rel)
+		}
+		href, _, _ := strings.Cut(after, `"`)
+		if !strings.HasPrefix(href, "./assets/") {
+			t.Errorf("<link %s> names %q, not a file beside the page", rel, href)
+		}
+		links[rel] = strings.TrimPrefix(href, "./")
+	}
+	for rel, file := range links {
+		for _, dir := range []string{"/", "/repos/", "/repos/shop/", "/repos/shop/architecture/containers/", "/systems/acme/"} {
+			rec := fetch(dir + file)
+			ct := rec.Header().Get("Content-Type")
+			if rec.Code != http.StatusOK || !strings.HasPrefix(ct, "image/") {
+				t.Errorf("%s from %s: %d %s, want the image", rel, dir, rec.Code, ct)
+			}
+		}
+	}
+	if svg := fetch("/" + links[`rel="icon" type="image/svg+xml"`]).Body.String(); !strings.Contains(svg, "prefers-color-scheme:dark") {
+		t.Errorf("the tab's SVG lost its dark colouring: %.120s", svg)
+	}
+}

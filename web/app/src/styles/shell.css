@@ -653,7 +653,9 @@ kbd {
   min-height: 0;
 }
 /* The top bar (platform-surface §4.3; App.dc.html): the mark, where you are, whether it is current. */
-/* The wordmark (Nav F): Spectral 19, then a thin divider before where you are. */
+/* The header lockup (docs/brand.md; Nav F), then a thin divider before where you are. One rule for every
+   bar: the app's, the website's and the account pages'. The element is the button or link that goes
+   home; .brand-lockup inside it is the drawing. */
 .brand-mark {
   flex: 0 0 auto;
   display: inline-flex;
@@ -662,8 +664,7 @@ kbd {
   border: 0;
   background: none;
   color: var(--ink);
-  font: 600 19px var(--font-serif);
-  letter-spacing: -0.01em;
+  text-decoration: none;
   padding: 0;
   margin-right: 0;
   cursor: pointer;
@@ -673,6 +674,41 @@ kbd {
   width: 1px;
   height: 20px;
   background: var(--rule);
+}
+/* The ring goes round the lockup, not the divider beside it. */
+.brand-mark:focus-visible {
+  outline: none;
+}
+.brand-mark:focus-visible .brand-lockup {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+/* The wordmark in mono 500 at 17, never spaced; under it a 1px rule its width, at 85%; on the rule the
+   head, 11 tall, crossing it at the sixth of eight places. --ink and --accent turn for dark already. */
+.brand-lockup {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  padding-bottom: 5px;
+}
+.brand-word {
+  font: 500 17px/1 var(--font-mono);
+  color: var(--ink);
+  letter-spacing: 0;
+}
+.brand-rule {
+  height: 1px;
+  margin-top: 5px;
+  background: var(--ink);
+  opacity: 0.85;
+}
+.brand-head {
+  position: absolute;
+  bottom: 0;
+  left: calc((100% - 1.5px) * 5 / 7);
+  width: 1.5px;
+  height: 11px;
+  background: var(--accent);
 }
 .crumbs {
   display: flex;

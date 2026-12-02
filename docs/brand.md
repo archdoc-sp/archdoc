@@ -24,7 +24,7 @@ Nothing here is new drawing. Every file is the sheet's mark or its tile, sized f
 
 | Place | File or form | Notes |
 |---|---|---|
-| The browser tab: the app, the published site, the website | `favicon.svg` and `favicon-32.png` | The PNG is for Safari and anything without SVG |
+| The browser tab: the app, the published site, the website | `favicon.svg` and `favicon-32.png` | The PNG is for Safari and anything without SVG. Named from `web/host/index.html` (and the platform's `index.html`) by relative path: Vite takes each into `assets/`, so a page finds them at any depth and under any subpath |
 | Top-left of every bar: the app (`TopBar`), the website bar (`WebsiteBar`), the account pages | the **header lockup, in HTML and CSS** | Not an image, so it follows the theme. It goes home, as the wordmark does |
 | Sign-in and other pages where the name stands alone | the lockup in HTML and CSS, 24px type and up, all eight ticks | |
 | Phone home screen, bookmarks | `apple-touch-icon.png` (180, full square) | The phone rounds the corners itself |
@@ -56,10 +56,17 @@ icon is never graphite.
 **The bar follows archdoc's theme.** The header lockup is text and two lines drawn in CSS:
 
 ```html
-<span class="brand-lockup" aria-label="archdoc">
-  <span class="brand-word">archdoc</span><span class="brand-rule"></span><span class="brand-head"></span>
-</span>
+<button class="brand-mark" aria-label="archdoc">
+  <span class="brand-lockup" aria-hidden="true">
+    <span class="brand-word">archdoc</span><span class="brand-rule"></span><span class="brand-head"></span>
+  </span>
+</button>
 ```
+
+It is built once, as `BrandLockup` (`web/app/src/shell/BrandLockup.tsx`, its CSS in `styles/shell.css`),
+which every bar uses: a button that goes home in the app and the website bar, a link on the account
+pages. The name is on the button or link; the drawing inside is hidden from screen readers. Its focus
+ring goes round the lockup.
 
 - The letters and the rule take `--ink`; the rule is at 85% opacity.
 - The head takes `--accent`.

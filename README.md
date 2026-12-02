@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="web/brand/lockup-dark.svg">
+  <img alt="archdoc" src="web/brand/lockup-light.svg" height="64">
+</picture>
+
 # ArchDoc
 
 **Generates architecture documentation from a repository's own configuration and code — every

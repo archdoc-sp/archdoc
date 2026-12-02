@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AccountButton } from './AccountButton'
+import { BrandLockup } from './BrandLockup'
 import type { Interpretation, Session, Summary, Version } from '../api'
 import { movedOn } from '../api'
 import { useCapabilities, useSource } from '../source'
@@ -126,11 +127,9 @@ export function TopBar(props: {
       <button className="topbar-menu" onClick={props.onMenu} title="Menu" aria-label="Menu">
         ☰
       </button>
-      {/* The wordmark goes home: the outermost level above — Start on the website, Home, a system's
+      {/* The lockup goes home: the outermost level above — Start on the website, Home, a system's
           map — or, for a repository alone, its Overview. */}
-      <button className="brand-mark" onClick={parent?.home ?? parent?.crumbs[0]?.open ?? (() => go({ screen: 'home' }))}>
-        archdoc
-      </button>
+      <BrandLockup onClick={parent?.home ?? parent?.crumbs[0]?.open ?? (() => go({ screen: 'home' }))} />
 
       <nav className="crumbs" aria-label="Where you are">
         {crumbs.map((c, i) => (

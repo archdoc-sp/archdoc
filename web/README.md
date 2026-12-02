@@ -136,7 +136,8 @@ app/src/                 @archdoc/app
                          changed and a system's both
   route.ts               URL state: each screen's path, title and menu section; the Map levels' plain names
   theme.ts               light / dark / system, per viewer
-  shell/                 TopBar (breadcrumb, status, search, Share, ⋯), Nav (the six entries and Settings),
+  shell/                 TopBar (breadcrumb, status, search, Share, ⋯), BrandLockup (the header lockup every
+                         bar starts with, which goes home), Nav (the six entries and Settings),
                          Rail (the right rail; the first-visit band), Palette (⌘K), Shortcuts (?),
                          Website (Start, then a run, by path) and WebsiteBar (their top bar), SystemSite (a
                          system's map, then a repository, by path), HomeSite (Home, then a place, by path),
