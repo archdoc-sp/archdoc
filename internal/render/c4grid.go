@@ -273,26 +273,42 @@ func gridLayout(view core.Model, group bool) (core.Layout, bool) {
 			}
 			return keyName(rs[i].k) < keyName(rs[j].k)
 		})
-		var ends []float64
-		for _, r := range rs {
-			t := -1
-			for k, end := range ends {
-				if end < r.a-1e-9 {
-					t = k
-					break
+		// In a channel, the lines leaving the boxes above take the upper tracks and the lines arriving at
+		// the boxes below the lower ones: a line's drop out of a box and another's drop into the box below
+		// then never share a stretch, which would leave a reader unsure which way either runs.
+		first := func(rs []*run, from int) int {
+			var ends []float64
+			for _, r := range rs {
+				t := -1
+				for k, end := range ends {
+					if end < r.a-1e-9 {
+						t = k
+						break
+					}
 				}
+				if t < 0 {
+					t = len(ends)
+					ends = append(ends, 0)
+				}
+				ends[t] = r.b + 0.0001
+				trackOf[r.k] = from + t
 			}
-			if t < 0 {
-				t = len(ends)
-				ends = append(ends, 0)
-			}
-			ends[t] = r.b + 0.0001
-			trackOf[r.k] = t
+			return len(ends)
 		}
+		var outs, ins []*run
+		for _, r := range rs {
+			if r.k.kind == 1 {
+				ins = append(ins, r)
+			} else {
+				outs = append(outs, r)
+			}
+		}
+		n := first(outs, 0)
+		n += first(ins, n)
 		if place[0] == 0 {
-			chanTracks[place[1]] = len(ends)
+			chanTracks[place[1]] = n
 		} else {
-			laneTracks[place[1]] = len(ends)
+			laneTracks[place[1]] = n
 		}
 	}
 	for _, ss := range chans {
@@ -396,9 +412,21 @@ func gridLayout(view core.Model, group bool) (core.Layout, bool) {
 	// What leaves a box leaves together, from the middle of its edge. What arrives arrives together
 	// too where arrows carry no words; where they do, each has its own port, spread along the edge in
 	// the order of where it comes from, so its label stands on its own line.
+	// An arrow back up, or along a row, leaves or enters on a port of its own beside the middle, so it
+	// never runs on the line of those arriving at the top or leaving from the bottom: whatever leaves a
+	// box upward leaves left of the middle, whatever enters from below enters right of it — so the one
+	// leaving a box and the one entering the box above it, in the same column, never line up.
+	const aside = 14.0
 	for _, ge := range edges {
 		ge.out.x = ge.from.x + ge.from.w/2
 		ge.in.x = ge.to.x + ge.to.w/2
+		if ge.up {
+			ge.out.x -= aside
+			ge.in.x += aside
+		}
+		if ge.same {
+			ge.in.x += aside
+		}
 	}
 	if !bundle {
 		for _, g := range order {
@@ -462,6 +490,41 @@ func gridLayout(view core.Model, group bool) (core.Layout, bool) {
 	for _, g := range order {
 		placed = append(placed, core.Rect{X: g.x, Y: g.y, W: g.w, H: g.h})
 	}
+	// A box's drop to the channel below it would line up with the drops into the box under it — the same
+	// column — and where one of those comes down from a higher track, the two would share a stretch: the
+	// box's own drop moves aside, to a port nothing else uses.
+	type drop struct {
+		c int
+		x float64
+	}
+	arriving := map[drop][]*gridEdge{}
+	for _, ge := range edges {
+		if !ge.up && !ge.same && ge.lane < 0 {
+			k := drop{ge.chanA, math.Round(ge.in.x)}
+			arriving[k] = append(arriving[k], ge)
+		}
+	}
+	moved := map[*gridNode]bool{}
+	for _, ge := range edges {
+		f := ge.from
+		if ge.up || moved[f] {
+			continue
+		}
+		for _, o := range arriving[drop{f.row, math.Round(ge.out.x)}] {
+			if o.from != f && o.trackA < ge.trackA {
+				moved[f] = true
+				break
+			}
+		}
+	}
+	// Aside to the left, twice as far: right of the middle is where arrows from below arrive, and the
+	// box below leaves upward just left of it.
+	for _, ge := range edges {
+		if moved[ge.from] && !ge.up {
+			ge.out.x -= 2 * aside
+		}
+	}
+
 	var paths []core.Path
 	below := map[*gridNode]float64{} // labels already stacked above each box
 	for _, ge := range edges {
@@ -499,9 +562,8 @@ func gridLayout(view core.Model, group bool) (core.Layout, bool) {
 			pts = append(pts, core.Point{X: tx, Y: ty})
 		}
 		pts = tidy(pts)
-		p := core.Path{From: ge.e.From, To: ge.e.To, Curve: rounded(pts, cornerRadius)}
-		tip := pts[len(pts)-1]
-		p.Tip = &tip
+		curve, tip := headed(pts)
+		p := core.Path{From: ge.e.From, To: ge.e.To, Curve: curve, Tip: &tip}
 		if ge.label != "" {
 			var at core.Point
 			if !ge.up && !ge.same && len(pts) >= 2 {

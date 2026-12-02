@@ -198,7 +198,7 @@ func distance(a float64) float64 {
 // LayoutVersion changes whenever what Layout produces changes. Found the first day: a fix to
 // where boundary labels sit did not show on Immich or Mastodon, because their unchanged
 // architectures reused layouts stored by the old code. Bump this with any such change.
-const LayoutVersion = 14
+const LayoutVersion = 15
 
 // Places reports whether a stored layout has a box for every element of the view, and nothing
 // else: one stored for the same architecture can still be for a different picture of it, when

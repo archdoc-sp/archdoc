@@ -121,8 +121,8 @@ func orthoRoutes(ctx context.Context, view core.Model, l core.Layout) ([]core.Pa
 			return nil, fmt.Errorf("an arrow with no route")
 		}
 		p := paths[i]
-		p.Curve = rounded(pts, cornerRadius)
-		tip := pts[len(pts)-1]
+		curve, tip := headed(pts)
+		p.Curve = curve
 		p.Tip = &tip
 		p.LabelAt = nil
 		if text := edgeText(edges[p.From+"\x00"+p.To]); text != "" {
@@ -189,6 +189,25 @@ func labelPoint(pts []core.Point, w, h float64, placed []core.Rect) core.Point {
 		}
 	}
 	return at(ss[0], 0.5)
+}
+
+// arrowLength is how far before its tip a route's line stops: the arrowhead's length, drawn from there.
+const arrowLength = 7.0
+
+// headed is a right-angled route as a layout keeps it: its line, stopping an arrowhead's length short of
+// the target, and the tip. The last stretch, from where the line stops to the tip, is what points the
+// arrowhead — a line ending at the tip itself leaves it no direction, and it is drawn on its side, half
+// under the box.
+func headed(pts []core.Point) ([]core.Point, core.Point) {
+	tip := pts[len(pts)-1]
+	line := append([]core.Point(nil), pts...)
+	if n := len(line); n >= 2 {
+		prev := line[n-2]
+		if l := span(prev, tip); l > arrowLength+1 {
+			line[n-1] = towards(tip, prev, arrowLength)
+		}
+	}
+	return rounded(line, cornerRadius), tip
 }
 
 // rounded is a right-angled line as the cubic Bézier chain a layout's paths are kept in: each stretch

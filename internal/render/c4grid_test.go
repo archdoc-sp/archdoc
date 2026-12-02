@@ -140,3 +140,83 @@ func TestArrowsShareAnEndOnlyWithoutWords(t *testing.T) {
 		}
 	}
 }
+
+// stretches are a path's straight runs, its last one into the tip included.
+func stretches(p core.Path) [][2]core.Point {
+	pts := anchors(p)
+	pts = append(pts, *p.Tip)
+	var out [][2]core.Point
+	for i := 1; i < len(pts); i++ {
+		a, b := pts[i-1], pts[i]
+		if span(a, b) < 0.5 {
+			continue
+		}
+		if math.Abs(a.X-b.X) < 0.5 || math.Abs(a.Y-b.Y) < 0.5 {
+			out = append(out, [2]core.Point{a, b})
+		}
+	}
+	return out
+}
+
+// shared is how long two straight runs lie on one line.
+func shared(s, t [2]core.Point) float64 {
+	if math.Abs(s[0].X-s[1].X) < 0.5 && math.Abs(t[0].X-t[1].X) < 0.5 && math.Abs(s[0].X-t[0].X) < 0.5 {
+		lo := math.Max(math.Min(s[0].Y, s[1].Y), math.Min(t[0].Y, t[1].Y))
+		hi := math.Min(math.Max(s[0].Y, s[1].Y), math.Max(t[0].Y, t[1].Y))
+		return hi - lo
+	}
+	if math.Abs(s[0].Y-s[1].Y) < 0.5 && math.Abs(t[0].Y-t[1].Y) < 0.5 && math.Abs(s[0].Y-t[0].Y) < 0.5 {
+		lo := math.Max(math.Min(s[0].X, s[1].X), math.Min(t[0].X, t[1].X))
+		hi := math.Min(math.Max(s[0].X, s[1].X), math.Max(t[0].X, t[1].X))
+		return hi - lo
+	}
+	return 0
+}
+
+// An arrowhead points along its arrow: the line stops an arrowhead's length short of the tip, and the
+// last stretch runs straight into it. And two arrows share a line only where a reader can tell which way
+// it runs — out of one box together, or into one box together; never one leaving where another arrives.
+func TestArrowsPointAndNeverRunOnAnotherSLine(t *testing.T) {
+	for _, view := range []core.Model{componentView(tangle(), "svc:api").Model, wideCalls()} {
+		l, err := Layout(context.Background(), view, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range l.Paths {
+			last := p.Curve[len(p.Curve)-1]
+			d := span(last, *p.Tip)
+			if d < arrowLength-0.5 || (math.Abs(last.X-p.Tip.X) > 0.5 && math.Abs(last.Y-p.Tip.Y) > 0.5) {
+				t.Errorf("%s → %s: its arrowhead has no straight stretch to point along (%v to %v)", p.From, p.To, last, *p.Tip)
+			}
+		}
+		for i, p := range l.Paths {
+			for _, q := range l.Paths[i+1:] {
+				if p.From == q.From || p.To == q.To {
+					continue
+				}
+				for _, s := range stretches(p) {
+					for _, u := range stretches(q) {
+						if shared(s, u) > 1 {
+							t.Errorf("%s → %s and %s → %s run on one line from %v to %v", p.From, p.To, q.From, q.To, s[0], s[1])
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+// wideCalls is a container view whose boxes share columns with what calls them, a back arrow among
+// them: where a box's drop and another's arrival would line up.
+func wideCalls() core.Model {
+	at := func(line int) core.Provenance { return core.Provenance{File: "compose.yml", Line: line} }
+	m := core.Model{Name: "shop"}
+	names := []string{"web", "api", "worker", "db", "cache", "mail"}
+	for i, n := range names {
+		m.Nodes = append(m.Nodes, core.Node{ID: "svc:" + n, Name: n, Kind: core.Application, Evidence: core.Declared, Prov: at(1 + i)})
+	}
+	for i, e := range [][2]string{{"web", "api"}, {"api", "db"}, {"api", "cache"}, {"worker", "db"}, {"worker", "mail"}, {"web", "cache"}, {"cache", "api"}, {"api", "mail"}} {
+		m.Edges = append(m.Edges, core.Edge{From: "svc:" + e[0], To: "svc:" + e[1], Prov: []core.Provenance{at(20 + i)}})
+	}
+	return m.Normalise().Container()
+}
