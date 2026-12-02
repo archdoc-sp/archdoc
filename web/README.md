@@ -137,7 +137,7 @@ app/src/                 @archdoc/app
   route.ts               URL state: each screen's path, title and menu section; the Map levels' plain names
   theme.ts               light / dark / system, per viewer
   shell/                 TopBar (breadcrumb, status, search, Share, ⋯), BrandLockup (the header lockup every
-                         bar starts with, which goes home), Nav (the six entries and Settings),
+                         bar starts with, which goes home; Lockup, the large one, signs the PDF's cover), Nav (the six entries and Settings),
                          Rail (the right rail; the first-visit band), Palette (⌘K), Shortcuts (?),
                          Website (Start, then a run, by path) and WebsiteBar (their top bar), SystemSite (a
                          system's map, then a repository, by path), HomeSite (Home, then a place, by path),
@@ -157,7 +157,8 @@ app/src/                 @archdoc/app
   screens/explorer/      Explorer, scene.ts (scene → React Flow; the draft preview; the change overlay),
                          parts.tsx (element, table, boundary, routed edge, tags, ghosts), Legend, SaveView
   ui/                    Cite, TruthMark/TruthChip, markInfo (the four marks, what each means), KindTile,
-                         kinds (icons and hues), Sequence (a flow), Lens (what a search or filter box starts with)
+                         kinds (icons and hues), Sequence (a flow), PaperSequence (a flow on the PDF's page, read
+                         back from its Mermaid by paperSequence.ts), Lens (what a search or filter box starts with)
   styles/                tokens, fonts, base, shell, ui, inspector, explorer, page
 host/                    the build the binary embeds
   index.html, vite.config.ts

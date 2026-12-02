@@ -2224,3 +2224,17 @@ files written into `docs/architecture/` are the repository's documentation, draw
 functions, and stay unbranded; a chapter downloaded as Markdown is that file, as it is. The mark is the
 favicon's drawing — two boxes and the arrow between them — until a logo is designed.
 → `internal/render/brand.go`, `internal/serve/serve.go`, `web/app/src/ui/Brand.tsx`, `screens/DocumentPdf.tsx`, test `brand_test.go`
+Changed 2 Dec: the logo is chosen (`docs/brand.md`), and the mark never goes inside the reader's
+drawing — a downloaded picture's strip is words alone; the PDF is redesigned (below).
+
+**2026-12-02 — The PDF as a document: its own page edges, chapters named at the top, flows drawn**
+Every page edge is the PDF's: the project and the chapter at the top, the commit and day at the foot
+left, "archdoc · page n of N" right; the cover's edges are filled empty. An edge left alone is filled
+by the browser's print with its date, the tab's title and the address — what made it look printed from
+a web page. Each chapter prints on pages of its own name (CSS named pages), so it heads every page it
+fills; chapters not written yet run on together ("8–11 · Not written yet"). Under each title, one line
+says who wrote it and its file, in place of a label; the model AI wrote with is said once there, not
+after each sentence. Sequences are drawn, not printed as Mermaid: read back from the Mermaid
+(`paperSequence.ts`), names at 60° over narrow lanes (a flow has up to thirty), a row a step, a table so
+it breaks between steps. The cover is signed at its foot with the large lockup; a colophon ends it.
+→ `screens/DocumentPdf.tsx`, `ui/PaperSequence.tsx`, `paperSequence.ts`, `pdf.ts`, `styles/page.css`; tests `pdf.test.ts`, `paperSequence.test.ts`

@@ -26,7 +26,7 @@ Nothing here is new drawing. Every file is the sheet's mark or its tile, sized f
 |---|---|---|
 | The browser tab: the app, the published site, the website | `favicon.svg` and `favicon-32.png` | The PNG is for Safari and anything without SVG. Named from `web/host/index.html` (and the platform's `index.html`) by relative path: Vite takes each into `assets/`, so a page finds them at any depth and under any subpath |
 | Top-left of every bar: the app (`TopBar`), the website bar (`WebsiteBar`), the account pages | the **header lockup, in HTML and CSS** | Not an image, so it follows the theme. It goes home, as the wordmark does |
-| Sign-in and other pages where the name stands alone | the lockup in HTML and CSS, 24px type and up, all eight ticks | |
+| Sign-in and other pages where the name stands alone | the lockup in HTML and CSS, 24px type and up, all eight ticks | `Lockup large` (`web/app/src/shell/BrandLockup.tsx`). The PDF's cover is signed with it, at its foot: the cover is about the reader's project |
 | Phone home screen, bookmarks | `apple-touch-icon.png` (180, full square) | The phone rounds the corners itself |
 | An installable app's manifest | `icon-192.png` and `icon-512.png` (rounded tile); `icon-square-512.png` as `maskable` | When the app becomes installable |
 | The README's first line | `lockup-light.svg` and `lockup-dark.svg`, in a `<picture>` | The text is outlined, so no font is needed |

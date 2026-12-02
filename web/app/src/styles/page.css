@@ -824,6 +824,9 @@ button.trust {
   --muted: #46514f;
   --faint: #98a2a0;
   --accent: #a31f62;
+  --unres: #8a6512;
+  --unres-ink: #6e500c;
+  --unres-fill: #fbf4e2;
   box-sizing: border-box;
   max-width: 820px;
   margin: 24px auto 64px;
@@ -833,20 +836,14 @@ button.trust {
   box-shadow: 0 18px 40px -24px rgba(21, 32, 30, 0.55);
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
+  /* Code as it is written: no ligature turns === into a bar or != into a sign. */
+  font-variant-ligatures: none;
 }
-/* archdoc's mark and name at the head of the cover: what made it, before what it is. */
-.pdf-brand {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin-bottom: 40px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid #d8dedc;
-}
-.pdf-brand-name {
-  font: 600 20px/1 var(--font-serif);
-  letter-spacing: -0.01em;
-  color: #15201e;
+.pdf-paper code,
+.pdf-paper .mono,
+.pdf-paper pre {
+  font-variant-ligatures: none;
+  font-feature-settings: 'calt' 0, 'liga' 0;
 }
 .pdf-eyebrow {
   font: 600 11px var(--font-sans);
@@ -919,17 +916,212 @@ button.trust {
   padding-top: 40px;
   border-top: 1px solid var(--rule);
 }
-.pdf-chapter-head {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  flex-wrap: wrap;
-  font-size: 11.5px;
-  color: var(--muted);
-}
 .pdf-chapter-title {
   font: 400 30px/1.2 var(--font-serif);
-  margin: 12px 0 18px;
+  margin: 0 0 12px;
+}
+.pdf-chapter-num {
+  margin-right: 0.3em;
+  color: var(--muted);
+}
+/* Under a chapter's title, in place of a label: who wrote it, how it stays current, and its file. */
+.pdf-opening {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0 0 22px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--hair);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.pdf-opening-file {
+  font: 10.5px var(--font-mono);
+}
+/* Chapters not written yet run on, one after another, rather than a near-empty page each. */
+.pdf-chapter.continues {
+  margin-top: 40px;
+  padding-top: 28px;
+  border-top: 1px solid var(--rule-soft);
+}
+/* archdoc signs the cover at its foot, the large lockup in CSS (docs/brand.md). */
+.pdf-signature {
+  display: flex;
+  align-items: flex-end;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-top: 44px;
+  padding-top: 20px;
+  border-top: 1px solid var(--rule-soft);
+}
+.pdf-signature p {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+/* The last words: what made it and from what, and whose the team's chapters are. */
+.pdf-colophon {
+  margin: 48px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule-soft);
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+/* A sequence diagram on paper (ui/PaperSequence): names at an angle over narrow lanes, a row a step,
+   the step's words beside its arrow. A table, so a long flow breaks between steps and its names come
+   again at the top of the next page. */
+.pseq {
+  margin: 14px 0 24px;
+}
+@media print {
+  /* A flow that fits on a page goes whole to the next one, rather than its names at the foot of this. */
+  .pseq {
+    break-inside: avoid;
+  }
+}
+.pseq-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font: 12px/1.35 var(--font-sans);
+  color: var(--ink);
+}
+.pseq-table th {
+  padding: 0;
+  text-align: left;
+  vertical-align: bottom;
+  font-weight: 400;
+}
+.pseq-band {
+  position: relative;
+}
+/* Each name turned up from its lane's foot, at 60°. */
+.pseq-band .pseq-name {
+  position: absolute;
+  bottom: 20px;
+  white-space: nowrap;
+  line-height: 1;
+  transform: rotate(-60deg);
+  transform-origin: left bottom;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  color: var(--ink);
+}
+.pseq-band .pseq-name.unresolved {
+  font-style: italic;
+  color: var(--unres-ink);
+}
+.pseq-glyphs {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  overflow: visible;
+}
+.pseq-lanes {
+  position: relative;
+  padding: 0;
+}
+.pseq-row .pseq-lanes > svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+}
+.pseq-row td {
+  height: 22px;
+}
+.pseq-says {
+  padding: 3px 4px 3px 12px;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.pseq-says code {
+  padding: 0;
+  background: none;
+  font: 11px var(--font-mono);
+  color: var(--ink);
+}
+.pseq-n {
+  display: inline-block;
+  min-width: 1.9em;
+  font: 10.5px var(--font-mono);
+  color: var(--muted);
+}
+.pseq-to {
+  color: var(--muted);
+}
+.pseq-when-word,
+.pseq-stop-word {
+  font: 600 9.5px var(--font-sans);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.pseq-opt {
+  border: 1px solid var(--rule);
+  background: var(--panel);
+}
+.pseq-life {
+  stroke: var(--rule);
+  stroke-dasharray: 3 3;
+}
+.pseq-line {
+  stroke: var(--ink);
+  stroke-width: 1.2;
+  fill: none;
+}
+.pseq-call.later .pseq-line,
+.pseq-line.later {
+  stroke-dasharray: 4 3;
+}
+.pseq-head,
+.pseq-from {
+  fill: var(--ink);
+}
+/* A call whose target only a run decides: the truth channel's ochre, dotted. */
+.pseq-call.unresolved .pseq-line {
+  stroke: var(--unres);
+  stroke-dasharray: 1.5 2;
+}
+.pseq-call.unresolved .pseq-head {
+  fill: var(--unres);
+}
+.pseq-ring {
+  fill: var(--surface);
+  stroke: var(--muted);
+  stroke-width: 1.1;
+}
+.pseq-ring-text {
+  font: 700 7px var(--font-sans);
+  fill: var(--muted);
+}
+.pseq-glyph {
+  fill: var(--chip);
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+.pseq-glyph.job {
+  stroke-dasharray: 2 1.5;
+}
+.pseq-glyph.unresolved {
+  fill: var(--unres-fill);
+  stroke: var(--unres);
+  stroke-dasharray: 1 1.5;
+}
+.pseq-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.pseq-key svg {
+  vertical-align: middle;
 }
 .pdf-note {
   margin: 0 0 16px;
@@ -984,9 +1176,8 @@ button.trust {
   }
 }
 
-@page {
-  margin: 16mm 15mm 18mm;
-}
+/* The page's frame — margins, the running heads and feet, each chapter's page — is the PDF screen's own
+   (DocumentPdf, pageFrame): it says the project, the chapter and the commit. */
 @media print {
   /* Only the sheet: the app behind it is not printed. */
   body.pdf-open > :not(.pdf-view) {
@@ -1026,8 +1217,9 @@ button.trust {
     /* Words stay whole on paper; only a path or a name in code may break, where it must. */
     overflow-wrap: normal;
   }
+  /* A path breaks after a slash (pdf.ts, breakable), never inside a name. */
   .pdf-paper .markdown-body td code {
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
   .pdf-paper .markdown-body pre {
     white-space: pre-wrap;
@@ -1035,8 +1227,17 @@ button.trust {
   }
   .pdf-paper .markdown-body tr,
   .pdf-paper .markdown-body img,
-  .pdf-note {
+  .pdf-note,
+  .pseq-row,
+  .pdf-signature,
+  .pdf-colophon {
     break-inside: avoid;
+  }
+  .pdf-chapter.continues {
+    break-before: auto;
+  }
+  .pdf-opening {
+    break-after: avoid;
   }
   .pdf-paper .markdown-body h2,
   .pdf-paper .markdown-body h3,

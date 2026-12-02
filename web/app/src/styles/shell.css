@@ -710,6 +710,48 @@ kbd {
   height: 11px;
   background: var(--accent);
 }
+/* The large lockup, where the name stands alone: 24px type, and the eight ticks — each 1.5 × 5 under
+   the rule, the head 18 tall, 11 above the rule and 6 below. */
+.brand-lockup.large {
+  padding-bottom: 6px;
+}
+.brand-lockup.large .brand-word {
+  font-size: 24px;
+}
+.brand-lockup.large .brand-rule {
+  margin-top: 7px;
+}
+.brand-lockup.large .brand-head {
+  height: 18px;
+}
+.brand-tick {
+  position: absolute;
+  bottom: 1px;
+  width: 1.5px;
+  height: 5px;
+  background: var(--ink);
+}
+.brand-tick.t0 {
+  left: 0;
+}
+.brand-tick.t1 {
+  left: calc((100% - 1.5px) * 1 / 7);
+}
+.brand-tick.t2 {
+  left: calc((100% - 1.5px) * 2 / 7);
+}
+.brand-tick.t3 {
+  left: calc((100% - 1.5px) * 3 / 7);
+}
+.brand-tick.t4 {
+  left: calc((100% - 1.5px) * 4 / 7);
+}
+.brand-tick.t6 {
+  left: calc((100% - 1.5px) * 6 / 7);
+}
+.brand-tick.t7 {
+  left: calc(100% - 1.5px);
+}
 .crumbs {
   display: flex;
   align-items: center;

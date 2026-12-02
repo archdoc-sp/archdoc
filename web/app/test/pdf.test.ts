@@ -3,7 +3,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { byline, chapters, draftOf, forPaper, isDraft, onPaper, pdfName, stampOf, titleOf } from '../src/pdf.ts'
+import { breakable, byline, chapters, draftOf, forPaper, isDraft, modelsIn, onPaper, openingOf, pagesOf, pdfName, stampOf, titleOf } from '../src/pdf.ts'
 
 const generated = [
   'index.generated.md',
@@ -101,4 +101,47 @@ test("AI's drafts beside the team's chapters are no chapters of their own: not i
   )
   assert.equal(draftOf('11-risks-and-technical-debt.md'), '11-risks-and-technical-debt.draft.generated.md')
   assert.ok(isDraft('04-solution-strategy.draft.generated.md') && !isDraft('05-building-block-view.generated.md'))
+})
+
+test('on paper the model is named once a chapter, not after every sentence it wrote', () => {
+  const md = '| a | *A buyer.* <sup>`model: claude-haiku-5-5`</sup> |\n| b | *A store.* <sup>`model: claude-haiku-5-5`</sup> <sup>`catalog: postgres`</sup> |\n'
+  assert.deepEqual(modelsIn(md), ['claude-haiku-5-5'])
+  const paper = forPaper('# Title\n\n' + md)
+  assert.ok(!paper.includes('model:'), paper)
+  assert.ok(paper.includes('<sup>`catalog: postgres`</sup>'), 'the catalog it came from stays: it is evidence')
+  assert.deepEqual(modelsIn('No AI here.'), [])
+})
+
+test('a path breaks after a slash, never inside a name', () => {
+  assert.equal(breakable('<code>api/src/mail/mail.service.ts:2</code>'), '<code>api/<wbr>src/<wbr>mail/<wbr>mail.service.ts:2</code>')
+  assert.equal(breakable('<code>compose.yaml:36</code>'), '<code>compose.yaml:36</code>')
+  assert.equal(breakable('<code>a / b</code>'), '<code>a / b</code>', 'a slash between words is not a path')
+  assert.ok(onPaper('<p><code>api/src/app.module.ts:1</code></p>', new Set(), (n) => n).includes('api/<wbr>src/<wbr>app.module.ts:1'))
+})
+
+test('a chapter opens by saying who wrote it', () => {
+  const at = (shows: string, state = 'generated') => ({ number: 1, title: 'T', file: 'f', by: 'team', state, shows }) as Parameters<typeof openingOf>[0]
+  assert.equal(openingOf(at('document'), 'shop'), 'From the code · rewritten each time archdoc runs')
+  assert.equal(openingOf(at('questions'), 'shop'), 'Not written yet · the questions it asks of shop, from the code')
+  assert.equal(openingOf(at('theirs', 'may be stale'), 'shop'), 'Written by the team · may be out of date')
+})
+
+test('each chapter names itself at the top of its pages; unwritten ones next to each other share theirs', () => {
+  const list = chapters(
+    generated,
+    [
+      { number: 1, title: 'Introduction and Goals', file: '01-introduction-and-goals.md', state: 'not started' },
+      { number: 2, title: 'Architecture Constraints', file: '02-architecture-constraints.md', state: 'not started' },
+      { number: 4, title: 'Solution Strategy', file: '04-solution-strategy.md', state: 'not started' },
+      { number: 9, title: 'Architecture Decisions', file: '09-architecture-decisions.md', state: 'written' },
+    ],
+    true,
+  )
+  const pages = pagesOf(list)
+  const at = (n: number) => pages.get(list.find((c) => c.number === n)!.file)!
+  assert.deepEqual(at(1), { name: 'pdf-q-1', head: '1–2 · Not written yet', continues: false })
+  assert.deepEqual(at(2), { name: 'pdf-q-1', head: '1–2 · Not written yet', continues: true })
+  assert.deepEqual(at(3), { name: 'pdf-ch-3', head: '3 · Context and scope', continues: false })
+  assert.deepEqual(at(4), { name: 'pdf-q-4', head: '4 · Solution Strategy', continues: false }, 'one alone keeps its own name')
+  assert.equal(at(9).name, 'pdf-ch-9')
 })

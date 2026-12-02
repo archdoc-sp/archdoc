@@ -89,17 +89,26 @@ export function titleOf(markdown: string, fallback: string): string {
   return h || fallback
 }
 
+const modelTag = /\s*<sup>`model: ([^`]+)`<\/sup>/g
+
 /**
  * The Markdown as the PDF prints it: without its own title at the top (the page carries it), without
- * archdoc's stamp (the cover does), and without a diagram's Mermaid source — a folded block on
- * screen, a page of code on paper.
+ * archdoc's stamp (the cover does), without a folded block's Mermaid source — a folded block on
+ * screen, a page of code on paper — and without the model's name after each thing AI wrote: on paper
+ * it is said once, under the chapter's title (modelsIn).
  */
 export function forPaper(markdown: string): string {
   return markdown
     .replace(/^\s*#\s[^\n]*\n?/, '')
     .replace(/<!--[\s\S]*?-->\n?/g, '')
     .replace(/<details>[\s\S]*?<\/details>\n?/g, '')
+    .replace(modelTag, '')
     .replace(/\n{3,}/g, '\n\n')
+}
+
+/** The models whose words a chapter carries, each once, in the order they first appear. */
+export function modelsIn(markdown: string): string[] {
+  return [...new Set([...markdown.matchAll(modelTag)].map((m) => m[1].trim()))]
 }
 
 const relative = (ref: string) => !/^([a-z][a-z0-9+.-]*:|#|\/)/i.test(ref)
@@ -112,7 +121,7 @@ const escapeAttr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;
  * `svg(name)`; any other picture that isn't on the web is named, not left as a broken image.
  */
 export function onPaper(html: string, inPdf: Set<string>, svg: (name: string) => string): string {
-  return html
+  return breakable(html)
     .replace(/<a href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g, (all, ref: string, words: string) => {
       if (!relative(ref)) return all
       const file = decodeURI(ref.split('#')[0])
@@ -124,6 +133,14 @@ export function onPaper(html: string, inPdf: Set<string>, svg: (name: string) =>
       if (/^[A-Za-z0-9_.-]+\.svg$/.test(ref)) return `<img src="${escapeAttr(svg(ref))}" alt="${alt}">`
       return `<span class="pdf-unshown">[picture${alt ? `: ${alt}` : ''} — ${escapeAttr(ref)}, not in this PDF]</span>`
     })
+}
+
+/**
+ * A path in code may break only after a slash: "api/src/payments/payments.service.ts:2" goes over
+ * two lines at a folder, never inside a name. The rest of the text breaks only between words.
+ */
+export function breakable(html: string): string {
+  return html.replace(/<code>([^<]*)<\/code>/g, (_, text: string) => `<code>${text.replace(/\/(?=[^/\s])/g, '/<wbr>')}</code>`)
 }
 
 /** The PDF's file name, as a browser takes it from the page's title: the project, and the commit. */
@@ -146,3 +163,54 @@ export function byline(c: Chapter): string {
       return 'Missing'
   }
 }
+
+/** What a chapter's page says under its title: who wrote it, and how it stays current. */
+export function openingOf(c: Chapter, project: string): string {
+  switch (c.shows) {
+    case 'document':
+      return 'From the code · rewritten each time archdoc runs'
+    case 'theirs':
+      return c.state === 'may be stale' ? 'Written by the team · may be out of date' : 'Written by the team'
+    case 'questions':
+      return `Not written yet · the questions it asks of ${project}, from the code`
+    case 'elsewhere':
+      return 'Written by the team · not in this copy'
+    case 'gone':
+      return 'Missing'
+  }
+}
+
+/**
+ * The page a chapter prints on, and what the top of each of its pages says. A chapter starts a page of
+ * its own and names itself at the top of every page it fills; chapters nobody has written yet are only
+ * their questions, so those next to each other share pages: "8–11 · Not written yet".
+ */
+export interface PaperPage {
+  /** A CSS page name, one per run of pages. */
+  name: string
+  /** The running head: where the reader is. */
+  head: string
+  /** Whether it follows the one before on the same page. */
+  continues: boolean
+}
+
+export function pagesOf(list: Chapter[]): Map<string, PaperPage> {
+  const out = new Map<string, PaperPage>()
+  for (let i = 0; i < list.length; i++) {
+    const c = list[i]
+    if (c.shows !== 'questions') {
+      out.set(c.file, { name: `pdf-ch-${c.number}`, head: `${c.number} · ${c.title}`, continues: false })
+      continue
+    }
+    let j = i
+    while (j + 1 < list.length && list[j + 1].shows === 'questions') j++
+    const run = list.slice(i, j + 1)
+    const head = run.length === 1 ? `${c.number} · ${c.title}` : `${c.number}–${run[run.length - 1].number} · Not written yet`
+    run.forEach((r, k) => out.set(r.file, { name: `pdf-q-${c.number}`, head, continues: k > 0 }))
+    i = j
+  }
+  return out
+}
+
+/** A running line in CSS `content`: quotes and backslashes taken out, so a name cannot end the string. */
+export const cssText = (s: string) => s.replace(/["\\\n\r]/g, '')
