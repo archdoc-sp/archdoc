@@ -107,7 +107,6 @@
   :root:not([data-theme='light']) {
     --page: #101816;
     --panel: #1e2927;
-  --st: #26312f;
     --st: #26312f;
     --surface: #15201e;
     --chip: #15201e;
@@ -122,7 +121,7 @@
     --accent: #c4739b;
     --accent-soft: #3a2230;
     --accent-line: rgba(196, 115, 155, 0.4);
-  --selected: rgba(196, 115, 155, 0.13);
+    --selected: rgba(196, 115, 155, 0.13);
     --on-ink: #15201e;
     --interp: #7fa6c9;
     --interp-ink: #9fbad3;
@@ -142,6 +141,7 @@
 :root[data-theme='dark'] {
   --page: #101816;
   --panel: #1e2927;
+  --st: #26312f;
   --surface: #15201e;
   --chip: #15201e;
   --hover: #26322f;

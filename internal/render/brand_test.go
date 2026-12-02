@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// A downloaded picture keeps its drawing and gains a strip at its foot: the mark, the name, the promise,
+// A downloaded picture keeps its drawing and gains a strip at its foot: the name, the promise,
 // and the commit and day it was read from — the same each time it is asked for.
 func TestADownloadedPictureSaysWhereItCameFrom(t *testing.T) {
 	svg := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" width="400" height="200">` + "\n" +
@@ -18,6 +18,10 @@ func TestADownloadedPictureSaysWhereItCameFrom(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in:\n%s", want, got)
 		}
+	}
+	// The mark stays out of the reader's drawing (docs/brand.md): the strip is words alone.
+	if strings.Contains(got, "<path") || strings.Contains(got, "<g transform") {
+		t.Errorf("the strip draws a mark:\n%s", got)
 	}
 	if !strings.HasSuffix(got, "</svg>\n") || strings.Count(got, "</svg>") != 1 {
 		t.Errorf("the picture's end moved:\n%s", got)
