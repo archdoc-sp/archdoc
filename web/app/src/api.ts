@@ -272,7 +272,16 @@ export interface Layout {
   paths?: { from: string; to: string; curve: Point[]; tip?: Point; label_at?: Point }[] | null
 }
 
+/** A technology's logo, from the overview's catalog: its name, colour and 24×24 path. */
+export interface Logo {
+  title: string
+  hex: string
+  path: string
+}
+
 export interface SceneResponse {
+  /** The logos of the technologies its boxes run, for archdoc's look: each box's, and each drawing. */
+  logos?: { of: Record<string, string[]>; marks: Record<string, Logo> }
   version: number
   /** "context", "container", or "component:<container id>". */
   view: string

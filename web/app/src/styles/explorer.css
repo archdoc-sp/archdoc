@@ -311,7 +311,7 @@
   width: 100%;
   height: 100%;
   box-sizing: border-box;
-  border: 1.5px solid var(--hue);
+  border: 1.2px solid var(--hue);
   background: var(--fill);
   border-radius: var(--radius-box);
   cursor: pointer;
@@ -431,9 +431,10 @@
   align-items: center;
   gap: 10px;
 }
-/* The kind's icon on a tile of its hue, so the kind reads before the name. The tile overhangs the
-   line rather than heightening it: the engine sized the box for the text it draws. */
-.el-head svg {
+/* The kind's icon on a tile of its hue, so the kind reads before the name — where there is no logo of
+   what it runs. The tile overhangs the line rather than heightening it: the engine sized the box for
+   the text it draws. */
+.el-head .el-kind {
   flex: 0 0 16px;
   box-sizing: content-box;
   padding: 4px;
@@ -442,10 +443,24 @@
   background: var(--hue);
   color: #ffffff;
 }
+/* archdoc's look, as the overview draws a box: the logos of what it runs before its name. */
+.el-logos {
+  flex: 0 0 auto;
+  display: inline-flex;
+  gap: 4px;
+  margin: -2px 0;
+}
+.el-logos svg {
+  display: block;
+}
+/* Classic C4's bracketed line, drawn only in Classic C4. */
+.el-c4type {
+  display: none;
+}
 .el-name {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
-  color: var(--canvas-ink);
+  color: var(--tint-ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -519,8 +534,17 @@
   border-radius: 4px;
   pointer-events: none;
 }
+/* archdoc's look: the system's boundary as the overview draws a zone — a quiet fill, a dashed line, its
+   name in words, in the corner the engine left it. */
 .boundary-system {
-  background: var(--boundary-fill);
+  background: #f7f9f8;
+  border: 1.2px dashed #b9c2bf;
+  border-radius: 6px;
+}
+.boundary-system .boundary-label {
+  font: 600 12px var(--font-sans);
+  letter-spacing: 0;
+  text-transform: none;
 }
 .boundary-network {
   background: rgba(255, 255, 255, 0.35);
@@ -542,6 +566,8 @@
   position: absolute;
   left: 12px;
   top: 9px;
+  right: auto;
+  bottom: auto;
   font-family: var(--font-mono);
   font-size: 10.5px;
   letter-spacing: 0.1em;
@@ -550,10 +576,32 @@
   white-space: nowrap;
 }
 
-/* React Flow's own edge colours, set through its variables so its selection rules use ours. */
+.boundary-label.at-tr {
+  left: auto;
+  right: 12px;
+}
+.boundary-label.at-bl {
+  top: auto;
+  bottom: 8px;
+}
+.boundary-label.at-br {
+  top: auto;
+  bottom: 8px;
+  left: auto;
+  right: 12px;
+}
+
+/* React Flow's own edge colours, set through its variables so its selection rules use ours. The
+   arrows are the overview's grey, at right angles in lanes (internal/render/c4grid.go). */
+.explorer-canvas {
+  --route: #6b7775;
+}
+.explorer-canvas.classic {
+  --route: #707070;
+}
 .explorer-canvas .react-flow {
-  --xy-edge-stroke-default: var(--edge);
-  --xy-edge-stroke-width-default: 1.25;
+  --xy-edge-stroke-default: #6b7775;
+  --xy-edge-stroke-width-default: 1.4;
   --xy-edge-stroke-selected-default: var(--canvas-accent);
 }
 .explorer-canvas .react-flow__edge.selected .react-flow__edge-path {
@@ -562,16 +610,19 @@
 .explorer-canvas .react-flow__edge:not(.selected):hover .react-flow__edge-path {
   stroke: var(--canvas-ink);
 }
+/* An arrow's label, as the overview's chip: on its own ground over its line, its words, then how it
+   travels in mono. */
 .route-label {
   position: absolute;
   /* A block, not a row: the marks sit in the text, before its first word, wherever it wraps. */
   display: block;
-  padding: 1px 5px;
+  padding: 2px 6px;
   background: #ffffff;
-  border: 1px solid transparent;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  line-height: 1.25;
+  border: 1px solid #c8cfcd;
+  border-radius: 3px;
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  line-height: 1.3;
   color: var(--canvas-ink);
   /* Wrapped where the engine wraps it (internal/render/layout.go: labelChars), so a label takes the
      room the layout left for it and does not run under a box. */
@@ -586,6 +637,15 @@
 .route-label-interp {
   font-style: italic;
   color: var(--k-slate-ink);
+}
+.route-how {
+  display: inline-block;
+  margin-left: 5px;
+  font: 500 9.5px var(--font-mono);
+  color: var(--canvas-muted);
+}
+.route-words + .route-how::before {
+  content: '';
 }
 /* A scenario played on the parts (app-design-screens §9): the arrows its steps used carry their
    numbers; the current step's is magenta, thicker, and moves along its length; the rest are faint. */
@@ -1512,14 +1572,87 @@ button.part-row-name:hover {
 .c4-key.classic .c4-swatch[data-style='folder'] { background: #85bbf0; border-color: #5d82a8; }
 .c4-key.classic .c4-swatch[data-style='external'] { background: #ffffff; border-color: #8b8b8b; }
 
-/* ——— Classic C4: the same diagram in C4's usual blues, the committed SVGs' palette ——— */
+/* ——— Classic C4: the same diagram as C4's own tools draw it — sober and centred: C4's blues, white
+   text, no icons and no cap, what it is in brackets, a plain dashed boundary, plain labels ——— */
 .explorer-canvas.classic .el {
   --text: #ffffff;
   --tint-ink: #ffffff;
-  border-radius: 8px;
+  border-width: 1px;
+  border-radius: 6px;
+  text-align: center;
 }
 .explorer-canvas.classic .el-cap {
   display: none;
+}
+.explorer-canvas.classic .el-body {
+  padding: 9px 10px;
+}
+.explorer-canvas.classic .el-head {
+  justify-content: center;
+}
+.explorer-canvas.classic .el-logos,
+.explorer-canvas.classic .el-kind,
+.explorer-canvas.classic .el-tech {
+  display: none;
+}
+.explorer-canvas.classic .el-name {
+  font-size: 13px;
+  font-weight: 700;
+}
+.explorer-canvas.classic .el-c4type {
+  display: block;
+  margin-top: 2px;
+  font: 10.5px var(--font-sans);
+  color: var(--text);
+  opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.explorer-canvas.classic .el-desc {
+  justify-content: center;
+  margin-top: 5px;
+  color: var(--text);
+}
+.explorer-canvas.classic .el-desc-interp {
+  color: var(--text);
+}
+.explorer-canvas.classic .el-desc .mark-interpreted {
+  display: none;
+}
+.explorer-canvas.classic .boundary-system {
+  background: transparent;
+  border: 1.2px dashed #4a4a4a;
+  border-radius: 4px;
+}
+.explorer-canvas.classic .boundary-label {
+  font: 600 11.5px var(--font-sans);
+  letter-spacing: 0;
+  text-transform: none;
+  color: #4a4a4a;
+}
+.explorer-canvas.classic .react-flow {
+  --xy-edge-stroke-default: #707070;
+  --xy-edge-stroke-width-default: 1.2;
+}
+.explorer-canvas.classic .route-label {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.92);
+  font-size: 10px;
+  color: #4a4a4a;
+}
+.explorer-canvas.classic .route-how {
+  font: 10px var(--font-sans);
+  color: #4a4a4a;
+}
+.explorer-canvas.classic .route-how::before {
+  content: '[';
+}
+.explorer-canvas.classic .route-label .mark-interpreted {
+  display: none;
+}
+.explorer-canvas.classic .route-how::after {
+  content: ']';
 }
 .explorer-canvas.classic .el[data-style='person'] { --hue: #052e56; --fill: #08427b; }
 .explorer-canvas.classic .el[data-style='system'],

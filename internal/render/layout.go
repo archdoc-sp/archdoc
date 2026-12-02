@@ -24,7 +24,38 @@ import (
 //
 // Deterministic: the same view produces byte-identical input, and Graphviz produces identical
 // output for identical input. AC-7 depends on both halves.
+//
+// A C4 view is placed and routed by archdoc itself, on a grid (c4grid.go), as the overview is; what the
+// grid does not draw — networks inside the boundary, a data-flow's stages, the data views — Graphviz
+// places, and a C4 view's arrows are then routed at right angles (c4route.go).
 func Layout(ctx context.Context, view core.Model, group bool) (core.Layout, error) {
+	if !isData(view) {
+		if l, ok := gridLayout(view, group); ok {
+			l.Version = LayoutVersion
+			return l, nil
+		}
+	}
+	l, err := graphvizLayout(ctx, view, group)
+	if err != nil || isData(view) {
+		return l, err
+	}
+	return orthogonal(ctx, view, l), nil
+}
+
+// isData is a data view — tables and their keys, or a data flow's stages: not C4, drawn as Graphviz draws it.
+func isData(view core.Model) bool {
+	if len(view.Stages) > 0 {
+		return true
+	}
+	for _, n := range view.Nodes {
+		if n.Kind == core.Table {
+			return true
+		}
+	}
+	return false
+}
+
+func graphvizLayout(ctx context.Context, view core.Model, group bool) (core.Layout, error) {
 	graphvizMu.Lock()
 	defer graphvizMu.Unlock()
 	ids := identifiers(view)
@@ -167,7 +198,7 @@ func distance(a float64) float64 {
 // LayoutVersion changes whenever what Layout produces changes. Found the first day: a fix to
 // where boundary labels sit did not show on Immich or Mastodon, because their unchanged
 // architectures reused layouts stored by the old code. Bump this with any such change.
-const LayoutVersion = 13
+const LayoutVersion = 14
 
 // Places reports whether a stored layout has a box for every element of the view, and nothing
 // else: one stored for the same architecture can still be for a different picture of it, when

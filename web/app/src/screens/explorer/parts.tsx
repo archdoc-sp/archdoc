@@ -85,12 +85,27 @@ export function ElementNode({ data, selected }: NodeProps<FlowNode<ElementData>>
       )}
       <div className="el-body">
         <div className="el-head">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
-            <path d={k.icon} />
-          </svg>
+          {/* archdoc's look: the logos of what it runs, as the overview draws them, or the kind's icon.
+              Classic C4 draws neither (styles/explorer.css). */}
+          {data.logos?.length ? (
+            <span className="el-logos" aria-hidden="true">
+              {data.logos.map((m) => (
+                <svg key={m.title} width="16" height="16" viewBox="0 0 24 24">
+                  <title>{m.title}</title>
+                  <path d={m.path} fill={m.hex} />
+                </svg>
+              ))}
+            </span>
+          ) : (
+            <svg className="el-kind" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+              <path d={k.icon} />
+            </svg>
+          )}
           <span className="el-name">{n.name}</span>
         </div>
         {detail && <div className="el-tech">{tech}</div>}
+        {/* Classic C4's line under the name: what it is, and what it runs, in brackets. */}
+        {detail && <div className="el-c4type">[{c4Type(n.kind, n.evidence)}{n.technology ? `: ${n.technology}` : ''}]</div>}
         {detail && (n.used_by || n.uses_many) ? (
           <div className="el-desc" title="It uses, or is used by, most of the others; those arrows are in the inspector, not on the picture">
             <span>
@@ -132,7 +147,7 @@ export function BoundaryNode({ id, data, draggable }: NodeProps<FlowNode<Boundar
   const reshapable = !!reshaping && draggable && !data.stage
   return (
     <div className={`boundary ${data.stage ? 'boundary-stage' : data.system ? 'boundary-system' : 'boundary-network'} ${draggable ? 'boundary-draggable' : ''}`}>
-      <span className="boundary-label">{data.label}</span>
+      <span className={`boundary-label at-${data.corner ?? 'tl'}`}>{data.label}</span>
       {reshapable && (
         <NodeResizer
           lineClassName="boundary-edge"
@@ -153,6 +168,9 @@ export function RoutedEdge({ id, data, selected }: EdgeProps<FlowEdge<RouteData>
   // A scenario's step speaks for the arrow it uses: its numbers, or the current step's words.
   const step = data.step
   const text = step ? step.label : [e.label, e.technology].filter(Boolean).join(' · ')
+  // Its words, and how it travels: a chip in archdoc's look, brackets in Classic C4's.
+  const words = step ? step.label : e.label
+  const how = step ? undefined : e.technology
   return (
     <>
       <BaseEdge
@@ -171,7 +189,8 @@ export function RoutedEdge({ id, data, selected }: EdgeProps<FlowEdge<RouteData>
           >
             {data.delta && <DeltaTag mark={data.delta} inline />}
             {interp && !step && <span className="mark mark-interpreted" />}
-            <span className={interp && !step ? 'route-label-interp' : ''}>{text}</span>
+            {words && <span className={`route-words ${interp && !step ? 'route-label-interp' : ''}`}>{words}</span>}
+            {how && <span className="route-how">{how}</span>}
           </div>
         </EdgeLabelRenderer>
       )}
@@ -228,7 +247,7 @@ export function Markers() {
     <svg className="ad-markers" aria-hidden="true">
       <defs>
         <marker id="ad-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-          <path d="M0 0L8 4L0 8z" fill="var(--edge)" />
+          <path d="M0 0L8 4L0 8z" fill="var(--route, var(--edge))" />
         </marker>
         <marker id="ad-arrow-selected" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
           <path d="M0 0L8 4L0 8z" fill="var(--canvas-accent)" />
@@ -240,3 +259,13 @@ export function Markers() {
 
 export const nodeTypes = { element: ElementNode, boundary: BoundaryNode }
 export const edgeTypes = { routed: RoutedEdge }
+
+/** What a box is in C4's words, for Classic C4's bracketed line. */
+export function c4Type(kind: string, evidence?: string): string {
+  if (kind === 'actor') return 'Person'
+  if (kind === 'external' || evidence === 'referenced') return 'External System'
+  if (kind === 'system') return 'Software System'
+  if (kind === 'component') return 'Component'
+  if (kind === 'module') return 'Folder'
+  return 'Container'
+}

@@ -418,6 +418,8 @@ func (s *Server) scene(w http.ResponseWriter, r *http.Request) {
 		"version": v.ID, "view": name, "model": view, "layout": l,
 		// What the diagram is, and its key (rule 23): the same words its downloads carry.
 		"heading": heading(v.Model, name, view), "key": render.KeyOf(view),
+		// The logos of the technologies its boxes run, for archdoc's look (the overview's catalog).
+		"logos": render.LogosOf(view),
 		// The containers that have a component view, so a container can say it opens and the
 		// component level can offer the others.
 		"components": opens(v.Model, core.Component, v.Model.Components()),

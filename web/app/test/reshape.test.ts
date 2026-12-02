@@ -73,3 +73,19 @@ test('a boundary that holds nothing cannot be reshaped', () => {
   const empty: Layout = { ...tall, boxes: [] }
   assert.equal(reshapeStart(empty, empty, 'app'), undefined)
 })
+
+// archdoc's look draws the logos of what a box runs, as the scene carries them; a boundary's name sits
+// in the corner the engine left it, where no arrow crosses.
+test('a box takes its logos, and a boundary its name’s corner, from the engine', async () => {
+  const { cornerOf, logosOf } = await import('../src/screens/explorer/scene.ts')
+  const ts = { title: 'TypeScript', hex: '#3178C6', path: 'M0 0h24v24H0z' }
+  const sc = { logos: { of: { 'svc:api': ['nestjs', 'typescript'] }, marks: { typescript: ts } } }
+  assert.deepEqual(logosOf(sc, 'svc:api'), [ts], 'a logo the catalog has no drawing for is left out')
+  assert.equal(logosOf(sc, 'svc:web'), undefined)
+  assert.equal(logosOf({}, 'svc:api'), undefined)
+  const rect = { x: 0, y: 0, w: 400, h: 300 }
+  assert.equal(cornerOf({ rect, label_at: { x: 80, y: 16 } }), 'tl')
+  assert.equal(cornerOf({ rect, label_at: { x: 320, y: 16 } }), 'tr')
+  assert.equal(cornerOf({ rect, label_at: { x: 80, y: 288 } }), 'bl')
+  assert.equal(cornerOf({ rect, label_at: { x: 0, y: 0 } }), 'tl', 'a layout stored before corners: the top left, as always')
+})

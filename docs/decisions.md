@@ -2261,3 +2261,18 @@ page's top left (the brand's own picture: a page edge takes text or an image), t
 with the large lockup and credits arc42; the coverage report is the appendix.
 → `screens/DocumentPdf.tsx`, `ui/PaperRuler.tsx`, `ui/lockupFile.ts`, `pdf.ts` (`proofOf`, `marked`, `isCitation`), `styles/page.css`
 
+**2026-12-02 — The C4 diagrams laid out as the overview is: a grid, arrows in lanes; two looks apart**
+The user: with many arrows the C4 diagrams read as spaghetti — most of all a container's components —
+and the overview's organisation should be theirs. Graphviz placed and curved them; on Box Office's api,
+fifteen components and forty-one imports crossed the whole picture. archdoc now places a C4 view itself
+(`c4grid.go`): layers, callers above what they call (a cycle broken where it keeps most arrows down);
+people above the boundary, outside systems below, the parts whose arrows are said on the box in a band at
+the foot; aligned columns, each box near what calls it; arrows at right angles along the channels between
+rows and the gaps between columns, each line on its own track. Where arrows carry no words the arrows
+into one box share their last stretch and one arrowhead; where they do, each keeps its own, with its
+label on it. What the grid does not draw — networks inside the boundary, the data views — Graphviz still
+places, re-routed at right angles (`c4route.go`). The looks: archdoc's takes the overview's — the logos
+of what a box runs, its zone-like boundary, chips on the arrows; Classic C4 is sober — C4's blues,
+centred, the type in brackets, a plain boundary, plain labels.
+→ `internal/render/c4grid.go`, `c4route.go`, `logos.go`, `layout.go` (LayoutVersion 14); app `screens/explorer/parts.tsx`, `scene.ts`, `styles/explorer.css`; tests `c4grid_test.go`
+

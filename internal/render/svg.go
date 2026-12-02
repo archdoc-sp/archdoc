@@ -92,6 +92,14 @@ func drawing(view core.Model, l core.Layout, look Look) string {
 			style = ` font-style="italic"`
 		}
 		top := p.LabelAt.Y - float64(len(lines)-1)*(labelSize+2)/2
+		// The label on its own ground, over the line it names.
+		w := 0.0
+		for _, line := range lines {
+			w = math.Max(w, float64(len([]rune(line)))*labelSize*0.56)
+		}
+		h := float64(len(lines))*(labelSize+2) + 4
+		fmt.Fprintf(&b, `<rect x="%s" y="%s" width="%s" height="%s" rx="2" fill="#ffffff" fill-opacity="0.92"/>`+"\n",
+			num(p.LabelAt.X-w/2-4), num(p.LabelAt.Y-h/2), num(w+8), num(h))
 		for i, line := range lines {
 			fmt.Fprintf(&b, `<text x="%s" y="%s" font-size="%g" fill="#505050" text-anchor="middle" dominant-baseline="middle"%s>%s</text>`+"\n",
 				num(p.LabelAt.X), num(top+float64(i)*(labelSize+2)), labelSize, style, esc(line))

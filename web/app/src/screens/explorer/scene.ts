@@ -3,7 +3,7 @@
 // app draws the same arrangement as the committed SVG (surface-spec §10.1).
 
 import type { Edge as FlowEdge, Node as FlowNode } from '@xyflow/react'
-import type { Change, DiffResponse, Edge, Layout, Node, Point, Rect, SceneResponse } from '../../api'
+import type { Change, DiffResponse, Edge, Layout, Logo, Node, Point, Rect, SceneResponse } from '../../api'
 
 export interface ElementData extends Record<string, unknown> {
   node: Node
@@ -25,6 +25,8 @@ export interface ElementData extends Record<string, unknown> {
   tone?: Tone
   /** Hatched in grey: not read, or read only in part. */
   hatch?: boolean
+  /** The logos of what it runs, for archdoc's look. */
+  logos?: Logo[]
 }
 
 export type Tone = 'ink' | 'muted' | 'interp'
@@ -63,6 +65,8 @@ export interface BoundaryData extends Record<string, unknown> {
   internal: boolean
   /** A column of the data-flow view, not a boundary. */
   stage: boolean
+  /** The corner its name sits in, where the engine found no arrow crossing: "tl", "tr", "bl", "br". */
+  corner: string
 }
 
 export interface RouteData extends Record<string, unknown> {
@@ -154,6 +158,20 @@ export function curvePath(curve: Point[], tip?: Point): string {
 
 export const edgeKey = (e: { from: string; to: string }) => `${e.from}>${e.to}`
 
+/** A box's logos, as the scene carries them. */
+export function logosOf(sc: Pick<SceneResponse, 'logos'>, id: string): Logo[] | undefined {
+  const slugs = sc.logos?.of[id]
+  if (!slugs?.length) return undefined
+  return slugs.map((s) => sc.logos!.marks[s]).filter((m): m is Logo => !!m)
+}
+
+/** Which corner a boundary's name sits in: the one the engine left it, as the point it centred it on. */
+export function cornerOf(g: { rect: Rect; label_at?: Point }): string {
+  const at = g.label_at
+  if (!at || (at.x === 0 && at.y === 0)) return 'tl'
+  return `${at.y > g.rect.y + g.rect.h / 2 ? 'b' : 't'}${at.x > g.rect.x + g.rect.w / 2 ? 'r' : 'l'}`
+}
+
 /**
  * The flow graph for a scene. `focus` dims what is not one hop from the selection; `find` dims
  * what does not match the search; `highlight` dims what a view does not show. Dimming is
@@ -199,7 +217,7 @@ export function toFlow(
       position: { x: g.rect.x, y: g.rect.y },
       width: g.rect.w,
       height: g.rect.h,
-      data: { label: g.label || g.name, system: !!g.system, internal: !!g.internal, stage: !!g.stage } satisfies BoundaryData,
+      data: { label: g.label || g.name, system: !!g.system, internal: !!g.internal, stage: !!g.stage, corner: cornerOf(g) } satisfies BoundaryData,
       selectable: false,
       dragHandle: '.boundary-label',
       style: { pointerEvents: 'none' },
@@ -217,7 +235,7 @@ export function toFlow(
       position: { x: b.rect.x, y: b.rect.y },
       width: b.rect.w,
       height: b.rect.h,
-      data: { node: n, dim: dimNode(n), match: !!found?.lit.has(n.id), placed: opts.placed.has(n.id), isNew: opts.isNew.has(n.id), delta: opts.delta?.nodes.get(n.id), opens: opts.opens?.get(n.id), unresolved: loose.get(n.id), tag: shown?.tags?.get(n.id), tone: shown?.tone, hatch: shown?.hatched?.has(n.id) } satisfies ElementData,
+      data: { node: n, dim: dimNode(n), match: !!found?.lit.has(n.id), placed: opts.placed.has(n.id), isNew: opts.isNew.has(n.id), delta: opts.delta?.nodes.get(n.id), opens: opts.opens?.get(n.id), unresolved: loose.get(n.id), tag: shown?.tags?.get(n.id), tone: shown?.tone, hatch: shown?.hatched?.has(n.id), logos: logosOf(sc, n.id) } satisfies ElementData,
       selected: opts.selected === n.id,
     })
   }
