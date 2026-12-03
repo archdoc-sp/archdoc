@@ -16,8 +16,33 @@ import { EnhanceButton, enhanceEvent } from './Enhance'
 import { copyText } from './copy'
 import { loadedAt, useUpdating } from './updating'
 
-export const themeLabel: Record<Theme, string> = { system: 'Theme: system', light: 'Theme: light', dark: 'Theme: dark' }
-export const themeGlyph: Record<Theme, string> = { system: '◐', light: '○', dark: '●' }
+// The theme button shows the theme in use — a sun, a moon, or a screen for the system's — and says
+// what a click turns it to. Not ◐ ○ ●: ◐ is the interpreted mark, and a filled circle read as either.
+export const themeLabel: Record<Theme, string> = {
+  system: "Theme: your system's · click for light",
+  light: 'Theme: light · click for dark',
+  dark: "Theme: dark · click for your system's",
+}
+
+export function ThemeIcon({ theme }: { theme: Theme }) {
+  return (
+    <svg className="theme-icon" aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+      {theme === 'light' ? (
+        <>
+          <circle cx="8" cy="8" r="3" />
+          <path d="M8 1.5V3M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.06 1.06M11.54 11.54l1.06 1.06M3.4 12.6l1.06-1.06M11.54 4.46l1.06-1.06" />
+        </>
+      ) : theme === 'dark' ? (
+        <path d="M13.5 9.6A5.8 5.8 0 0 1 6.4 2.5a5.8 5.8 0 1 0 7.1 7.1z" />
+      ) : (
+        <>
+          <rect x="1.75" y="2.5" width="12.5" height="8.5" rx="1.2" />
+          <path d="M6 14h4M8 11v3" />
+        </>
+      )}
+    </svg>
+  )
+}
 
 type Menu = 'status' | 'share' | 'more' | 'line' | 'enhance' | null
 
@@ -312,7 +337,7 @@ export function TopBar(props: {
       <EnhanceButton go={go} it={props.it} version={route.v ?? null} open={open === 'enhance'} onToggle={() => toggle('enhance')} onClose={() => setOpen(null)} />
 
       <button className="icon-btn" onClick={props.onTheme} title={themeLabel[props.theme]} aria-label={themeLabel[props.theme]}>
-        {themeGlyph[props.theme]}
+        <ThemeIcon theme={props.theme} />
       </button>
 
       <div className="pop-anchor">
