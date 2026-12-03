@@ -30,6 +30,8 @@ const icons: Partial<Record<Screen, string>> = {
   changes: 'M8 2v4M8 10v4M5 8a3 3 0 106 0 3 3 0 00-6 0',
   plan: 'M2.5 8.5l3.5 3.5 7.5-8',
   reference: 'M3 2.5h8.5v11H3zM5.5 5.5h4M5.5 8h4M5.5 10.5h2.5',
+  // An open book: the chapters archdoc writes, and the team's beside them.
+  docs: 'M8 4.2C6.6 3.2 4.6 2.7 2 2.7v9.8c2.6 0 4.6.5 6 1.5 1.4-1 3.4-1.5 6-1.5V2.7c-2.6 0-4.6.5-6 1.5zM8 4.2V14',
   // A circle with a share of it filled: how much archdoc read, and what it didn't.
   about: 'M8 1.5a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM8 1.5V8h6.5',
   settings: 'M8 5.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5zM8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4',
@@ -94,7 +96,9 @@ export function Nav(props: { summary: Summary; route: Route; go: (r: Partial<Rou
     {
       label: 'In detail',
       entries: [
-        { screen: 'reference', q: 'Every part, route and table' },
+        { screen: 'docs', q: 'The arc42 chapters archdoc writes, and the ones you write beside them' },
+        // Its doors are the entry points and the packages: absent where there are neither.
+        ...(entries || cov?.dependencies ? [{ screen: 'reference' as const, q: 'Every entry point, and what it relies on' }] : []),
         { screen: 'about', q: 'What did archdoc read, what did the AI write, and what wasn’t read?' },
       ],
     },
