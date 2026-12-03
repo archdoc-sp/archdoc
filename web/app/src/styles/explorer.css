@@ -1113,7 +1113,8 @@
   overflow-wrap: anywhere;
 }
 
-/* A table, as the engine sized it: a 28px header band (boxPad + name line), then 13px rows. */
+/* A table, as the engine sized it: a 28px header band (boxPad + name line), then 16px rows — room for
+   each key's badge: PK filled, FK outlined, UQ for unique (internal/render/svg.go tableBox). */
 .el-table {
   padding: 0;
   background: var(--canvas);
@@ -1139,18 +1140,57 @@
 }
 .tbl-col {
   display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  height: 13px;
-  line-height: 13px;
+  align-items: center;
+  gap: 3px;
+  height: 16px;
+  line-height: 16px;
   font-family: var(--font-mono);
   font-size: 9.5px;
   color: var(--canvas-ink);
   white-space: nowrap;
 }
+.tbl-keys {
+  display: inline-flex;
+  gap: 3px;
+  min-width: 37px;
+  flex: none;
+}
+.tbl-badge {
+  display: inline-block;
+  width: 17px;
+  height: 11px;
+  line-height: 10px;
+  border-radius: 2px;
+  border: 0.9px solid var(--k-teal);
+  font-family: var(--font-sans);
+  font-size: 7px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--k-teal);
+  background: var(--canvas);
+  box-sizing: border-box;
+}
+.tbl-badge-pk {
+  background: var(--k-teal);
+  color: var(--canvas);
+}
+.tbl-badge-uq {
+  border-color: var(--canvas-muted);
+  color: var(--canvas-muted);
+}
 .tbl-name {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.tbl-pk .tbl-name {
+  font-weight: 700;
+}
+.tbl-fk:not(.tbl-pk) .tbl-name {
+  color: var(--k-teal-ink);
+}
+.tbl-type {
+  margin-left: auto;
+  padding-left: 6px;
 }
 .tbl-type,
 .tbl-more {

@@ -420,6 +420,8 @@ func (s *Server) scene(w http.ResponseWriter, r *http.Request) {
 		"heading": heading(v.Model, name, view), "key": render.KeyOf(view),
 		// The logos of the technologies its boxes run, for archdoc's look (the overview's catalog).
 		"logos": render.LogosOf(view),
+		// The tables' relationships: each line's kind at both ends, read from the keys (erd.go).
+		"relations": render.RelationsOf(view),
 		// The containers that have a component view, so a container can say it opens and the
 		// component level can offer the others.
 		"components": opens(v.Model, core.Component, v.Model.Components()),

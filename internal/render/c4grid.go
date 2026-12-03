@@ -66,7 +66,21 @@ type gridEdge struct {
 	pts          []core.Point
 }
 
+// gridOpts are the grid's choices a kind of view makes.
+type gridOpts struct {
+	// separate gives each line its own ports at both ends, and its own track out of a box: an
+	// entity-relationship diagram's, whose ends each carry their own kind.
+	separate bool
+	// fill fills the rows in the layers' order, each as wide as a row may be, instead of a row per layer:
+	// a long chain then folds into a few rows, what it starts from above it or in its row, never below.
+	fill bool
+}
+
 func gridPlace(view core.Model, group bool) (core.Layout, bool) {
+	return gridPlaceWith(view, group, gridOpts{})
+}
+
+func gridPlaceWith(view core.Model, group bool, opts gridOpts) (core.Layout, bool) {
 	if len(view.Stages) > 0 || len(view.Nodes) == 0 {
 		return core.Layout{}, false
 	}
@@ -103,7 +117,7 @@ func gridPlace(view core.Model, group bool) (core.Layout, bool) {
 		edges = append(edges, ge)
 	}
 
-	rows := gridRows(order, edges, len(inside) > 0)
+	rows := gridRows(order, edges, len(inside) > 0, opts.fill)
 	placeColumns(rows, edges)
 
 	// Ports: the arrows out of a box spread along its bottom, those into it along its top, each in the
@@ -215,6 +229,9 @@ func gridPlace(view core.Model, group bool) (core.Layout, bool) {
 	keyOf := func(sp span) key {
 		switch sp.which {
 		case 0:
+			if opts.separate {
+				return key{0, sp.edge.chanA, sp.edge.from, sp.edge.e.From + "\x00" + sp.edge.e.To}
+			}
 			return key{0, sp.edge.chanA, sp.edge.from, ""}
 		case 1:
 			return key{1, sp.edge.chanB, sp.edge.to, sp.edge.label}
@@ -416,6 +433,39 @@ func gridPlace(view core.Model, group bool) (core.Layout, bool) {
 			ge.in.x += aside
 		}
 	}
+	// Where each line keeps its own ports, the lines leaving a box spread along its edge too, in the
+	// order of where each goes.
+	if opts.separate {
+		for _, g := range order {
+			for _, ends := range [][]*gridEnd{g.downPorts, g.topPorts} {
+				var outs []*gridEnd
+				for _, e := range ends {
+					if e == e.edge.out {
+						outs = append(outs, e)
+					}
+				}
+				sort.SliceStable(outs, func(i, j int) bool {
+					a, b := outs[i].other, outs[j].other
+					if a.col != b.col {
+						return a.col < b.col
+					}
+					if a.row != b.row {
+						return a.row < b.row
+					}
+					return a.n.ID < b.n.ID
+				})
+				k := float64(len(outs))
+				if k < 2 {
+					continue
+				}
+				use := math.Min(g.w-40, (k-1)*36)
+				for i, e := range outs {
+					e.x = g.x + g.w/2 - use/2 + use*float64(i)/(k-1)
+				}
+			}
+		}
+	}
+
 	// Each saying arriving at a box has a port of its own along the edge, in the order of where its first
 	// arrow comes from; its arrows all arrive there.
 	for _, g := range order {
@@ -633,7 +683,7 @@ func tidy(pts []core.Point) []core.Point {
 // gridRows puts the boxes in layers — callers above what they call — and wraps a layer too wide into
 // rows. People are the first layer when there is a boundary, the systems outside it the last, and the
 // parts everything uses a band above those.
-func gridRows(order []*gridNode, edges []*gridEdge, boundary bool) [][]*gridNode {
+func gridRows(order []*gridNode, edges []*gridEdge, boundary, fill bool) [][]*gridNode {
 	// Layers by the longest path from a box nothing calls. A cycle is broken where it keeps the most
 	// arrows pointing down (Eades, Lin and Smyth's ordering); the arrows against that order are drawn
 	// back up, and do not set the layers.
@@ -732,6 +782,13 @@ func gridRows(order []*gridNode, edges []*gridEdge, boundary bool) [][]*gridNode
 	cellW += gridColGap
 	cellH = cellH/float64(n) + gridRowGap
 	widest := max(3, int(math.Ceil(math.Sqrt(float64(n)*idealAspect*cellH/cellW))))
+	if fill {
+		var all []*gridNode
+		for _, ly := range layers {
+			all = append(all, ly...)
+		}
+		layers = [][]*gridNode{all}
+	}
 	var rows [][]*gridNode
 	for _, ly := range layers {
 		if len(ly) == 0 {

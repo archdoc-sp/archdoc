@@ -30,7 +30,15 @@ func drawing(view core.Model, l core.Layout, look Look) string {
 		num(-margin), num(-margin), num(l.Width+2*margin), num(l.Height+2*margin),
 		num(l.Width+2*margin), num(l.Height+2*margin))
 
-	b.WriteString(`<defs><marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="9.6" markerHeight="9.6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#707070"/></marker></defs>` + "\n")
+	b.WriteString(`<defs><marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="9.6" markerHeight="9.6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#707070"/></marker>` + erdMarkers + `</defs>` + "\n")
+	// The tables: each line's kind at both ends, in crow's-foot notation, in place of an arrowhead.
+	ends := map[[2]string]Relation{}
+	tables := isTables(view)
+	if tables {
+		for _, r := range RelationsOf(view) {
+			ends[[2]string{r.From, r.To}] = r
+		}
+	}
 	fmt.Fprintf(&b, `<rect x="%s" y="%s" width="%s" height="%s" fill="#ffffff"/>`+"\n",
 		num(-margin), num(-margin), num(l.Width+2*margin), num(l.Height+2*margin))
 
@@ -81,7 +89,15 @@ func drawing(view core.Model, l core.Layout, look Look) string {
 			fmt.Fprintf(&d, " L%s,%s", num(p.Tip.X), num(p.Tip.Y))
 		}
 		e, ok := edgeOf(view, p.From, p.To)
-		fmt.Fprintf(&b, `<path d="%s" fill="none" stroke="#707070" stroke-width="%s" marker-end="url(#arrow)"/>`+"\n", d.String(), num(strokeWidth(e)))
+		markers := ` marker-end="url(#arrow)"`
+		if tables {
+			// The route runs from the table pointed at to the one holding the key.
+			markers = ""
+			if r := ends[[2]string{p.From, p.To}]; r.ToEnd != "" {
+				markers = fmt.Sprintf(` marker-start="url(#erd-%s)" marker-end="url(#erd-%s)"`, r.ToEnd, r.FromEnd)
+			}
+		}
+		fmt.Fprintf(&b, `<path d="%s" fill="none" stroke="#707070" stroke-width="%s"%s/>`+"\n", d.String(), num(strokeWidth(e)), markers)
 
 		if p.LabelAt == nil || !ok {
 			continue
@@ -118,52 +134,85 @@ func drawing(view core.Model, l core.Layout, look Look) string {
 	return b.String()
 }
 
-// tableBox draws a table: its name in a header band, then a line per column — the name, its
-// type, and marks for a primary key (PK), a foreign key (FK) and a nullable column (?).
+// tableBox draws a table: its name in a header band, then a row per column — a badge for its key (PK
+// filled, FK outlined, UQ for unique), its name (bold for the primary key, a ? where it may be empty),
+// and its type, with the table a foreign key points at.
 func tableBox(n core.Node, r core.Rect) string {
+	const teal, tealInk, ink, muted = "#1e6b66", "#0e4643", "#15201e", "#6d7a77"
 	var b strings.Builder
 	fmt.Fprintf(&b, `<g id="%s">`+"\n", esc(n.ID))
-	fmt.Fprintf(&b, `<rect x="%s" y="%s" width="%s" height="%s" rx="4" fill="#ffffff" stroke="#5d82a8" stroke-width="1.2"/>`+"\n",
-		num(r.X), num(r.Y), num(r.W), num(r.H))
+	fmt.Fprintf(&b, `<rect x="%s" y="%s" width="%s" height="%s" rx="3" fill="#ffffff" stroke="%s" stroke-width="1.2"/>`+"\n",
+		num(r.X), num(r.Y), num(r.W), num(r.H), teal)
 	head := boxPad + nameLine + 2
-	fmt.Fprintf(&b, `<path d="M%s,%s h%s v%s h%s z" fill="#dbe7f3"/>`+"\n", num(r.X+0.6), num(r.Y+0.6), num(r.W-1.2), num(head), num(-(r.W - 1.2)))
-	fmt.Fprintf(&b, `<text x="%s" y="%s" font-size="12.5" font-weight="bold" fill="#0b2a4a">%s</text>`+"\n",
-		num(r.X+boxPad), num(r.Y+boxPad+nameLine-4), esc(n.Name))
+	fmt.Fprintf(&b, `<path d="M%s,%s h%s v%s h%s z" fill="#d7ece8"/>`+"\n", num(r.X+0.6), num(r.Y+0.6), num(r.W-1.2), num(head), num(-(r.W - 1.2)))
+	fmt.Fprintf(&b, `<rect x="%s" y="%s" width="%s" height="3" fill="%s"/>`+"\n", num(r.X), num(r.Y), num(r.W), teal)
+	fmt.Fprintf(&b, `<text x="%s" y="%s" font-size="12.5" font-weight="bold" fill="%s">%s</text>`+"\n",
+		num(r.X+boxPad), num(r.Y+boxPad+nameLine-4), tealInk, esc(n.Name))
 	y := r.Y + head + 4
 	for i, c := range n.Columns {
 		if i == tableRows && len(n.Columns) > tableRows+1 {
-			y += textLine
-			fmt.Fprintf(&b, `<text x="%s" y="%s" font-size="10" fill="#6d7a77">… %d more</text>`+"\n",
-				num(r.X+boxPad), num(y-2), len(n.Columns)-tableRows)
+			fmt.Fprintf(&b, `<text x="%s" y="%s" font-size="10" fill="%s">… %d more</text>`+"\n",
+				num(r.X+boxPad), num(y+tableLine-4), muted, len(n.Columns)-tableRows)
 			break
 		}
-		y += textLine
-		mark := ""
-		switch {
-		case c.Primary && c.References != "":
-			mark = "PK FK"
-		case c.Primary:
-			mark = "PK"
-		case c.References != "":
-			mark = "FK"
+		mid := y + tableLine/2
+		x := r.X + boxPad
+		badge := func(text string, filled bool, colour string) {
+			w := 17.0
+			if filled {
+				fmt.Fprintf(&b, `<rect x="%s" y="%s" width="%s" height="11" rx="2" fill="%s"/>`, num(x), num(mid-5.5), num(w), colour)
+				fmt.Fprintf(&b, `<text x="%s" y="%s" font-size="7" font-weight="bold" fill="#ffffff" text-anchor="middle" dominant-baseline="middle">%s</text>`+"\n", num(x+w/2), num(mid+0.5), text)
+			} else {
+				fmt.Fprintf(&b, `<rect x="%s" y="%s" width="%s" height="11" rx="2" fill="#ffffff" stroke="%s" stroke-width="0.9"/>`, num(x+0.45), num(mid-5.05), num(w-0.9), colour)
+				fmt.Fprintf(&b, `<text x="%s" y="%s" font-size="7" font-weight="bold" fill="%s" text-anchor="middle" dominant-baseline="middle">%s</text>`+"\n", num(x+w/2), num(mid+0.5), colour, text)
+			}
+			x += w + 3
+		}
+		if c.Primary {
+			badge("PK", true, teal)
+		}
+		if c.References != "" {
+			badge("FK", false, teal)
+		}
+		if c.Unique && !c.Primary {
+			badge("UQ", false, muted)
+		}
+		nameX := math.Max(x, r.X+boxPad+40)
+		weight, colour := "", ink
+		if c.Primary {
+			weight = ` font-weight="bold"`
+		}
+		if c.References != "" && !c.Primary {
+			colour = tealInk
 		}
 		name := c.Name
 		if c.Nullable {
 			name += "?"
 		}
-		fmt.Fprintf(&b, `<text x="%s" y="%s" font-size="10" fill="#15201e" font-family="Menlo, monospace">%s</text>`+"\n",
-			num(r.X+boxPad), num(y-2), esc(name))
-		right := strings.TrimSpace(mark + " " + clip(c.Type, 14))
-		fmt.Fprintf(&b, `<text x="%s" y="%s" font-size="9.5" fill="#6d7a77" text-anchor="end" font-family="Menlo, monospace">%s</text>`+"\n",
-			num(r.X+r.W-boxPad), num(y-2), esc(right))
+		right := clip(c.Type, 14)
+		if c.References != "" {
+			to := c.References[strings.LastIndexAny(c.References, ":/")+1:]
+			right = strings.TrimSpace(right + " → " + to)
+		}
+		// The name and the type share the row, a gap between them: the type gives way first, then the name.
+		room := int((r.X + r.W - boxPad - nameX - 10) / 6.0)
+		if n, t := len([]rune(name)), len([]rune(right)); n+t > room {
+			right = clip(right, max(8, room-n))
+			name = clip(name, room-len([]rune(right)))
+		}
+		fmt.Fprintf(&b, `<text x="%s" y="%s" font-size="10" fill="%s"%s font-family="Menlo, monospace" dominant-baseline="middle">%s</text>`+"\n",
+			num(nameX), num(mid), colour, weight, esc(name))
+		fmt.Fprintf(&b, `<text x="%s" y="%s" font-size="9.5" fill="%s" text-anchor="end" font-family="Menlo, monospace" dominant-baseline="middle">%s</text>`+"\n",
+			num(r.X+r.W-boxPad), num(mid), muted, esc(right))
+		y += tableLine
 	}
 	b.WriteString("</g>\n")
 	return b.String()
 }
 
 func clip(s string, n int) string {
-	if len(s) > n {
-		return s[:n-1] + "…"
+	if r := []rune(s); len(r) > n && n > 0 {
+		return string(r[:n-1]) + "…"
 	}
 	return s
 }

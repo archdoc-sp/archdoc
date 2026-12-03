@@ -289,6 +289,7 @@ func javaColumns(c core.Class, classes map[string]core.Class, byClass map[string
 			if d.Options["mappedBy"] != "" {
 				continue // the other side owns the key
 			}
+			col.Unique = d.Name == "OneToOne" // one row each side: its key is unique
 			col.Name, col.References = f.Name+"_id", byClass[d.Target]
 			if j, ok := decorated(f, "JoinColumn"); ok && j.Options["name"] != "" {
 				col.Name = j.Options["name"]
@@ -296,6 +297,9 @@ func javaColumns(c core.Class, classes map[string]core.Class, byClass map[string
 		}
 		if d, ok := decorated(f, "Column"); ok && d.Options["name"] != "" {
 			col.Name = d.Options["name"]
+		}
+		if d, ok := decorated(f, "Column", "JoinColumn"); ok && d.Options["unique"] == "true" {
+			col.Unique = true
 		}
 		_, id := decorated(f, "Id", "EmbeddedId")
 		col.Primary = id

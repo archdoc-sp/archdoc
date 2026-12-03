@@ -356,7 +356,7 @@ func structureView(m core.Model, id string) View {
 
 // dataView is one container's tables, drawn inside a boundary that names where they are stored.
 func dataView(m core.Model, id string) View {
-	view := unlabelled(m.Data(id)) // an arrow between tables is a foreign key; the box says which column
+	view := keyed(m.Data(id)) // a line between tables is a foreign key, labelled with its column (erd.go)
 	view.Boundary = view.Name + " — tables its code declares"
 	if c, ok := m.Node(id); ok && c.Kind == core.Datastore {
 		// Tables several programs' code declares together, kept in the database they share.

@@ -2288,3 +2288,15 @@ label; each different saying keeps its own. On six test subjects' 44 C4 views, n
 one line but out of one box or into one, and every arrowhead is on its target.
 → `internal/render/c4side.go`, `c4grid.go` (LayoutVersion 16); tests `c4grid_test.go`
 
+
+**2026-12-02 — The Data view as an entity-relationship diagram**
+The user: the Data view's boxes needed better organisation, the kind of each relationship, and a mark
+for primary and foreign keys. The tables go on the grid, each table a key points at above the tables
+pointing at it; a long chain of keys (Box Office's organisers to check-ins) folds into rows in that
+order — never below what it points at — when that comes nearer a page's shape. Each line carries its
+columns' names and crow's-foot ends read from the keys alone: exactly one, or zero or one where the key
+may be null, at the table pointed at; zero or many, or zero or one where the key is unique or is its
+table's one primary key, at the table holding it. A relation an ORM declares without a column says no
+kind. Columns gain `unique` (SQL, TypeORM, SQLAlchemy, JPA; record format 6), and each row a PK, FK or
+UQ badge. The key lists only the ends and badges a diagram uses.
+→ `internal/render/erd.go`, `svg.go`, `c4grid.go` (LayoutVersion 17); `web/app` explorer; tests `erd_test.go`, `test/erd.test.ts`

@@ -1098,3 +1098,29 @@ func TestCSharpReader(t *testing.T) {
 		t.Errorf("appsettings hosts %+v", hosts)
 	}
 }
+
+// A unique column is read three ways: inline, as a constraint on one column, and as a unique index of
+// its own — and a constraint over several columns makes none of them unique alone. A unique foreign key
+// is what makes a relationship one-to-one.
+func TestSQLUniqueColumns(t *testing.T) {
+	root := tree(t, map[string]string{
+		"api/go.mod": "module api\n",
+		"api/migrations/001.sql": "CREATE TABLE orders (id uuid PRIMARY KEY, code text UNIQUE, a int, b int, UNIQUE (a, b));\n" +
+			"CREATE TABLE refunds (id uuid PRIMARY KEY, order_id uuid NOT NULL, email text, CONSTRAINT one_each UNIQUE (order_id));\n" +
+			"CREATE UNIQUE INDEX refunds_email ON refunds (email);\n",
+	})
+	src, _ := Read(root, core.App{Name: "api", Dir: "api", Language: "Go"}, nil)
+	unique := map[string]bool{}
+	for _, f := range src.Schemas {
+		for _, c := range f.Classes {
+			for _, fd := range c.Fields {
+				unique[c.Name+"."+fd.Name] = fd.Decorators[0].Options["unique"] == "true"
+			}
+		}
+	}
+	for col, want := range map[string]bool{"orders.code": true, "orders.a": false, "orders.b": false, "refunds.order_id": true, "refunds.email": true, "refunds.id": false} {
+		if unique[col] != want {
+			t.Errorf("%s unique %v, want %v", col, unique[col], want)
+		}
+	}
+}

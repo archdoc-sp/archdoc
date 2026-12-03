@@ -153,13 +153,13 @@ func sidePlace(view core.Model, group bool) (core.Layout, bool) {
 
 	// Ports on each outside system's left edge, spread in the order of their callers, top to bottom.
 	type side2 struct {
-		e        core.Edge
-		from     core.Rect
-		py, sy   float64 // the port on the outside system, the exit on the caller
-		direct   bool
-		track    int
-		lw, lh   float64
-		text     string
+		e      core.Edge
+		from   core.Rect
+		py, sy float64 // the port on the outside system, the exit on the caller
+		direct bool
+		track  int
+		lw, lh float64
+		text   string
 	}
 	var arrows []*side2
 	y := gridMargin

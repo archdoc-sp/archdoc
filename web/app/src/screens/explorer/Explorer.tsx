@@ -13,7 +13,7 @@ import { kindStyle } from '../../ui/kinds'
 import { Inspector } from '../Inspector'
 import { Gone } from '../Gone'
 import { Legend } from './Legend'
-import { Ghosts, Markers, ReshapeContext, edgeTypes, nodeTypes } from './parts'
+import { ErdEnd, Ghosts, Markers, ReshapeContext, edgeTypes, nodeTypes } from './parts'
 import type { Reshaping } from './parts'
 import type { Delta, Draft, ElementData, Reshape } from './scene'
 import { arrangeDraft, findParts, membersOf, reshape, reshapeStart, toDelta, toFlow } from './scene'
@@ -1106,6 +1106,13 @@ function Heading(props: { scene: SceneResponse; look: Look }) {
                 <path d="M1 5H20" stroke="#707070" strokeWidth="1.3" />
                 <path d="M19 1.5L25 5L19 8.5z" fill="#707070" />
               </svg>
+            ) : k.style.startsWith('erd-') && k.style !== 'erd-key' ? (
+              <svg width="30" height="12" viewBox="-8 0 30 12" aria-hidden="true">
+                <path d="M-8 6H0" stroke="#707070" strokeWidth="1.3" />
+                <ErdEnd end={k.style.slice(4)} colour="#707070" fill="none" />
+              </svg>
+            ) : k.style === 'erd-key' ? (
+              <span className="tbl-badge tbl-badge-pk">PK</span>
             ) : k.style === 'italic' ? (
               <em className="c4-italic">Aa</em>
             ) : (

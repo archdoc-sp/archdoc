@@ -33,14 +33,15 @@ import (
 // or returned where it stops early (format 2); and the evidence an explanation reads (format 3): the
 // README's paragraphs, the documents' titles and openings, tests' names, the words pages show, doc
 // comments — each bounded to MaxExcerpt characters; the chains the entry points make by how data
-// moves (format 4); and the port each relationship reaches its target on, the proxy it leaves
-// through, and a person's tag on a part (format 5). No file's contents, and no function's body.
+// moves (format 4); the port each relationship reaches its target on, the proxy it leaves
+// through, and a person's tag on a part (format 5); and whether a column is unique (format 6), which
+// makes a foreign key one-to-one. No file's contents, and no function's body.
 
 // RecordFormat is the shape of a record this archdoc writes. It changes whenever the model's JSON
 // does (TestModelShapeIsPinned); MinRecordFormat is the oldest this archdoc still reads. A change
 // that only adds fields keeps the minimum; one that renames or removes raises it.
 const (
-	RecordFormat    = 5
+	RecordFormat    = 6
 	MinRecordFormat = 1
 )
 

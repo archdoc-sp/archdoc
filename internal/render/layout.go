@@ -29,6 +29,13 @@ import (
 // grid does not draw — networks inside the boundary, a data-flow's stages, the data views — Graphviz
 // places, and a C4 view's arrows are then routed at right angles (c4route.go).
 func Layout(ctx context.Context, view core.Model, group bool) (core.Layout, error) {
+	// The tables: an entity-relationship diagram on the grid, what a key points at above (erd.go).
+	if isTables(view) {
+		if l, ok := dataGrid(view, group); ok {
+			l.Version = LayoutVersion
+			return l, nil
+		}
+	}
 	if !isData(view) {
 		if l, ok := gridLayout(view, group); ok {
 			l.Version = LayoutVersion
@@ -198,7 +205,7 @@ func distance(a float64) float64 {
 // LayoutVersion changes whenever what Layout produces changes. Found the first day: a fix to
 // where boundary labels sit did not show on Immich or Mastodon, because their unchanged
 // architectures reused layouts stored by the old code. Bump this with any such change.
-const LayoutVersion = 16
+const LayoutVersion = 17
 
 // Places reports whether a stored layout has a box for every element of the view, and nothing
 // else: one stored for the same architecture can still be for a different picture of it, when
@@ -256,8 +263,9 @@ func sharedLine(n core.Node) string {
 
 // A table is drawn with its columns, one line each, up to tableRows; the rest are counted.
 const (
-	tableWidth = 236.0
+	tableWidth = 252.0
 	tableRows  = 14
+	tableLine  = 16.0 // a column's row: room for its key's badge
 )
 
 func boxWidthOf(n core.Node) float64 {
@@ -278,7 +286,7 @@ func tableLines(n core.Node) int {
 
 func boxHeight(n core.Node) float64 {
 	if n.Kind == core.Table {
-		return boxPad*2 + nameLine + 6 + float64(tableLines(n))*textLine
+		return boxPad*2 + nameLine + 6 + float64(tableLines(n))*tableLine
 	}
 	_, _, desc := boxLines(n)
 	h := boxPad*2 + nameLine + textLine
