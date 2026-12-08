@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="archdoc">
+  <style>.t{fill:#A31F62}.m{stroke:#FBFCFC}@media (prefers-color-scheme:dark){.t{fill:#C4739B}.m{stroke:#15201E}}</style>
+  <rect class="t" width="32" height="32" rx="3"/>
+  <g class="m" fill="none" stroke-width="2.6" stroke-linecap="butt"><path d="M5 14h22"/><path d="M11 7.5v15"/><path d="M21 14v5"/></g>
+</svg>

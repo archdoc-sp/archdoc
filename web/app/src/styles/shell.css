@@ -1,0 +1,1829 @@
+/* The frame every screen sits in: top bar, left navigation, main column (surface-spec §4.1). */
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+.shell {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--t-body);
+}
+
+.boot {
+  padding: 24px;
+}
+
+kbd {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius);
+  opacity: 0.7;
+}
+
+/* ——— top bar ——— */
+
+.topbar {
+  flex: 0 0 50px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--rule);
+  min-width: 0;
+}
+.topbar-spacer {
+  flex: 1;
+}
+.topbar-menu {
+  display: none;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 15px;
+  padding: 6px 8px;
+  cursor: pointer;
+}
+
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  font: 600 12.5px var(--font-sans);
+  cursor: pointer;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+.btn-ink {
+  background: var(--ink);
+  color: var(--on-ink);
+  border: 1px solid var(--ink);
+}
+.btn-ink:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.btn-outline {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  font-weight: 400;
+}
+.btn-outline:hover {
+  border-color: var(--accent);
+}
+
+.icon-btn {
+  width: 30px;
+  height: 28px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--chip);
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 13px;
+  flex: 0 0 auto;
+}
+
+
+/* ——— body ——— */
+
+.shell-body {
+  flex: 1 1 auto;
+  display: flex;
+  min-height: 0;
+  position: relative;
+}
+
+/* Copy link, and the message that says what was copied. */
+.copy-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 80;
+  max-width: calc(100vw - 32px);
+  padding: 9px 14px;
+  background: var(--ink);
+  color: var(--on-ink);
+  font: 400 13px var(--font-sans);
+  box-shadow: 0 12px 28px -14px rgba(21, 32, 30, 0.6);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 700px) {
+  .copy-link-text {
+    display: none;
+  }
+}
+
+/* The side menu (platform-surface §17.3): single words with an icon each, in four groups. */
+.nav {
+  flex: 0 0 176px;
+  width: 176px;
+  background: var(--panel);
+  border-right: 1px solid var(--rule);
+  overflow: hidden auto;
+  padding: 10px 0;
+  display: flex;
+  flex-direction: column;
+}
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  height: 34px;
+  flex: 0 0 auto;
+  border: 0;
+  border-left: 2px solid transparent;
+  background: none;
+  text-align: left;
+  color: var(--muted);
+  font: 400 13.5px var(--font-sans);
+  padding: 0 16px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.nav-item:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.nav-item.active {
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--hover);
+  border-left-color: var(--accent);
+}
+.nav-icon {
+  flex: 0 0 16px;
+  width: 16px;
+  text-align: center;
+}
+.nav-header {
+  padding: 14px 18px 5px;
+  font-weight: 600;
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.nav-sep {
+  display: none;
+  height: 1px;
+  background: var(--rule);
+  margin: 8px 12px;
+}
+.nav-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nav-fill {
+  flex: 1 1 auto;
+}
+.nav-toggle {
+  height: 32px;
+  font-size: 12px;
+}
+.nav-toggle .nav-icon {
+  font-family: var(--font-mono);
+}
+
+/* Narrowed: the icons alone; the groups' names become separators. */
+.nav.narrow {
+  flex-basis: 52px;
+  width: 52px;
+}
+.nav.narrow .nav-label,
+.nav.narrow .nav-header {
+  display: none;
+}
+.nav.narrow .nav-sep {
+  display: block;
+}
+.nav-scrim {
+  display: none;
+}
+
+.shell-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: auto;
+  background: var(--surface);
+}
+.shell-main.page {
+  /* Named, so what must sit flush with the page's edge — the tour's strip — can undo them. */
+  --page-top: 30px;
+  --page-side: 36px;
+  padding: var(--page-top) var(--page-side) 56px;
+}
+.shell-main.full {
+  overflow: hidden;
+}
+
+/* Narrow: the navigation becomes a drawer (surface-spec §4.1). */
+@media (max-width: 1100px) {
+  .topbar-menu {
+    display: block;
+  }
+  .nav {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 40;
+    transform: translateX(-100%);
+    transition: transform 0.15s ease;
+    box-shadow: none;
+  }
+  .nav.open {
+    transform: none;
+    box-shadow: 0 20px 40px -20px rgba(21, 32, 30, 0.5);
+  }
+  /* As a drawer the menu is always wide: there is room, and nothing beside it to make room for. */
+  .nav.narrow {
+    flex-basis: 176px;
+    width: 176px;
+  }
+  .nav.narrow .nav-label {
+    display: block;
+  }
+  .nav.narrow .nav-header {
+    display: block;
+  }
+  .nav.narrow .nav-sep,
+  .nav-toggle {
+    display: none;
+  }
+  .nav-scrim {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    background: rgba(21, 32, 30, 0.16);
+  }
+  .shell-main.page {
+    --page-top: 20px;
+    --page-side: 16px;
+    padding: var(--page-top) var(--page-side) 48px;
+  }
+}
+
+@media (max-width: 640px) {
+  .topbar {
+    gap: 8px;
+    padding: 0 8px;
+  }
+  .btn kbd,
+  .btn-text,
+  .crumb-step:not(:last-child),
+  .crumb-sep,
+  .status-anchor {
+    display: none;
+  }
+  /* The branch stays — which one you are reading matters — named short. */
+  .line-kind {
+    display: none;
+  }
+  .line-pill .status-text {
+    max-width: 72px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* On a phone the bar says the page (App.dc.html, Width · Phone): the status moves out of it, and ⋯ still says which version. */
+  .crumbs {
+    flex: 1 1 auto;
+  }
+  .crumb-step:last-child,
+  .crumb-step:last-child .crumb {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .topbar-spacer {
+    flex: 0 0 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav {
+    transition: none;
+  }
+}
+
+@media print {
+  .topbar,
+  .nav,
+  .nav-scrim {
+    display: none;
+  }
+  .shell,
+  .shell-main {
+    height: auto;
+    overflow: visible;
+    background: #fff;
+  }
+}
+
+/* ——— search box, palette, shortcuts ——— */
+
+.topbar-spacer {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+.search-box {
+  flex: 1 1 auto;
+  max-width: 380px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--muted);
+  font: 12.5px var(--font-sans);
+  cursor: pointer;
+}
+.search-box:hover {
+  border-color: var(--ink);
+}
+.search-text {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 760px) {
+  .search-text,
+  .search-box kbd {
+    display: none;
+  }
+  .search-box {
+    flex: 0 0 auto;
+  }
+}
+
+.palette-scrim {
+  align-items: flex-start;
+  padding-top: 72px;
+}
+.palette {
+  width: min(680px, 100%);
+  max-height: calc(100vh - 110px);
+  display: flex;
+  flex-direction: column;
+  background: var(--chip);
+  border: 1px solid var(--ink);
+  box-shadow: var(--shadow-dialog);
+  color: var(--ink);
+}
+.palette-input {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--muted);
+}
+.palette-input input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: 15px var(--font-sans);
+  color: var(--ink);
+}
+.palette-try {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--hair);
+  font-size: 12px;
+  color: var(--muted);
+}
+/* On the website, which branch, tag or commit is shown — beside the version it is at. */
+.line-anchor {
+  flex: 0 0 auto;
+}
+.line-kind {
+  font: 11px var(--font-mono);
+  color: var(--muted);
+}
+.line-pop {
+  left: 0;
+  right: auto;
+  width: 320px;
+}
+.line-pop .pop-q {
+  padding: 8px 16px 4px;
+}
+.line-note {
+  margin: 6px 16px 4px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.line-note em {
+  font-style: normal;
+  font-family: var(--font-mono);
+  color: var(--ink);
+}
+
+/* Where AI can be asked: said in the search box and in the palette, with the interpreted mark. */
+.search-ai {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 5px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  font: 10.5px var(--font-mono);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.search-ai .mark-interpreted,
+.palette-ai .mark-interpreted {
+  border-color: var(--k-slate);
+}
+.palette-ai {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--hair);
+  font-size: 12px;
+  color: var(--muted);
+}
+.palette-ai button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.palette-try button {
+  padding: 2px 7px;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  font: 11px var(--font-mono);
+  color: var(--ink);
+  cursor: pointer;
+}
+.palette-file {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--hair);
+  background: var(--surface);
+}
+.palette-file .mono {
+  margin-top: 5px;
+  font-size: 12.5px;
+}
+.palette-file-proves {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.palette-results {
+  overflow: auto;
+  padding: 4px 0 8px;
+}
+.palette-group {
+  padding: 10px 14px 4px;
+}
+.palette-row {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 7px 14px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.palette-row.on {
+  background: var(--hover);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.palette-mark {
+  display: flex;
+  justify-content: center;
+}
+.palette-text {
+  min-width: 0;
+}
+.palette-title {
+  display: block;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.palette-meta {
+  display: block;
+  margin-top: 1px;
+  font: 10.5px var(--font-mono);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.palette-cite {
+  font: 10.5px var(--font-mono);
+  color: var(--accent);
+  white-space: nowrap;
+}
+.palette-none {
+  padding: 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.palette-foot {
+  display: flex;
+  gap: 16px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--hair);
+  font: 10.5px var(--font-mono);
+  color: var(--muted);
+}
+
+.dialog.shortcuts {
+  width: min(640px, 100%);
+}
+.shortcuts-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.shortcuts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 6px 28px;
+  margin-top: 14px;
+}
+.shortcuts-group {
+  font: 16px var(--font-serif);
+  margin: 6px 0;
+}
+.shortcut {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--hair);
+  font-size: 12.5px;
+}
+.shortcut-keys {
+  display: flex;
+  gap: 4px;
+}
+.shortcut-keys kbd {
+  opacity: 1;
+  border-bottom-width: 2px;
+  padding: 0 6px;
+}
+
+
+
+/* ——— the shortcuts button, last in the top bar ——— */
+.keys-btn {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.keys-btn:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+/* ——— the main column, with the Ask slot docked at its foot ——— */
+.main-col {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.main-col > .shell-main {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+/* The top bar (platform-surface §4.3; App.dc.html): the mark, where you are, whether it is current. */
+/* The header lockup (docs/brand.md; Nav F), then a thin divider before where you are. One rule for every
+   bar: the app's, the website's and the account pages'. The element is the button or link that goes
+   home; .brand-lockup inside it is the drawing. */
+.brand-mark {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-decoration: none;
+  padding: 0;
+  margin-right: 0;
+  cursor: pointer;
+}
+.brand-mark::after {
+  content: '';
+  width: 1px;
+  height: 20px;
+  background: var(--rule);
+}
+/* The ring goes round the lockup, not the divider beside it. */
+.brand-mark:focus-visible {
+  outline: none;
+}
+.brand-mark:focus-visible .brand-lockup {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+/* The wordmark in mono 500 at 17, never spaced; under it a 1px rule its width, at 85%; on the rule the
+   head, 11 tall, crossing it at the sixth of eight places. --ink and --accent turn for dark already. */
+.brand-lockup {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  padding-bottom: 5px;
+}
+.brand-word {
+  font: 500 17px/1 var(--font-mono);
+  color: var(--ink);
+  letter-spacing: 0;
+}
+.brand-rule {
+  height: 1px;
+  margin-top: 5px;
+  background: var(--ink);
+  opacity: 0.85;
+}
+.brand-head {
+  position: absolute;
+  bottom: 0;
+  left: calc((100% - 1.5px) * 5 / 7);
+  width: 1.5px;
+  height: 11px;
+  background: var(--accent);
+}
+/* The large lockup, where the name stands alone: 24px type, and the eight ticks — each 1.5 × 5 under
+   the rule, the head 18 tall, 11 above the rule and 6 below. */
+.brand-lockup.large {
+  padding-bottom: 6px;
+}
+.brand-lockup.large .brand-word {
+  font-size: 24px;
+}
+.brand-lockup.large .brand-rule {
+  margin-top: 7px;
+}
+.brand-lockup.large .brand-head {
+  height: 18px;
+}
+.brand-tick {
+  position: absolute;
+  bottom: 1px;
+  width: 1.5px;
+  height: 5px;
+  background: var(--ink);
+}
+.brand-tick.t0 {
+  left: 0;
+}
+.brand-tick.t1 {
+  left: calc((100% - 1.5px) * 1 / 7);
+}
+.brand-tick.t2 {
+  left: calc((100% - 1.5px) * 2 / 7);
+}
+.brand-tick.t3 {
+  left: calc((100% - 1.5px) * 3 / 7);
+}
+.brand-tick.t4 {
+  left: calc((100% - 1.5px) * 4 / 7);
+}
+.brand-tick.t6 {
+  left: calc((100% - 1.5px) * 6 / 7);
+}
+.brand-tick.t7 {
+  left: calc(100% - 1.5px);
+}
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.crumb-step {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.crumb-sep {
+  color: var(--faint);
+  font-size: 13px;
+  padding: 0 2px;
+}
+.crumb {
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 400 13px var(--font-sans);
+  padding: 4px 6px;
+  border-radius: var(--radius);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.crumb.mono {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+button.crumb:hover {
+  background: var(--hover);
+}
+.crumb.current {
+  font-weight: 600;
+  cursor: default;
+}
+
+.pop-anchor {
+  position: relative;
+  flex: 0 0 auto;
+}
+.status-pill {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px 4px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 400 11.5px var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.status-glyph {
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 1.2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--on-ink);
+  font: 700 8.5px var(--font-mono);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.status-pill.older .status-glyph {
+  background: transparent;
+  color: var(--ink);
+}
+/* Out of date: the code has moved on since these docs. */
+.status-pill.stale {
+  border-color: var(--accent-line);
+}
+.status-pill.stale .status-glyph {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+/* Updating: a ring, turning. */
+.status-pill.busy .status-glyph {
+  background: transparent;
+  border-color: var(--rule);
+  border-top-color: var(--ink);
+  animation: status-turn 0.9s linear infinite;
+}
+@keyframes status-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .status-pill.busy .status-glyph {
+    animation: none;
+  }
+}
+.pop-note {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+/* Enhance with AI (§14.9): the one button for everything AI does, last of what belongs to the page —
+   filled in ink until the first enhancement (never magenta), quiet after. ✦ on the button; ◇ on what
+   AI wrote. */
+.enh-rule {
+  width: 1px;
+  height: 20px;
+  background: var(--rule-soft);
+}
+.enh-anchor .pop {
+  left: auto;
+  right: 0;
+}
+.enh-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.enh-btn.enh-new {
+  font-weight: 600;
+}
+.enh-btn.enh-new.on {
+  background: var(--ink);
+  color: var(--on-ink);
+  opacity: 0.85;
+}
+.enh-btn.enh-fail {
+  border-color: var(--ink);
+}
+.enh-model {
+  font-weight: 600;
+}
+.enh-model.mono {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+.enh-new-count {
+  padding: 1px 6px;
+  border: 1px solid var(--rule);
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.enh-diamond {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border: 1.3px solid var(--interp);
+  transform: rotate(45deg);
+}
+/* AI hidden: the same mark, dashed and muted, so shown and hidden never look alike. */
+.enh-diamond.hid {
+  border-style: dashed;
+  border-color: var(--muted);
+}
+.enh-square {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 auto;
+  margin-top: 4px;
+  border: 1.3px solid var(--muted);
+}
+.enh-sparkle {
+  flex: 0 0 auto;
+}
+.enh-warn {
+  color: var(--unres);
+}
+.enh-bar,
+.enh-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--hair);
+  overflow: hidden;
+}
+.enh-progress {
+  position: relative;
+  display: block;
+  margin: 8px 0 6px;
+}
+.enh-bar > span,
+.enh-progress > span {
+  display: block;
+  height: 2px;
+  background: var(--interp);
+}
+.enh-ind {
+  animation: enh-slide 1.4s ease-in-out infinite;
+}
+@keyframes enh-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(350%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .enh-ind {
+    animation: none;
+  }
+}
+.enh-pop {
+  width: 440px;
+  max-height: calc(100vh - 90px);
+  overflow: auto;
+  padding: 0 18px 16px;
+  font-size: 13px;
+  line-height: 1.5;
+  display: grid;
+  gap: 10px;
+}
+.enh-pop p {
+  margin: 0;
+}
+.enh-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 -18px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--rule-soft);
+}
+.enh-title {
+  font-weight: 600;
+  font-size: 14px;
+}
+.enh-close {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--muted);
+  cursor: pointer;
+}
+.enh-strong {
+  display: block;
+  font-weight: 600;
+  color: var(--ink);
+}
+.enh-sub {
+  display: block;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.enh-muted {
+  color: var(--muted);
+}
+.enh-ok {
+  color: var(--ok);
+}
+.enh-check {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 0;
+  border-top: 1px solid var(--hair);
+  cursor: pointer;
+}
+.enh-check input {
+  margin-top: 3px;
+  accent-color: var(--ink);
+}
+.enh-box {
+  padding: 10px 12px;
+  border: 1px solid var(--rule-soft);
+  background: var(--panel);
+}
+.enh-sends {
+  display: flex;
+  gap: 10px;
+}
+.enh-estimate {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 4px;
+  border: 1px dashed var(--rule);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.enh-where {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  padding-top: 10px;
+  border-top: 1px solid var(--hair);
+}
+.enh-change {
+  margin-left: auto;
+}
+.enh-wrote {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.enh-wrote li {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 0;
+  border-top: 1px solid var(--hair);
+}
+/* Show the AI's work: a switch, a view — what AI wrote is kept either way. */
+/* Show the AI's work: a bordered row, the switch square like every other control (Enhance with AI). */
+.enh-switch {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 3px 12px;
+  align-items: start;
+  padding: 11px 12px;
+  border: 1px solid var(--rule);
+}
+.enh-switch-state {
+  font-weight: 400;
+  color: var(--muted);
+}
+.switch {
+  position: relative;
+  width: 32px;
+  height: 18px;
+  box-sizing: border-box;
+  margin-top: 1px;
+  padding: 0;
+  border: 1.3px solid var(--muted);
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.switch > span {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 11px;
+  height: 11px;
+  background: var(--muted);
+  transition: left 0.15s;
+}
+.switch.on {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+.switch.on > span {
+  left: 16px;
+  background: var(--on-ink);
+}
+.switch:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .switch > span {
+    transition: none;
+  }
+}
+/* Remove the AI's work: a row of its own, above a rule; its link in ink, underlined. */
+.enh-forget-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule-soft);
+}
+.enh-forget-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 12.5px var(--font-sans);
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.enh-forget-what {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 10px;
+  align-items: start;
+  padding: 11px 12px;
+  border: 1px solid var(--rule);
+  background: var(--panel);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.enh-forget-what .enh-diamond {
+  margin-top: 6px;
+}
+.enh-forget-marks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.enh-forget-marks li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--rule-soft);
+}
+.enh-mark {
+  font-size: 12px;
+  font-weight: 700;
+}
+.enh-mark.ok {
+  color: var(--ok);
+}
+.enh-mark.warn {
+  color: var(--unres);
+}
+.nowrap {
+  white-space: nowrap;
+}
+.enh-sent {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.enh-sent li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--hair);
+  font-size: 12.5px;
+}
+.enh-warning {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--unres-fill);
+  box-shadow: inset 3px 0 0 var(--unres);
+}
+.enh-warning > span {
+  color: var(--unres);
+}
+.enh-actions {
+  margin-top: 4px;
+}
+.enh-spacer {
+  flex: 1;
+}
+.enh-choice {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule-soft);
+}
+.enh-choice.on {
+  border-color: var(--ink);
+}
+.enh-radio {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  cursor: pointer;
+}
+.enh-radio input {
+  accent-color: var(--ink);
+}
+.enh-model-row {
+  margin-left: 22px;
+}
+/* A model's name stays whole — gemini-3.5-flash-lite — and its note wraps instead. */
+.enh-model-row .mono {
+  white-space: nowrap;
+}
+.enh-tag {
+  padding: 0 5px;
+  border: 1px solid var(--rule);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.enh-cmd {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  background: var(--panel);
+  border: 1px solid var(--hair);
+  font-size: 12px;
+}
+/* A notice in the page (Banners, 24 Nov): something to know once, or to do — a pale panel and an
+   ink rule on its left, a bold first sentence, the rest in grey. */
+.enh-notice {
+  display: flex;
+  gap: 12px;
+  max-width: 720px;
+  margin: 0 0 24px;
+  padding: 14px 16px;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--ink);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.enh-notice > .enh-diamond {
+  margin-top: 6px;
+}
+.enh-notice > div {
+  display: grid;
+  gap: 3px;
+  color: var(--muted);
+}
+.enh-notice > div > strong:first-child {
+  color: var(--ink);
+}
+@media (max-width: 760px) {
+  /* On a phone the label shortens to its sign, and what the button opens is a sheet from the bottom. */
+  .enh-btn .enh-label,
+  .enh-new-count,
+  .enh-rule {
+    display: none;
+  }
+  .enh-anchor .enh-pop {
+    position: fixed;
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: auto;
+    max-height: 80vh;
+  }
+}
+.pop-actions .btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.caret {
+  font-size: 9px;
+  color: var(--muted);
+}
+
+/* A menu that opens from the top bar: a question, a sentence, then what to do. */
+.pop {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  z-index: 60;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  box-shadow: 0 18px 40px -24px rgba(21, 32, 30, 0.55);
+  padding: 16px 18px 18px;
+  text-align: left;
+}
+.pop-q {
+  font-weight: 600;
+  font-size: var(--t-eyebrow);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.pop-sentence {
+  font: 17px/1.45 var(--font-serif);
+  margin: 8px 0 0;
+  text-wrap: pretty;
+}
+.pop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: center;
+  margin-top: 14px;
+}
+.pop-actions:empty {
+  display: none;
+}
+.status-pop {
+  width: 400px;
+}
+.share-pop {
+  width: 420px;
+  left: auto;
+  right: -60px;
+}
+.copy-row {
+  display: flex;
+  margin-top: 12px;
+  border: 1px solid var(--rule);
+  background: var(--panel);
+}
+.copy-text {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.copy-row .btn {
+  border-radius: 0;
+}
+.more-pop {
+  width: 300px;
+  left: auto;
+  right: 0;
+  padding: 6px 0 8px;
+}
+.more-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  padding: 8px 16px;
+  cursor: pointer;
+}
+.more-item:hover {
+  background: var(--hover);
+}
+.more-label {
+  display: block;
+  font-size: 13px;
+}
+.more-sub {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.more-right {
+  font-size: 10.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.more-legend {
+  margin: 4px 16px 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule-soft);
+}
+.legend-row {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding: 4px 0;
+  font-size: 12px;
+}
+.mark-notread {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  flex: 0 0 auto;
+  border: 1px solid var(--grey);
+  background: repeating-linear-gradient(45deg, var(--grey) 0 1px, transparent 1px 4px);
+}
+.icon-btn.on,
+.btn.on {
+  background: var(--hover);
+}
+
+@media (max-width: 760px) {
+  .status-pop,
+  .share-pop,
+  .more-pop {
+    position: fixed;
+    top: 56px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+  }
+}
+
+/* The right rail (platform-surface §4.3; App.dc.html): beside the page, opened on a selection. */
+.side-rail {
+  flex: 0 0 360px;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--rule);
+  background: var(--surface);
+  overflow: auto;
+}
+.side-rail-scrim {
+  display: none;
+}
+.side-rail-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 16px 10px 18px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--panel);
+}
+.side-rail-close {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 0 4px;
+  cursor: pointer;
+}
+.side-rail-body {
+  padding: 18px 20px 28px;
+}
+.side-rail-mark {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.side-rail-mark .mark {
+  transform: scale(1.6);
+  margin: 0 4px;
+}
+.side-rail-mark-label {
+  font: 21px var(--font-serif);
+}
+.side-rail-mark.is-ai .side-rail-mark-label {
+  color: var(--interp-ink);
+}
+.side-rail-mark.is-unres .side-rail-mark-label {
+  color: var(--unres-ink);
+}
+.side-rail-mark.is-notread .side-rail-mark-label {
+  color: var(--muted);
+}
+.side-rail-means {
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 12px 0 0;
+  text-wrap: pretty;
+}
+.side-rail-how {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--muted);
+  margin: 10px 0 0;
+  text-wrap: pretty;
+}
+.side-rail-every {
+  margin-top: 24px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--rule);
+}
+.side-rail-row {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  width: calc(100% + 12px);
+  margin: 0 -6px;
+  padding: 8px 6px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 600 12.5px var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+.side-rail-row.on,
+.side-rail-row:hover {
+  background: var(--hover);
+}
+button.legend-row {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+button.legend-row:hover {
+  background: var(--hover);
+}
+
+/* The first-visit band: the three marks, once, until "Got it". */
+.page-notice.is-warn {
+  background: var(--unres-fill);
+  box-shadow: inset 3px 0 0 var(--unres);
+}
+.page-notice.is-warn .page-notice-glyph {
+  border-color: var(--unres);
+  color: var(--unres-ink);
+}
+.marks-band {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  padding: 9px 16px;
+  background: var(--st);
+  box-shadow: inset 3px 0 0 var(--ink);
+  border-bottom: 1px solid var(--rule);
+  font-size: 12.5px;
+}
+.marks-band-marks {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.marks-band-mark {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  border: 0;
+  background: none;
+  font: 600 12.5px var(--font-sans);
+  color: var(--ink);
+  cursor: pointer;
+  padding: 0;
+}
+.marks-band-mark.is-ai {
+  color: var(--interp-ink);
+}
+.marks-band-mark.is-unres {
+  color: var(--unres-ink);
+}
+.marks-band-done {
+  margin-left: auto;
+}
+
+@media (max-width: 760px) {
+  /* On a phone the rail is a sheet from the bottom, over a scrim (App Findings, round 4). */
+  .side-rail {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 76%;
+    z-index: 60;
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+    box-shadow: 0 -18px 40px -24px rgba(21, 32, 30, 0.55);
+  }
+  .side-rail-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    background: rgba(21, 32, 30, 0.35);
+  }
+}
+
+/* Impact in the rail (platform-surface §6.4): the sentence, then each group of five, cited. */
+.impact-sentence {
+  font: 20px/1.4 var(--font-serif);
+  margin: 0;
+  text-wrap: pretty;
+}
+.impact-group {
+  margin-top: 18px;
+}
+.impact-group-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 5px;
+  font: 600 10.5px var(--font-sans);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.impact-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 10px;
+  align-items: baseline;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--rule-soft);
+  font-size: 13px;
+}
+.impact-row .part-link {
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.impact-row .cite {
+  margin-left: auto;
+  max-width: 100%;
+}
+.impact-more {
+  padding-top: 6px;
+  font-size: 12px;
+}
+.inspector-touch {
+  padding: 8px 16px 10px;
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+/* A notice above the page (platform-surface §4.8; App.dc.html): what happened, what is still true,
+   what to do. One at a time; the page under it never changes on its own. */
+/* Banners, three kinds (24 Nov): this is a status strip — a darker neutral ground and an ink rule at
+   its left edge — or, for something wrong, a warning strip in ochre. */
+.page-notice {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 12px clamp(16px, 4vw, 28px) 13px;
+  background: var(--st);
+  box-shadow: inset 3px 0 0 var(--ink);
+  border-bottom: 1px solid var(--rule);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.page-notice-glyph {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  box-sizing: border-box;
+  border: 1.3px solid var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 700 9px var(--font-mono);
+}
+.page-notice-glyph.glyph-warn,
+.page-notice-glyph.glyph-changed {
+  border-radius: 3px;
+}
+.page-notice-glyph.glyph-info {
+  border-radius: 50%;
+}
+.page-notice-body {
+  min-width: 0;
+  max-width: 780px;
+  display: grid;
+  gap: 2px;
+}
+.page-notice-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  align-items: baseline;
+}
+.page-notice-what {
+  font-weight: 600;
+  text-wrap: pretty;
+}
+.page-notice-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+/* A count on a menu entry: on a return visit, the versions since the reader last looked. */
+.nav-badge {
+  flex: 0 0 auto;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font: 700 10px/16px var(--font-sans);
+  text-align: center;
+}
+.nav.narrow .nav-item {
+  position: relative;
+}
+.nav.narrow .nav-badge {
+  position: absolute;
+  margin-left: 12px;
+  margin-top: -14px;
+}
+
+/* Who is signed in, where the place has accounts: initials on ink — in the page's own colour, which
+   reads in both themes — or their picture. */
+.avatar-btn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  background: var(--ink);
+  cursor: pointer;
+  overflow: hidden;
+}
+.avatar-btn.on {
+  outline: 2px solid var(--accent-line);
+}
+.avatar-initials {
+  font: 600 10.5px var(--font-sans);
+  letter-spacing: 0.04em;
+  color: var(--page);
+}
+.avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.account-signin {
+  text-decoration: none;
+}
+.account-pop {
+  width: 260px;
+}
+.account-who {
+  padding: 8px 16px 10px;
+  border-bottom: 1px solid var(--rule-soft);
+  margin-bottom: 4px;
+}
+a.more-item {
+  text-decoration: none;
+}
+.account-out {
+  border-top: 1px solid var(--rule-soft);
+  margin-top: 4px;
+}
+
+/* A private project's bar: its name, then this. */
+.private-mark {
+  margin-left: 8px;
+  padding: 0 7px;
+  border: 1px solid var(--ink);
+  border-radius: 10px;
+  font: 500 11px/1.6 var(--font-sans);
+  color: var(--ink);
+  white-space: nowrap;
+  align-self: center;
+}
+
+/* A breadcrumb at a diagram view's toolbar's left (UI consistency, 8 and 10): › between places to go
+   back to; where it is, last, in ink. */
+.explorer-toolbar .crumbs {
+  font-size: 13px;
+}
+.explorer-toolbar .crumbs .link-btn {
+  padding: 0;
+  font-size: 13px;
+}
+.crumb-here {
+  color: var(--ink);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page-notice-done {
+  align-self: start;
+  white-space: nowrap;
+}
+
+/* A toast: one line at the bottom of the page, for a moment. */
+.toast {
+  position: fixed;
+  z-index: 90;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: 12.5px;
+}

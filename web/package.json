@@ -1,0 +1,23 @@
+{
+  "name": "archdoc-web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "workspaces": [
+    "app",
+    "host"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @archdoc/host",
+    "build": "npm run typecheck -w @archdoc/app && npm run build -w @archdoc/host",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm run test -w @archdoc/app"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.0"
+  }
+}

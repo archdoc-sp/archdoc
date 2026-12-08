@@ -1,0 +1,30 @@
+# Binaries
+/archdoc
+/dist/
+*.exe
+
+# Go
+*.test
+*.out
+/vendor/
+
+# Frontend — built assets are generated, never committed.
+# host/dist/.gitkeep is tracked so //go:embed all:host/dist compiles before the first frontend build.
+/web/node_modules/
+/web/*/node_modules/
+/web/host/dist/*
+!/web/host/dist/.gitkeep
+
+# archdoc's own output, when it is pointed at this repository — not kept until it reads well
+/.archdoc/
+/docs/architecture/
+
+# Local
+.DS_Store
+*.local
+.env
+
+# ...except under testdata, where a .env is not ours. Fixtures stand in for other people's
+# repositories, and archdoc reads their .env to resolve interpolation — a fixture without one
+# cannot exercise the two-pass reconciliation.
+!testdata/**/.env

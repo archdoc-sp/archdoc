@@ -1,0 +1,1687 @@
+/* The architecture explorer (surface-spec §5.2, "Surface Screens" explorer). The canvas keeps its
+   paper colours in both themes: it is the same drawing as the exported one. */
+
+.explorer {
+  position: relative; /* the anchor of a note over the picture */
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* A diagram view (UI consistency, 10): the whole width; a 48px toolbar, its tabs at the left and its
+   tools at the right, then the canvas, both with a 16px gutter. */
+.explorer-toolbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px 14px;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 0 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--rule-soft);
+  flex-wrap: wrap;
+  position: relative;
+  z-index: 26;
+}
+
+/* The Map's two kinds of move (App.dc.html, round 4): zoom, a path inward; lenses, round toggles. */
+.map-group {
+  display: flex;
+  align-items: center;
+  gap: 1px 5px;
+  flex-wrap: wrap;
+  position: relative;
+}
+.map-group-label {
+  font-weight: 600;
+  font-size: var(--t-eyebrow);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 0 4px 0 2px;
+}
+.map-divider {
+  width: 1px;
+  align-self: stretch;
+  background: var(--rule-soft);
+  margin-right: 8px;
+}
+.zoom-step {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+.zoom-btn {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  text-align: left;
+  padding: 5px 9px 6px;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.zoom-btn:hover {
+  background: var(--hover);
+}
+.zoom-btn.on {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.zoom-plain {
+  display: block;
+  font: 600 12px var(--font-sans);
+  white-space: nowrap;
+}
+.zoom-term {
+  display: block;
+  font: 9.5px var(--font-mono);
+  opacity: 0.75;
+  margin-top: 1px;
+}
+.lens-btn {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 11px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: none;
+  color: var(--ink);
+  font: 600 12px var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.lens-btn .zoom-term {
+  display: inline;
+  margin: 0;
+  font-weight: 400;
+  color: var(--muted);
+}
+.lens-btn.on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--on-ink);
+}
+.lens-btn.on .zoom-term {
+  color: var(--on-ink);
+}
+.map-pop {
+  top: calc(100% + 6px);
+  width: 270px;
+  padding: 6px 0;
+}
+.map-pop .pop-q {
+  padding: 6px 14px;
+}
+.views-pop {
+  left: auto;
+  right: 0;
+  width: 290px;
+}
+.views-pop.opens-right {
+  left: 0;
+  right: auto;
+}
+.views-none {
+  padding: 4px 14px 8px;
+  margin: 0;
+}
+.views-save {
+  border-top: 1px solid var(--rule-soft);
+  margin-top: 4px;
+}
+.views-save .more-label {
+  color: var(--accent);
+}
+.more-item.on .more-label {
+  font-weight: 600;
+}
+.toolbar-gap {
+  flex: 1;
+}
+
+.segmented {
+  display: flex;
+  border: 1px solid var(--rule);
+  background: var(--chip);
+}
+.segmented button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 5px 11px;
+  font: 600 10.5px var(--font-sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.segmented button.on {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--chip);
+  color: var(--ink);
+  font: 12px var(--font-sans);
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tool:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+.tool.on {
+  background: var(--ink);
+  color: var(--on-ink);
+  border-color: var(--ink);
+}
+.tool:disabled {
+  color: var(--faint);
+  cursor: not-allowed;
+}
+
+.explorer-body {
+  flex: 1 1 auto;
+  display: flex;
+  min-height: 0;
+}
+/* The stage (Nav F, the canvas): dotted, a 16px gutter; the heading card, its sentence, then the
+   drawing, which takes the rest. The inspector is the panel at its right, flush with the edge. */
+.explorer-stage {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background-image: radial-gradient(var(--rule-soft) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+.explorer-stage > .c4-head {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  max-width: 820px;
+  box-sizing: border-box;
+  gap: 7px;
+  padding: 9px 12px;
+  border: 1px solid var(--rule-soft);
+}
+.explorer-stage > .c4-shows {
+  flex: 0 0 auto;
+  margin: 0;
+  max-width: 820px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.explorer-stage > .explorer-canvas {
+  min-height: 320px;
+  border: 1px solid var(--rule-soft);
+}
+.explorer-stage > .arrangement-bar {
+  border: 1px solid var(--hair);
+}
+.explorer-body .inspector {
+  flex: 0 0 280px;
+  width: 280px;
+}
+
+.explorer-canvas {
+  flex: 1 1 auto;
+  min-width: 0;
+  position: relative;
+  background: var(--canvas);
+  color: var(--canvas-ink);
+}
+.explorer-state {
+  padding: 24px;
+}
+
+.canvas-tools {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  z-index: 6;
+  display: flex;
+  gap: 6px;
+}
+.find {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 200px;
+  height: 34px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 1px solid #c8cfcd;
+  border-radius: 0;
+  background: #ffffff;
+  color: #46514f;
+  font: 12.5px var(--font-sans);
+}
+.find input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: 12px var(--font-sans);
+  color: #15201e;
+}
+.find-count {
+  flex: 0 0 auto;
+  color: #46514f;
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+.canvas-tools .tool {
+  background: #fbfcfc;
+  border-color: #c8cfcd;
+  color: #15201e;
+}
+.canvas-tools .tool.on {
+  background: #15201e;
+  color: #fbfcfc;
+}
+.canvas-tools .tool:disabled {
+  color: #98a2a0;
+}
+
+/* ——— the diagram's parts ——— */
+
+.ad-markers {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.el {
+  --hue: var(--k-slate);
+  --fill: var(--k-slate-fill);
+  --tint-ink: var(--k-slate-ink);
+  position: relative;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  border: 1.2px solid var(--hue);
+  background: var(--fill);
+  border-radius: var(--radius-box);
+  cursor: pointer;
+  color: var(--canvas-ink);
+  font-family: var(--font-sans);
+  transition: opacity 0.12s;
+}
+.el-teal { --hue: var(--k-teal); --fill: var(--k-teal-fill); --tint-ink: var(--k-teal-ink); }
+.el-green { --hue: var(--k-green); --fill: var(--k-green-fill); --tint-ink: var(--k-green-ink); }
+.el-violet { --hue: var(--k-violet); --fill: var(--k-violet-fill); --tint-ink: var(--k-violet-ink); }
+.el-grey { --hue: var(--k-grey); --fill: var(--k-grey-fill); --tint-ink: var(--k-grey-ink); }
+.el-referenced {
+  border-style: dashed;
+}
+.el-selected {
+  outline: 2px solid var(--canvas-accent);
+  outline-offset: 2px;
+  overflow: visible;
+}
+.el-match {
+  box-shadow: 0 0 0 3px rgba(163, 31, 98, 0.18);
+}
+.el-cap {
+  height: 3px;
+  background: var(--hue);
+  border-radius: 1px 1px 0 0;
+}
+.el-referenced .el-cap {
+  display: none;
+}
+.el-body {
+  padding: 8px 11px;
+  height: calc(100% - 3px);
+  overflow: hidden;
+}
+/* Placed by a person: a quiet corner mark — presentation, so no truth-state form, hue or tag. */
+.el-placed,
+.placed-mark {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid var(--k-grey);
+  border-bottom: 1.5px solid var(--k-grey);
+}
+.el-placed {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+}
+.el-new {
+  position: absolute;
+  left: -1.5px;
+  top: -21px;
+  padding: 1px 6px;
+  background: #ffffff;
+  border: 1px solid #c8cfcd;
+  font: 9.5px var(--font-mono);
+  color: var(--canvas-muted);
+  white-space: nowrap;
+}
+.react-flow__node.draggable .el {
+  cursor: grab;
+}
+.react-flow__node.dragging .el {
+  cursor: grabbing;
+  box-shadow: 0 10px 24px -14px rgba(21, 32, 30, 0.5);
+}
+/* A boundary is moved by its name: the rest of it lets the canvas pan. */
+.boundary-draggable .boundary-label {
+  pointer-events: all;
+  cursor: grab;
+  margin: -3px -5px;
+  padding: 3px 5px;
+  border-radius: 3px;
+}
+.boundary-draggable .boundary-label:hover {
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--canvas-ink);
+}
+.react-flow__node.dragging .boundary-label {
+  cursor: grabbing;
+}
+/* Its edges reshape it: a strip to pull along each side, unseen until the pointer finds it, and a
+   small square at each corner. The boundary's body still lets the canvas pan. */
+.explorer-canvas .react-flow__resize-control.line.boundary-edge {
+  pointer-events: all;
+  border: 0;
+}
+.explorer-canvas .react-flow__resize-control.line.boundary-edge.left,
+.explorer-canvas .react-flow__resize-control.line.boundary-edge.right {
+  width: 9px;
+}
+.explorer-canvas .react-flow__resize-control.line.boundary-edge.top,
+.explorer-canvas .react-flow__resize-control.line.boundary-edge.bottom {
+  height: 9px;
+}
+.explorer-canvas .react-flow__resize-control.line.boundary-edge:hover {
+  background: var(--boundary-line);
+  background-clip: content-box;
+  padding: 0 4px;
+  box-sizing: border-box;
+}
+.explorer-canvas .react-flow__resize-control.line.boundary-edge.top:hover,
+.explorer-canvas .react-flow__resize-control.line.boundary-edge.bottom:hover {
+  padding: 4px 0;
+}
+.explorer-canvas .react-flow__resize-control.handle.boundary-corner {
+  pointer-events: all;
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--boundary-line);
+  border-radius: 1px;
+  background: var(--canvas);
+}
+.el-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+/* The kind's icon on a tile of its hue, so the kind reads before the name — where there is no logo of
+   what it runs. The tile overhangs the line rather than heightening it: the engine sized the box for
+   the text it draws. */
+.el-head .el-kind {
+  flex: 0 0 16px;
+  box-sizing: content-box;
+  padding: 4px;
+  margin: -6px 0 -4px;
+  border-radius: 6px;
+  background: var(--hue);
+  color: #ffffff;
+}
+/* archdoc's look, as the overview draws a box: the logos of what it runs before its name. */
+.el-logos {
+  flex: 0 0 auto;
+  display: inline-flex;
+  gap: 4px;
+  margin: -2px 0;
+}
+.el-logos svg {
+  display: block;
+}
+/* Classic C4's bracketed line, drawn only in Classic C4. */
+.el-c4type {
+  display: none;
+}
+.el-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--tint-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* A container whose code was read opens onto its components: a corner badge, not a line, because
+   the engine sized the box for the text it draws. */
+.el-opens {
+  position: absolute;
+  right: 6px;
+  bottom: 4px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--tint-ink);
+  opacity: 0.8;
+  pointer-events: none;
+}
+
+.el-tech {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--tint-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Sized as the engine sizes the box (internal/render/layout.go: textLine, descChars), so a
+   description the layout made room for is never cut. */
+.el-desc {
+  display: flex;
+  gap: 5px;
+  align-items: baseline;
+  margin-top: 3px;
+  font-size: 10.5px;
+  line-height: 13px;
+  color: var(--canvas-muted);
+}
+/* The engine draws at most five lines of a description; so does the app. */
+.el-desc > span:last-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  overflow: hidden;
+}
+.el-desc-interp {
+  font-style: italic;
+  color: var(--k-slate-ink);
+}
+.el-desc .mark-interpreted {
+  width: 5px;
+  height: 5px;
+  border-color: var(--k-slate);
+  position: relative;
+  top: -1px;
+}
+.el-handle {
+  opacity: 0;
+  pointer-events: none;
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+}
+
+.boundary {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  border: 1px dashed var(--boundary-line);
+  border-radius: 4px;
+  pointer-events: none;
+}
+/* archdoc's look: the system's boundary as the overview draws a zone — a quiet fill, a dashed line, its
+   name in words, in the corner the engine left it. */
+.boundary-system {
+  background: #f7f9f8;
+  border: 1.2px dashed #b9c2bf;
+  border-radius: 6px;
+}
+.boundary-system .boundary-label {
+  font: 600 12px var(--font-sans);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.boundary-network {
+  background: rgba(255, 255, 255, 0.35);
+}
+/* A data-flow stage is a column: shaded, no line, its name centred over it. */
+.boundary-stage {
+  border: 0;
+  border-radius: 6px;
+  background: var(--boundary-fill);
+  opacity: 0.7;
+}
+.boundary-stage .boundary-label {
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-weight: 600;
+}
+.boundary-label {
+  position: absolute;
+  left: 12px;
+  top: 9px;
+  right: auto;
+  bottom: auto;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--canvas-muted);
+  white-space: nowrap;
+}
+
+.boundary-label.at-tr {
+  left: auto;
+  right: 12px;
+}
+.boundary-label.at-bl {
+  top: auto;
+  bottom: 8px;
+}
+.boundary-label.at-br {
+  top: auto;
+  bottom: 8px;
+  left: auto;
+  right: 12px;
+}
+
+/* React Flow's own edge colours, set through its variables so its selection rules use ours. The
+   arrows are the overview's grey, at right angles in lanes (internal/render/c4grid.go). */
+.explorer-canvas {
+  --route: #6b7775;
+}
+.explorer-canvas.classic {
+  --route: #707070;
+}
+.explorer-canvas .react-flow {
+  --xy-edge-stroke-default: #6b7775;
+  --xy-edge-stroke-width-default: 1.4;
+  --xy-edge-stroke-selected-default: var(--canvas-accent);
+}
+.explorer-canvas .react-flow__edge.selected .react-flow__edge-path {
+  stroke-width: 2;
+}
+.explorer-canvas .react-flow__edge:not(.selected):hover .react-flow__edge-path {
+  stroke: var(--canvas-ink);
+}
+/* An arrow's label, as the overview's chip: on its own ground over its line, its words, then how it
+   travels in mono. */
+.route-label {
+  position: absolute;
+  /* A block, not a row: the marks sit in the text, before its first word, wherever it wraps. */
+  display: block;
+  padding: 2px 6px;
+  background: #ffffff;
+  border: 1px solid #c8cfcd;
+  border-radius: 3px;
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  line-height: 1.3;
+  color: var(--canvas-ink);
+  /* Wrapped where the engine wraps it (internal/render/layout.go: labelChars), so a label takes the
+     room the layout left for it and does not run under a box. */
+  max-width: 27ch;
+  text-align: center;
+  pointer-events: all;
+  cursor: pointer;
+}
+.route-label-selected {
+  border-color: var(--canvas-accent);
+}
+.route-label-interp {
+  font-style: italic;
+  color: var(--k-slate-ink);
+}
+.route-how {
+  display: inline-block;
+  margin-left: 5px;
+  font: 500 9.5px var(--font-mono);
+  color: var(--canvas-muted);
+}
+.route-words + .route-how::before {
+  content: '';
+}
+/* A scenario played on the parts (app-design-screens §9): the arrows its steps used carry their
+   numbers; the current step's is magenta, thicker, and moves along its length; the rest are faint. */
+.explorer-canvas .react-flow__edge-path.route-step {
+  stroke: var(--canvas-ink);
+  stroke-width: 1.6;
+}
+.explorer-canvas .react-flow__edge-path.route-now {
+  stroke: var(--canvas-accent);
+  stroke-width: 2.6;
+  stroke-dasharray: 9 5;
+  animation: route-move 0.9s linear infinite;
+}
+@keyframes route-move {
+  to {
+    stroke-dashoffset: -14;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .explorer-canvas .react-flow__edge-path.route-now {
+    animation: none;
+    stroke-dasharray: none;
+  }
+}
+.route-label-step {
+  font-weight: 600;
+}
+.route-label-now {
+  border-color: var(--canvas-accent);
+  color: var(--canvas-accent);
+}
+.route-label .mark-interpreted {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 5px;
+  vertical-align: middle;
+  border-color: var(--k-slate);
+}
+
+.is-dim {
+  opacity: 0.22;
+}
+
+/* ——— chrome over the canvas ——— */
+
+.minimap.react-flow__minimap {
+  background: #fbfcfc;
+  border: 1px solid #c8cfcd;
+}
+.minimap .react-flow__minimap-mask {
+  stroke: var(--canvas-accent);
+  stroke-width: 1.5;
+}
+
+.zoom {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.zoom-readout {
+  position: absolute;
+  left: 82px;
+  bottom: 14px;
+  z-index: 5;
+  padding: 3px 6px;
+  background: rgba(255, 255, 255, 0.92);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: #46514f;
+  pointer-events: none;
+}
+.zoom-buttons {
+  display: flex;
+  flex-direction: column;
+  background: #fbfcfc;
+  border: 1px solid #c8cfcd;
+}
+.zoom-buttons button {
+  width: 30px;
+  height: 28px;
+  border: 0;
+  border-bottom: 1px solid #e3e6e5;
+  background: transparent;
+  color: #15201e;
+  font-size: 15px;
+  cursor: pointer;
+}
+.zoom-buttons button:disabled {
+  color: #b4bcba;
+  cursor: default;
+}
+.zoom-buttons button svg {
+  display: block;
+  margin: 0 auto;
+}
+.arrange-buttons button:last-child {
+  border-bottom: 0;
+}
+.arrange-buttons button.on {
+  background: #15201e;
+  color: #fbfcfc;
+}
+.zoom-buttons:not(.arrange-buttons) button:last-child {
+  border-bottom: 0;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: #46514f;
+}
+
+.legend-toggle {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  z-index: 6;
+  padding: 3px 8px;
+  border: 1px solid #c8cfcd;
+  background: rgba(255, 255, 255, 0.92);
+  color: #46514f;
+  font: 11.5px var(--font-sans);
+  cursor: pointer;
+}
+.legend {
+  position: absolute;
+  left: 14px;
+  bottom: 44px;
+  z-index: 7;
+  width: 280px;
+  background: #fbfcfc;
+  border: 1px solid #c8cfcd;
+  box-shadow: var(--shadow-pop);
+  padding: 14px 16px;
+  color: #15201e;
+  /* the legend sits on the canvas, so it keeps the canvas's light colours */
+  --ink: #15201e;
+  --muted: #46514f;
+  --interp: #3f5b72;
+  --interp-ink: #2c4658;
+  --unres: #8a6512;
+}
+.legend-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 12px;
+}
+.legend-head button {
+  border: 0;
+  background: none;
+  color: #46514f;
+  cursor: pointer;
+  font-size: 14px;
+}
+.legend-grid {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 9px 10px;
+  align-items: center;
+  font-size: 12px;
+}
+.legend-grid > .mark {
+  justify-self: center;
+}
+.legend-unres {
+  color: #6e500c;
+}
+.legend-rule {
+  grid-column: 1 / -1;
+  height: 1px;
+  background: #e3e6e5;
+}
+.legend-swatch {
+  justify-self: center;
+  width: 18px;
+  height: 11px;
+  border: 1.5px solid;
+  border-radius: 2px;
+}
+.legend-swatch.filled {
+  width: 13px;
+  height: 13px;
+}
+.legend-swatch.dashed {
+  border-style: dashed;
+}
+
+/* ——— the arrangement bar (S-6) ——— */
+
+.arrangement-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-height: 32px;
+  padding: 6px 16px;
+  background: var(--chip);
+  border-bottom: 1px solid var(--hair);
+  font-size: 12px;
+}
+.arrangement-bar.dirty {
+  background: var(--surface);
+  border-bottom-color: var(--ink);
+}
+.arr-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.arrangement-bar.dirty .arr-title {
+  font-weight: 600;
+}
+.arr-detail {
+  flex: 1 1 120px;
+  min-width: 0;
+  font: 10.5px var(--font-mono);
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.arr-stale,
+.arr-problem {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--rule);
+  background: var(--chip);
+  font: 10.5px var(--font-mono);
+}
+.arr-problem {
+  border-color: var(--ink);
+}
+.arr-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-left: auto;
+}
+
+/* ——— dialogs ——— */
+
+.dialog-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(21, 32, 30, 0.24);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.dialog {
+  width: min(440px, 100%);
+  background: var(--chip);
+  border: 1px solid var(--rule);
+  box-shadow: var(--shadow-dialog);
+  padding: 18px 20px 16px;
+  color: var(--ink);
+}
+.dialog-input {
+  display: block;
+  width: 100%;
+  margin: 12px 0 14px;
+  padding: 8px 10px;
+  border: 1px solid var(--ink);
+  background: var(--surface);
+  font: 14px var(--font-sans);
+  outline: 0;
+}
+.dialog-yaml {
+  margin: 0;
+  background: #15201e;
+  color: #c8cfcd;
+  padding: 10px 12px;
+  font-size: 11px;
+  line-height: 1.7;
+  white-space: pre;
+  overflow: auto;
+}
+.dialog-note {
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--muted);
+  margin: 10px 0 0;
+}
+.dialog-error {
+  font-size: 12px;
+  color: var(--accent);
+  margin: 10px 0 0;
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.explorer-status {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding: 7px 16px;
+  background: var(--panel);
+  border-top: 1px solid var(--rule);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.status-url {
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 50%;
+}
+
+/* Narrow: the inspector becomes an overlay that opens with a selection. */
+@media (max-width: 1100px) {
+  .explorer-body {
+    position: relative;
+  }
+  .explorer-body .inspector {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 20;
+    width: min(330px, 88%);
+    box-shadow: 0 20px 40px -20px rgba(21, 32, 30, 0.5);
+  }
+  .explorer-body.nothing-selected .inspector {
+    display: none;
+  }
+  .minimap.react-flow__minimap {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .el {
+    transition: none;
+  }
+}
+
+/* ——— the change overlay: weight and a corner tag, no third hue (§6.7) ——— */
+
+.el-delta-added,
+.el-delta-changed {
+  border-width: 3px;
+}
+.el-delta-words {
+  border-width: 2px;
+}
+.delta-mark {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  border: 1px solid #15201e;
+  background: #15201e;
+  color: #fbfcfc;
+  font: 700 11px/17px var(--font-mono);
+  text-align: center;
+  z-index: 2;
+}
+.delta-mark.hollow {
+  background: #ffffff;
+  color: #15201e;
+}
+.delta-mark.inline {
+  position: static;
+  display: inline-block;
+  min-width: 16px;
+  height: 16px;
+  font-size: 10px;
+  line-height: 14px;
+}
+.inspector .delta-mark.inline {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.inspector .delta-mark.inline.hollow {
+  background: transparent;
+  color: var(--ink);
+}
+
+.ghost {
+  box-sizing: border-box;
+  border: 1.5px dashed #6d7a77;
+  border-radius: 3px;
+  background: #fbfcfc;
+  opacity: 0.75;
+  padding: 10px 11px;
+  color: #46514f;
+  pointer-events: auto;
+}
+.ghost-name {
+  font: 600 12.5px var(--font-sans);
+  text-decoration: line-through;
+}
+.ghost-tech {
+  margin-top: 4px;
+  font: 10.5px var(--font-mono);
+}
+.ghost-path {
+  fill: none;
+  stroke: #98a2a0;
+  stroke-width: 1.25;
+  stroke-dasharray: 4 3;
+}
+
+.tool.compare {
+  gap: 6px;
+  padding: 2px 4px 2px 10px;
+}
+.tool.compare select {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: 12px var(--font-sans);
+  padding: 3px 2px;
+  cursor: pointer;
+}
+.tool.compare.on select option {
+  color: var(--ink);
+  background: var(--chip);
+}
+.status-delta {
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  padding: 0 6px;
+}
+
+.change-note {
+  margin: 12px 16px 0;
+  padding: 9px 11px;
+  border: 1px solid var(--ink);
+}
+.change-note-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+}
+.change-note-row {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 6px;
+  align-items: baseline;
+  overflow-wrap: anywhere;
+}
+
+/* A table, as the engine sized it: a 28px header band (boxPad + name line), then 13px rows. */
+.el-table {
+  padding: 0;
+  background: var(--canvas);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.tbl-head {
+  height: 28px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  background: var(--k-teal-fill);
+  color: var(--k-teal-ink);
+  font-weight: 600;
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tbl-cols {
+  padding: 4px 10px 0;
+}
+.tbl-col {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  height: 13px;
+  line-height: 13px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--canvas-ink);
+  white-space: nowrap;
+}
+.tbl-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tbl-type,
+.tbl-more {
+  color: var(--canvas-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Calls leaving a box for an address computed at run time: the unresolved form — dotted ochre,
+   a question mark — as a count on the box, never a target that was not found. */
+.el-unresolved {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  padding: 0 4px;
+  /* Diagram tokens, not the chrome's: the canvas is the same drawing in both themes. */
+  border: 1px dotted var(--u-line);
+  background: var(--u-fill);
+  color: var(--u-ink);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  line-height: 14px;
+  pointer-events: none;
+}
+
+/* A word the highlight puts on a box (platform-surface §17.5): on the diagram's own tokens, like the
+   rest of the drawing, astride the box's top edge, clear of its name and technology. */
+.el-tag {
+  position: absolute;
+  left: 8px;
+  top: -8px;
+  padding: 0 5px;
+  border: 1px solid var(--canvas-ink);
+  background: var(--canvas-ink);
+  color: #fbfcfc;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  line-height: 14px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.el-tag.tone-muted {
+  border-color: var(--k-grey);
+  background: var(--canvas);
+  color: var(--canvas-muted);
+}
+/* The AI's blue, from the diagram's own slate, which stays the same in both themes. */
+.el-tag.tone-interp {
+  border-color: var(--k-slate);
+  background: var(--canvas);
+  color: var(--k-slate-ink);
+}
+/* Not read, or read only in part: a grey hatch over the box, under its words. */
+.el-hatch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(135deg, rgba(109, 122, 119, 0.22) 0 2px, transparent 2px 7px);
+  pointer-events: none;
+}
+
+/* A link whose part this version no longer has (§4.8): a note over the picture, which stays. */
+.gone-note {
+  position: absolute;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  width: min(560px, calc(100% - 32px));
+  box-sizing: border-box;
+  padding: 12px 16px;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  box-shadow: 0 14px 30px -20px rgba(21, 32, 30, 0.5);
+  font-size: var(--t-body);
+  line-height: 1.5;
+}
+.gone-note p {
+  margin: 6px 0 4px;
+}
+.gone-note-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+
+/* ——— One part (platform-surface §17.3; app-design-screens §6): an archdoc view ——— */
+.part-view {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.part-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 16px 48px;
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  /* The chrome's own rule, so the dots sit quietly in both themes; the diagram keeps its canvas. */
+  background-image: radial-gradient(var(--rule-soft) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+.part-body > * {
+  max-width: 1140px;
+}
+
+/* The band above an archdoc view: what kind of view it is, its question, the answer in a sentence. */
+.band {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--ink);
+}
+.band-kind {
+  font-weight: 600;
+  font-size: var(--t-eyebrow);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.band-title {
+  margin: 0;
+  font: 400 21px/1.3 var(--font-serif);
+  color: var(--ink);
+}
+.band-line {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.band-meta {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.view-diagram {
+  flex: none;
+  height: clamp(340px, 58vh, 620px);
+  border: 1px solid var(--rule-soft);
+}
+.view-diagram.small {
+  height: 220px;
+}
+.view-diagram .react-flow__node {
+  cursor: default;
+}
+.view-diagram.pickable .react-flow__node {
+  cursor: pointer;
+}
+
+.part-list {
+  display: grid;
+  padding: 14px 18px 8px;
+  background: var(--surface);
+  border: 1px solid var(--rule-soft);
+}
+.part-list-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding-bottom: 8px;
+}
+.part-list-head h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.part-row {
+  display: grid;
+  gap: 3px;
+  padding: 10px 0;
+  border-top: 1px solid var(--rule-soft);
+}
+.part-row-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.part-row-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 600 13.5px var(--font-sans);
+  text-align: left;
+}
+button.part-row-name {
+  cursor: pointer;
+}
+button.part-row-name:hover {
+  color: var(--accent);
+}
+.part-tag {
+  padding: 0 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 16px;
+  border: 1px solid var(--ink);
+}
+.part-tag.direct {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.part-tag.indirect {
+  border-color: var(--rule);
+  color: var(--muted);
+}
+.part-row-how {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.part-row-cites {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.inspector-ask {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+/* ——— What archdoc knows (platform-surface §17.3; app-design-screens §14) ——— */
+/* The key of an archdoc view: every style its diagram uses, in the drawing's own colours. */
+.view-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  padding: 8px 12px;
+  background: var(--surface);
+  border: 1px solid var(--rule-soft);
+  font-size: 11.5px;
+}
+.view-key-label {
+  font-weight: 600;
+  font-size: var(--t-eyebrow);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.view-key-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.key-box {
+  position: relative;
+  width: 22px;
+  height: 14px;
+  border: 1px solid var(--k-slate);
+  border-top-width: 3px;
+  background: var(--k-slate-fill);
+}
+.key-box.hatch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(135deg, rgba(109, 122, 119, 0.4) 0 2px, transparent 2px 5px);
+}
+.key-count {
+  padding: 0 4px;
+  border: 1px dotted var(--u-line);
+  background: var(--u-fill);
+  color: var(--u-ink);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  line-height: 14px;
+}
+.key-tag {
+  padding: 0 5px;
+  border: 1px solid var(--k-slate);
+  background: var(--canvas);
+  color: var(--k-slate-ink);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  line-height: 14px;
+}
+.part-tag.unresolved {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px dotted var(--unres);
+  background: none;
+  color: var(--unres);
+}
+.part-row-what {
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.part-row-files {
+  font-size: 11px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.part-all {
+  justify-self: start;
+}
+/* One step away: the whole report. */
+.part-more {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--rule-soft);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.part-more > span:first-child {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+}
+.part-more-title {
+  font-weight: 600;
+  font-size: 13.5px;
+}
+.part-more-sub {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.part-more > span:last-child {
+  color: var(--accent);
+}
+.part-more:hover {
+  border-color: var(--rule);
+}
+
+/* One change (app-design-screens §11): the key's tag in ink, a dimmed box, and the steps away. */
+.key-tag.ink {
+  border-color: var(--canvas-ink);
+  background: var(--canvas-ink);
+  color: #fbfcfc;
+  /* A ring of the diagram's white, so the sample reads on a dark panel as it does on the diagram. */
+  box-shadow: 0 0 0 2px var(--canvas);
+}
+.key-box.dim {
+  opacity: 0.25;
+}
+.part-steps {
+  display: grid;
+  gap: 8px;
+}
+.part-steps-head {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* ——— What a C4 diagram is, above it (rule 23; app-design-screens §4) ——— */
+.c4-head {
+  flex: 0 0 auto;
+  display: grid;
+  gap: 6px;
+  padding: 10px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--rule-soft);
+}
+.c4-head-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.c4-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.c4-plain {
+  font-size: 12px;
+  color: var(--muted);
+}
+.c4-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 16px;
+  font-size: 11.5px;
+}
+.c4-shows {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  max-width: 860px;
+}
+.c4-italic {
+  font: italic 12px var(--font-serif);
+  color: var(--muted);
+}
+/* A key swatch: the box style, in the look on screen — the engine's palettes (internal/render/figure.go). */
+.c4-swatch {
+  width: 22px;
+  height: 13px;
+  box-sizing: border-box;
+  border: 1px solid var(--k-slate);
+  border-top-width: 3px;
+  background: var(--k-slate-fill);
+  border-radius: 2px;
+}
+.c4-swatch[data-style='person'] { border-color: var(--k-green); background: var(--k-green-fill); }
+.c4-swatch[data-style='store'],
+.c4-swatch[data-style='table'] { border-color: var(--k-teal); background: var(--k-teal-fill); }
+.c4-swatch[data-style='external'] { border-color: var(--k-violet); background: var(--k-violet-fill); border-style: dashed; border-top-width: 1px; }
+.c4-key.classic .c4-swatch { border-top-width: 1px; border-radius: 4px; }
+.c4-key.classic .c4-swatch[data-style='person'] { background: #08427b; border-color: #052e56; }
+.c4-key.classic .c4-swatch[data-style='system'],
+.c4-key.classic .c4-swatch[data-style='container'] { background: #1168bd; border-color: #0b4884; }
+.c4-key.classic .c4-swatch[data-style='store'] { background: #2574b8; border-color: #0b4884; }
+.c4-key.classic .c4-swatch[data-style='component'],
+.c4-key.classic .c4-swatch[data-style='folder'] { background: #85bbf0; border-color: #5d82a8; }
+.c4-key.classic .c4-swatch[data-style='external'] { background: #ffffff; border-color: #8b8b8b; }
+
+/* ——— Classic C4: the same diagram as C4's own tools draw it — sober and centred: C4's blues, white
+   text, no icons and no cap, what it is in brackets, a plain dashed boundary, plain labels ——— */
+.explorer-canvas.classic .el {
+  --text: #ffffff;
+  --tint-ink: #ffffff;
+  border-width: 1px;
+  border-radius: 6px;
+  text-align: center;
+}
+.explorer-canvas.classic .el-cap {
+  display: none;
+}
+.explorer-canvas.classic .el-body {
+  padding: 9px 10px;
+}
+.explorer-canvas.classic .el-head {
+  justify-content: center;
+}
+.explorer-canvas.classic .el-logos,
+.explorer-canvas.classic .el-kind,
+.explorer-canvas.classic .el-tech {
+  display: none;
+}
+.explorer-canvas.classic .el-name {
+  font-size: 13px;
+  font-weight: 700;
+}
+.explorer-canvas.classic .el-c4type {
+  display: block;
+  margin-top: 2px;
+  font: 10.5px var(--font-sans);
+  color: var(--text);
+  opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.explorer-canvas.classic .el-desc {
+  justify-content: center;
+  margin-top: 5px;
+  color: var(--text);
+}
+.explorer-canvas.classic .el-desc-interp {
+  color: var(--text);
+}
+.explorer-canvas.classic .el-desc .mark-interpreted {
+  display: none;
+}
+.explorer-canvas.classic .boundary-system {
+  background: transparent;
+  border: 1.2px dashed #4a4a4a;
+  border-radius: 4px;
+}
+.explorer-canvas.classic .boundary-label {
+  font: 600 11.5px var(--font-sans);
+  letter-spacing: 0;
+  text-transform: none;
+  color: #4a4a4a;
+}
+.explorer-canvas.classic .react-flow {
+  --xy-edge-stroke-default: #707070;
+  --xy-edge-stroke-width-default: 1.2;
+}
+.explorer-canvas.classic .route-label {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.92);
+  font-size: 10px;
+  color: #4a4a4a;
+}
+.explorer-canvas.classic .route-how {
+  font: 10px var(--font-sans);
+  color: #4a4a4a;
+}
+.explorer-canvas.classic .route-how::before {
+  content: '[';
+}
+.explorer-canvas.classic .route-label .mark-interpreted {
+  display: none;
+}
+.explorer-canvas.classic .route-how::after {
+  content: ']';
+}
+.explorer-canvas.classic .el[data-style='person'] { --hue: #052e56; --fill: #08427b; }
+.explorer-canvas.classic .el[data-style='system'],
+.explorer-canvas.classic .el[data-style='container'] { --hue: #0b4884; --fill: #1168bd; }
+.explorer-canvas.classic .el[data-style='store'] { --hue: #0b4884; --fill: #2574b8; }
+.explorer-canvas.classic .el[data-style='component'],
+.explorer-canvas.classic .el[data-style='folder'] { --hue: #5d82a8; --fill: #85bbf0; --text: #0b2a4a; --tint-ink: #0b2a4a; }
+.explorer-canvas.classic .el[data-style='external'] { --hue: #8b8b8b; --fill: #ffffff; --text: #3d3d3d; --tint-ink: #3d3d3d; }
+.explorer-canvas.classic .el .el-name,
+.explorer-canvas.classic .el .el-desc,
+.explorer-canvas.classic .el .el-head {
+  color: var(--text);
+}
+
+.look-switch button {
+  white-space: nowrap;
+}
+.download-pop {
+  right: 0;
+  left: auto;
+  min-width: 250px;
+}
+.download-problem {
+  margin: 6px 10px;
+  font-size: 12px;
+  color: var(--unres);
+}
+.part-note {
+  margin: 10px 0 4px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
