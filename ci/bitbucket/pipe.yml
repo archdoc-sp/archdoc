@@ -16,3 +16,6 @@ variables:
     default: https://app.archdoc.dev
   - name: ARCHDOC_RECORD
     default: .archdoc/record.json
+  # "started", in a step of its own beside generate: tells archdoc the pipeline started, and sends no file.
+  - name: ARCHDOC_SEND
+    default: record

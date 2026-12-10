@@ -1,9 +1,12 @@
-# archdoc for GitLab CI/CD: a private repository's documentation, published to archdoc in two jobs.
+# archdoc for GitLab CI/CD: a private repository's documentation, published to archdoc in three jobs.
 # Included from a project's .gitlab-ci.yml — archdoc's setup page writes the include, its inputs filled
 # in. gitlab.com only: archdoc doesn't take self-managed GitLab's tokens yet.
 #
+#   archdoc-started   at once, beside generate: checks nothing out, and tells archdoc the pipeline
+#                     started, so the project's page shows it before the record arrives
 #   archdoc-generate  reads the code — offline — and keeps .archdoc/record.json as an artifact
-#   archdoc-publish   checks nothing out, asks GitLab for an id_token made for archdoc, and sends it
+#   archdoc-publish   checks nothing out, asks GitLab for an id_token made for archdoc, and sends it —
+#                     or, when generate failed and kept nothing, tells archdoc the pipeline sent none
 spec:
   inputs:
     project:
@@ -21,6 +24,28 @@ spec:
       description: The archdoc to build — a commit of github.com/cruzambrociogl/archdoc.
       default: develop
 ---
+archdoc-started:
+  image: alpine:3.21
+  needs: []
+  rules:
+    - if: $CI_COMMIT_BRANCH == "$[[ inputs.branch ]]" && $CI_PIPELINE_SOURCE != "merge_request_event"
+  variables:
+    GIT_STRATEGY: none
+    ARCHDOC_URL: $[[ inputs.url ]]
+    ARCHDOC_PROJECT: $[[ inputs.project ]]
+  id_tokens:
+    ARCHDOC_TOKEN:
+      aud: $[[ inputs.audience ]]
+  # Only progress on the project's page: it never fails the pipeline.
+  allow_failure: true
+  script:
+    - apk add --no-cache curl jq >/dev/null
+    - |
+      code=$(curl -sS -X POST "$ARCHDOC_URL/api/publish/started?project=$ARCHDOC_PROJECT" \
+        -H "Authorization: Bearer $ARCHDOC_TOKEN" -o answer.json -w '%{http_code}') || code=000
+      if [ "$(jq -r '.outcome // ""' answer.json 2>/dev/null)" = noted ]; then echo "archdoc: $(jq -r .message answer.json)"
+      else echo "archdoc: not noted (HTTP $code). $(jq -r '.message // ""' answer.json 2>/dev/null)" >&2; fi
+
 archdoc-generate:
   image: golang:1.27
   rules:
@@ -38,8 +63,10 @@ archdoc-generate:
 archdoc-publish:
   image: alpine:3.21
   needs: [archdoc-generate]
+  # Always: when generate failed, this job tells archdoc the pipeline sent no record.
   rules:
     - if: $CI_COMMIT_BRANCH == "$[[ inputs.branch ]]" && $CI_PIPELINE_SOURCE != "merge_request_event"
+      when: always
   variables:
     GIT_STRATEGY: none
     ARCHDOC_URL: $[[ inputs.url ]]
@@ -53,7 +80,12 @@ archdoc-publish:
     # The same script every integration runs: ci/publish.sh, at the version this template is.
     - |
       set -eu
-      [ -s "$ARCHDOC_RECORD" ] || { echo "archdoc: no record — archdoc-generate keeps it as an artifact" >&2; exit 1; }
+      if [ ! -s "$ARCHDOC_RECORD" ]; then
+        echo "archdoc: no record — archdoc-generate failed, or kept nothing" >&2
+        curl -sS -X POST "$ARCHDOC_URL/api/publish/failed?project=$ARCHDOC_PROJECT" -H "Authorization: Bearer $ARCHDOC_TOKEN" -o answer.json || true
+        echo "archdoc: $(jq -r '.message // ""' answer.json 2>/dev/null)"
+        exit 1
+      fi
       echo "archdoc: sending $ARCHDOC_RECORD to $ARCHDOC_URL for $ARCHDOC_PROJECT"
       code=$(gzip -c "$ARCHDOC_RECORD" | curl -sS -X POST "$ARCHDOC_URL/api/publish?project=$ARCHDOC_PROJECT" \
         -H "Authorization: Bearer $ARCHDOC_TOKEN" -H "Content-Type: application/gzip" \

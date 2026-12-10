@@ -6,6 +6,12 @@ what is different for a user.
 
 ## Unreleased
 
+- **Publishing from CI says when a run starts.** The Action's `mode: started`, in a job of its own beside
+  generate, tells archdoc the run started — no file, no checkout, and it never fails the run — so the
+  project's page shows it at once instead of when the record arrives. When generate fails, the publish
+  job tells archdoc the run sent no record. The GitLab template and the Bitbucket pipe
+  (`ARCHDOC_SEND: started`) do the same.
+
 - **Show the AI's work, or hide it.** Enhance with AI's box has a switch: off, every page reads as from
   the code alone — no description, explanation, feature or scenario the AI wrote — and the button says
   *AI hidden*; on, it is all back at once. Nothing is removed or asked again, so it costs nothing; the
