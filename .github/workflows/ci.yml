@@ -191,10 +191,13 @@ jobs:
           test "$CHANGES" = 1 || { echo "changes: '$CHANGES', want 1"; exit 1; }
           test -f "$SITE/index.html" || { echo "no site at '$SITE'"; exit 1; }
 
+      # The check steps compare the commit with itself: on a pull request, base defaults to the pull
+      # request's base, which this scratch repository has never had and has no remote to fetch from.
       - name: Current documentation passes the check
         uses: ./
         with:
           path: ${{ runner.temp }}/repo
+          base: HEAD
           check: "true"
 
       - name: The code moves past the documentation
@@ -206,6 +209,7 @@ jobs:
         continue-on-error: true
         with:
           path: ${{ runner.temp }}/repo
+          base: HEAD
           check: "true"
 
       - name: Documentation the code has moved past fails the check
