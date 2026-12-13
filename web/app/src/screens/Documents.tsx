@@ -274,10 +274,10 @@ function Generated({ entry, onOpen }: { entry: Entry; dir: string; onOpen: (f: s
   // Sanitised after the links are rewritten (ui/safeMarkdown): the text is someone else's.
   const html = safeMarkdown(text, (raw) =>
     raw.replace(/(src|href)="(?![a-z]+:|#|\/)([^"]+)"/g, (_, attr: string, ref: string) => {
-      if (attr === 'href' && isGenerated(ref)) return `href="#/reference/documentation?doc=${encodeURIComponent(ref)}" data-doc="${ref}"`
+      if (attr === 'href' && isGenerated(ref)) return `href="#/documentation?doc=${encodeURIComponent(ref)}" data-doc="${ref}"`
       if (/\.generated\.md$|\.svg$|\.mmd$/.test(ref)) return `${attr}="${source.url(`/api/docs/${encodeURIComponent(ref)}`)}"`
       const to = link(`docs/architecture/${ref}`)
-      return to ? `${attr}="${to}"` : `${attr}="#/reference/documentation?doc=${encodeURIComponent(ref)}" data-doc="${ref}"`
+      return to ? `${attr}="${to}"` : `${attr}="#/documentation?doc=${encodeURIComponent(ref)}" data-doc="${ref}"`
     }),
   )
 

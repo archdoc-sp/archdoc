@@ -212,7 +212,7 @@ function Shell() {
                 {route.screen === 'changes' && <WhatChanged versions={versions.data ?? []} route={route} go={go} root={s.root} session={session.data} seen={seen} />}
                 {route.screen === 'change' && <OneChange route={route} go={go} versions={versions.data ?? []} summary={s} />}
                 {route.screen === 'docs' && <Documents version={version} route={route} go={go} summary={s} versions={versions.data ?? []} />}
-                {route.screen === 'reference' && <Reference summary={s} coverage={coverage.data} go={go} />}
+                {route.screen === 'reference' && <Reference coverage={coverage.data} go={go} />}
                 {(route.screen === 'about' || route.screen === 'written' || route.screen === 'unread') && <Trust route={route} go={go} version={version} summary={s} session={session.data} onNames={setPartNames} />}
                 {route.screen === 'report' && <About summary={s} session={session.data} go={go} />}
                 {route.screen === 'plan' && (planShown ? <PlanCheck go={go} /> : <PlanHidden go={go} />)}

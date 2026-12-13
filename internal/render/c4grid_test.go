@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/cruzambrociogl/archdoc/internal/core"
@@ -98,8 +99,9 @@ func TestTheGridLaysOutInLanes(t *testing.T) {
 	}
 }
 
-// Where arrows carry no words, those into one box arrive at one arrowhead; where they carry words,
-// each arrives on its own, with its label on its own line.
+// Where the arrows into one box say the same — no words, or the same words — they arrive at one
+// arrowhead, the words said once; where they say different things, each arrives on its own, with its
+// label on its own line.
 func TestArrowsShareAnEndOnlyWithoutWords(t *testing.T) {
 	m := tangle()
 	l, _ := Layout(context.Background(), componentView(m, "svc:api").Model, true)
@@ -123,7 +125,7 @@ func TestArrowsShareAnEndOnlyWithoutWords(t *testing.T) {
 	c.Nodes = append(c.Nodes, core.Node{ID: "svc:api", Name: "api", Kind: core.Application, Evidence: core.Declared, Prov: at(1)})
 	for i, n := range []string{"web", "mobile", "cli"} {
 		c.Nodes = append(c.Nodes, core.Node{ID: "svc:" + n, Name: n, Kind: core.Application, Evidence: core.Declared, Prov: at(10 + i)})
-		c.Edges = append(c.Edges, core.Edge{From: "svc:" + n, To: "svc:api", Label: "calls the API of", Prov: []core.Provenance{at(20 + i)}})
+		c.Edges = append(c.Edges, core.Edge{From: "svc:" + n, To: "svc:api", Label: []string{"calls", "syncs with", "runs commands on"}[i], Prov: []core.Provenance{at(20 + i)}})
 	}
 	cl, _ := Layout(context.Background(), c.Normalise().Container(), true)
 	seen := map[core.Point]bool{}
@@ -138,5 +140,192 @@ func TestArrowsShareAnEndOnlyWithoutWords(t *testing.T) {
 		if math.Abs(p.LabelAt.X-p.Tip.X) > 0.5 {
 			t.Errorf("%s → %s: its label is not on its own last stretch", p.From, p.To)
 		}
+	}
+}
+
+// stretches are a path's straight runs, its last one into the tip included.
+func stretches(p core.Path) [][2]core.Point {
+	pts := anchors(p)
+	pts = append(pts, *p.Tip)
+	var out [][2]core.Point
+	for i := 1; i < len(pts); i++ {
+		a, b := pts[i-1], pts[i]
+		if span(a, b) < 0.5 {
+			continue
+		}
+		if math.Abs(a.X-b.X) < 0.5 || math.Abs(a.Y-b.Y) < 0.5 {
+			out = append(out, [2]core.Point{a, b})
+		}
+	}
+	return out
+}
+
+// shared is how long two straight runs lie on one line.
+func shared(s, t [2]core.Point) float64 {
+	if math.Abs(s[0].X-s[1].X) < 0.5 && math.Abs(t[0].X-t[1].X) < 0.5 && math.Abs(s[0].X-t[0].X) < 0.5 {
+		lo := math.Max(math.Min(s[0].Y, s[1].Y), math.Min(t[0].Y, t[1].Y))
+		hi := math.Min(math.Max(s[0].Y, s[1].Y), math.Max(t[0].Y, t[1].Y))
+		return hi - lo
+	}
+	if math.Abs(s[0].Y-s[1].Y) < 0.5 && math.Abs(t[0].Y-t[1].Y) < 0.5 && math.Abs(s[0].Y-t[0].Y) < 0.5 {
+		lo := math.Max(math.Min(s[0].X, s[1].X), math.Min(t[0].X, t[1].X))
+		hi := math.Min(math.Max(s[0].X, s[1].X), math.Max(t[0].X, t[1].X))
+		return hi - lo
+	}
+	return 0
+}
+
+// An arrowhead points along its arrow: the line stops an arrowhead's length short of the tip, and the
+// last stretch runs straight into it. And two arrows share a line only where a reader can tell which way
+// it runs — out of one box together, or into one box together; never one leaving where another arrives.
+func TestArrowsPointAndNeverRunOnAnotherSLine(t *testing.T) {
+	for _, view := range []core.Model{componentView(tangle(), "svc:api").Model, wideCalls()} {
+		l, err := Layout(context.Background(), view, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range l.Paths {
+			last := p.Curve[len(p.Curve)-1]
+			d := span(last, *p.Tip)
+			if d < arrowLength-0.5 || (math.Abs(last.X-p.Tip.X) > 0.5 && math.Abs(last.Y-p.Tip.Y) > 0.5) {
+				t.Errorf("%s → %s: its arrowhead has no straight stretch to point along (%v to %v)", p.From, p.To, last, *p.Tip)
+			}
+		}
+		for i, p := range l.Paths {
+			for _, q := range l.Paths[i+1:] {
+				if p.From == q.From || p.To == q.To {
+					continue
+				}
+				for _, s := range stretches(p) {
+					for _, u := range stretches(q) {
+						if shared(s, u) > 1 {
+							t.Errorf("%s → %s and %s → %s run on one line from %v to %v", p.From, p.To, q.From, q.To, s[0], s[1])
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+// wideCalls is a container view whose boxes share columns with what calls them, a back arrow among
+// them: where a box's drop and another's arrival would line up.
+func wideCalls() core.Model {
+	at := func(line int) core.Provenance { return core.Provenance{File: "compose.yml", Line: line} }
+	m := core.Model{Name: "shop"}
+	names := []string{"web", "api", "worker", "db", "cache", "mail"}
+	for i, n := range names {
+		m.Nodes = append(m.Nodes, core.Node{ID: "svc:" + n, Name: n, Kind: core.Application, Evidence: core.Declared, Prov: at(1 + i)})
+	}
+	for i, e := range [][2]string{{"web", "api"}, {"api", "db"}, {"api", "cache"}, {"worker", "db"}, {"worker", "mail"}, {"web", "cache"}, {"cache", "api"}, {"api", "mail"}} {
+		m.Edges = append(m.Edges, core.Edge{From: "svc:" + e[0], To: "svc:" + e[1], Prov: []core.Provenance{at(20 + i)}})
+	}
+	return m.Normalise().Container()
+}
+
+// narrow is a system of one column of containers that calls two outside systems: what read as a long
+// strip with them stacked below.
+func narrow(callIn bool) core.Model {
+	at := func(line int) core.Provenance { return core.Provenance{File: "compose.yml", Line: line} }
+	m := core.Model{Name: "shop"}
+	m.Nodes = append(m.Nodes, core.Node{ID: "actor:user", Name: "User", Kind: core.Actor, Evidence: core.Declared, Prov: at(1)})
+	for i, n := range []string{"web", "api", "db"} {
+		m.Nodes = append(m.Nodes, core.Node{ID: "svc:" + n, Name: n, Kind: core.Application, Evidence: core.Declared, Prov: at(2 + i)})
+	}
+	for i, n := range []string{"mail", "payments"} {
+		m.Nodes = append(m.Nodes, core.Node{ID: "ext:" + n, Name: n, Kind: core.External, Evidence: core.Referenced, Prov: at(10 + i)})
+	}
+	edge := func(a, b, label string, line int) {
+		m.Edges = append(m.Edges, core.Edge{From: a, To: b, Label: label, Prov: []core.Provenance{at(line)}})
+	}
+	edge("actor:user", "svc:web", "uses", 20)
+	edge("svc:web", "svc:api", "calls", 21)
+	edge("svc:api", "svc:db", "stores in", 22)
+	edge("svc:api", "ext:mail", "sends email through", 23)
+	edge("svc:api", "ext:payments", "takes payments through", 24)
+	if callIn {
+		edge("ext:payments", "svc:api", "calls back", 25)
+	}
+	return m.Normalise()
+}
+
+// A narrow system's outside systems stand beside it, each arrow entering its left edge, and the
+// diagram comes out nearer a page's shape than with them below; one outside system calling in keeps
+// them below, where the grid routes it; arrows still never run on each other's lines.
+func TestOutsideSystemsStandBesideANarrowSystem(t *testing.T) {
+	view := narrow(false).Container()
+	l, err := Layout(context.Background(), view, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	below, _ := gridPlace(view, true)
+	if distance(aspect(l)) >= distance(aspect(below)) {
+		t.Errorf("beside is no nearer a page: %.2f against %.2f below", aspect(l), aspect(below))
+	}
+	rect := map[string]core.Rect{}
+	for _, b := range l.Boxes {
+		rect[b.ID] = b.Rect
+	}
+	system := l.Groups[0].Rect
+	for _, id := range []string{"ext:mail", "ext:payments"} {
+		if rect[id].X < system.X+system.W {
+			t.Errorf("%s is not right of the system (%v, the system %v)", id, rect[id], system)
+		}
+	}
+	for _, p := range l.Paths {
+		if p.To != "ext:mail" && p.To != "ext:payments" {
+			continue
+		}
+		r := rect[p.To]
+		if math.Abs(p.Tip.X-r.X) > 0.5 || p.Tip.Y < r.Y || p.Tip.Y > r.Y+r.H {
+			t.Errorf("%s → %s does not enter its left edge: %v, %v", p.From, p.To, *p.Tip, r)
+		}
+		if p.LabelAt == nil || p.LabelAt.X < system.X+system.W || p.LabelAt.X > r.X {
+			t.Errorf("%s → %s: its label is not between the system and the outside one", p.From, p.To)
+		}
+	}
+	for i, p := range l.Paths {
+		for _, q := range l.Paths[i+1:] {
+			if p.From == q.From || p.To == q.To {
+				continue
+			}
+			for _, s := range stretches(p) {
+				for _, u := range stretches(q) {
+					if shared(s, u) > 1 {
+						t.Errorf("%s → %s and %s → %s run on one line", p.From, p.To, q.From, q.To)
+					}
+				}
+			}
+		}
+	}
+
+	in, _ := Layout(context.Background(), narrow(true).Container(), true)
+	for _, b := range in.Boxes {
+		if strings.HasPrefix(b.ID, "ext:") && b.Rect.Y < in.Groups[0].Rect.Y+in.Groups[0].Rect.H {
+			t.Errorf("%s calls in, yet the outside systems stand beside the system", b.ID)
+		}
+	}
+}
+
+// Seven services that each "depend on" one registry: one arrowhead into it, and the words once.
+func TestTheSameWordsArriveTogether(t *testing.T) {
+	at := func(line int) core.Provenance { return core.Provenance{File: "compose.yml", Line: line} }
+	m := core.Model{Name: "clinic"}
+	m.Nodes = append(m.Nodes, core.Node{ID: "svc:registry", Name: "registry", Kind: core.Application, Evidence: core.Declared, Prov: at(1)})
+	for i := 0; i < 4; i++ {
+		id := fmt.Sprintf("svc:s%d", i)
+		m.Nodes = append(m.Nodes, core.Node{ID: id, Name: id[4:], Kind: core.Application, Evidence: core.Declared, Prov: at(2 + i)})
+		m.Edges = append(m.Edges, core.Edge{From: id, To: "svc:registry", Label: "depends on", Prov: []core.Provenance{at(10 + i)}})
+	}
+	l, _ := Layout(context.Background(), m.Normalise().Container(), true)
+	tips, labels := map[core.Point]bool{}, 0
+	for _, p := range l.Paths {
+		tips[*p.Tip] = true
+		if p.LabelAt != nil {
+			labels++
+		}
+	}
+	if len(tips) != 1 || labels != 1 {
+		t.Errorf("%d arrowheads and %d labels into the registry, want one of each", len(tips), labels)
 	}
 }

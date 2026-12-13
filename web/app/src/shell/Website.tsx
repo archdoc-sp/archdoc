@@ -9,30 +9,22 @@ import type { Notice } from './Notice'
 import { NoticeProvider } from './Notice'
 import { ParentContext } from './parent'
 import { goTo, replaceWith, usePath } from './path'
-import { address, atOf, lineKind, lineLabel } from './line'
+import { address, atOf, lineKind, lineLabel, link, repositoryAt } from './line'
 import type { At } from '../source'
 
 /**
- * Where on the website: Start (`/`, `/new?repo=…`), one read (`/runs/{id}`), or a repository
- * (`/{owner}/{name}`), at a branch or tag (`…/tree/{name}`) or a commit (`…/commit/{hash}`), as
- * GitHub's own links are made. After `#`, the repository's own pages, as in every other place.
+ * Where on the website: Start (`/`, `/new?repo=…`), one read (`/runs/{id}`), or a repository at a
+ * line, at the address its host's own link makes (shell/line.ts): `/{owner}/{name}…` on GitHub,
+ * `/gitlab.com/…` and `/bitbucket.org/…` on the others. After `#`, the repository's own pages, as in
+ * every other place.
  */
 type Where = { page: 'start'; repo?: string } | { page: 'run'; id: number } | { page: 'repo'; owner: string; name: string; at?: At }
-
-// First segments that are the website's own, never an owner's — its accounts' pages among them, and
-// /o/, where an organisation's private projects are, so no organisation takes a public repository's
-// address.
-const reserved = new Set(['new', 'runs', 'api', 'assets', 'o', 'signin', 'account', 'invite', 'trust'])
 
 function where(path: string): Where {
   const run = path.match(/^\/runs\/(\d+)\/?$/)
   if (run) return { page: 'run', id: Number(run[1]) }
-  const repo = path.match(/^\/([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+)(?:\/(tree\/.+?|commit\/[0-9a-f]{40}))?\/?$/)
-  if (repo && !reserved.has(repo[1])) {
-    const [kind, rest] = (repo[3] ?? '').split(/\/(.*)/s)
-    const at = kind === 'tree' ? { tree: rest.split('/').map(decodeURIComponent).join('/') } : kind === 'commit' ? { commit: rest } : undefined
-    return { page: 'repo', owner: repo[1], name: repo[2], at }
-  }
+  const repo = repositoryAt(path)
+  if (repo) return { page: 'repo', ...repo }
   return { page: 'start', repo: path === '/new' ? (new URLSearchParams(location.search).get('repo') ?? undefined) : undefined }
 }
 
@@ -144,7 +136,7 @@ function RepositoryPage(props: { owner: string; name: string; at?: At; runs: Run
           </>
         ),
         still: 'Documenting the latest is free, and takes about a minute.',
-        acts: [{ label: 'Document the latest', primary: true, on: () => void runs.request(`https://github.com${address(owner, name, at)}`).then((id) => props.onRun(id)) }],
+        acts: [{ label: 'Document the latest', primary: true, on: () => void runs.request(link(owner, name, at)).then((id) => props.onRun(id)) }],
       })
     }
     return list
@@ -176,7 +168,7 @@ function RepositoryPage(props: { owner: string; name: string; at?: At; runs: Run
       </main>
     )
   }
-  if (!source) return <Start suggest={`https://github.com${address(owner, name, at)}`} runs={runs} onRun={props.onRun} onStart={props.onStart} />
+  if (!source) return <Start suggest={link(owner, name, at)} runs={runs} onRun={props.onRun} onStart={props.onStart} />
   return (
     <SourceProvider value={source}>
       <NoticeProvider value={notices}>

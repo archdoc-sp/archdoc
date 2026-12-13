@@ -79,7 +79,7 @@ Until now archdoc was a local tool: a binary, eleven commands, a web app on `loc
 becoming a **platform**, reachable three ways:
 
 - **Locally** — `archdoc` alone opens the app; no commands to learn.
-- **Hosted, public** — paste a GitHub link on a web page; no install, no account.
+- **Hosted, public** — paste a link to a public repository — GitHub, GitLab or Bitbucket — on a web page; no install, no account.
 - **Hosted, private** — sign in with GitHub, connect repositories, and they stay documented on every
   push.
 
@@ -652,7 +652,7 @@ The Landing is no longer a screen of the app. It is the home page of **the websi
 at the root domain, outside the app and its shell (`platform-plan.md` §7, "The website"). Its content
 is unchanged:
 
-- One sentence of what archdoc is, and one input: **paste a GitHub link**.
+- One sentence of what archdoc is, and one input: **paste a link** — GitHub, GitLab or Bitbucket.
 - A **gallery** of well-known repositories, already generated — Immich, Supabase, Mastodon, others.
   Each card: name, one-line summary, the diagram's thumbnail.
 - The three ways to use it: local (how to install), the GitHub Action, hosted.
@@ -1641,7 +1641,8 @@ question. The menu narrows to its icons, and the group labels become separators.
 | | **Usage** | How is it used? | Screens, API and the command lines, on one layout |
 | Keeping up | **Changes** | What changed since you last looked? | Each change, and where it landed. A count sits on the entry on a return visit |
 | | **Plan** | Did it build what you asked? | The plan check, as a checker; the question stays as the page's title |
-| In detail | **Reference** | Where is the complete detail? | Every part, route, table and flow |
+| In detail | **Documentation** | What does the documentation say? | The arc42 chapters archdoc writes, and the team's beside them (§18, item 5) |
+| | **Reference** | Where is the complete detail? | Every entry point, and what it relies on. Absent when it has neither (§18, item 5) |
 
 Settings stays as §5.5 and §5.9 have it.
 
@@ -1833,3 +1834,8 @@ takes them up: each is first-draft UI.
    and file. Home's trust sentence and the tour link to it. Open questions: the name; whether the
    rewritten sentences, quoted before and after, help a reader or alarm them; and the tags' length on
    a crowded diagram.
+5. **Documentation, a menu entry** under *In detail*, before Reference — an open book — at
+   `#/documentation`. Reference keeps two doors: every entry point, and what it relies on; *Every
+   component* and *Every table* went, since Architecture and Data already show every one, and
+   Reference's entry is absent when neither door has anything behind it. Open questions: whether In
+   detail, now three entries, is where the documentation belongs, or nearer Home.

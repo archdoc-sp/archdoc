@@ -167,10 +167,13 @@ type Node struct {
 // Column is one column of a table: its name and type as the code declares them, and the table
 // it references when it is a foreign key.
 type Column struct {
-	Name       string     `json:"name"`
-	Type       string     `json:"type,omitempty"`
-	Primary    bool       `json:"primary,omitempty"`
-	Nullable   bool       `json:"nullable,omitempty"`
+	Name     string `json:"name"`
+	Type     string `json:"type,omitempty"`
+	Primary  bool   `json:"primary,omitempty"`
+	Nullable bool   `json:"nullable,omitempty"`
+	// Unique is a column no two rows share a value of: a foreign key that is unique makes the
+	// relationship one-to-one rather than one-to-many.
+	Unique     bool       `json:"unique,omitempty"`
 	References string     `json:"references,omitempty"` // a table node's ID
 	Prov       Provenance `json:"provenance"`
 }

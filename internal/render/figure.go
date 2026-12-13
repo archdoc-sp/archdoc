@@ -173,12 +173,11 @@ func KeyOf(view core.Model) []KeyItem {
 			out = append(out, KeyItem{k, keyLabel[k]})
 		}
 	}
-	if len(view.Edges) > 0 {
-		arrow := "Arrow: what one calls or uses, and how"
-		if len(used) == 1 && used["table"] {
-			arrow = "Arrow: a foreign key, to the table it references"
-		}
-		out = append(out, KeyItem{"arrow", arrow})
+	if len(view.Edges) > 0 && isTables(view) {
+		// The tables' lines: what each end of a foreign key says (erd.go).
+		out = append(out, erdKey(view)...)
+	} else if len(view.Edges) > 0 {
+		out = append(out, KeyItem{"arrow", "Arrow: what one calls or uses, and how"})
 	}
 	if ai {
 		out = append(out, KeyItem{"italic", "Italic words: written by AI"})
@@ -223,6 +222,12 @@ func Figure(m core.Model, v View, l core.Layout, look Look) string {
 				num(x), num(y), num(x+22), num(y))
 		case "italic":
 			fmt.Fprintf(&b, `<text x="%s" y="%s" font-size="11" font-style="italic" fill="#46514f" dominant-baseline="middle">Aa</text>`+"\n", num(x+3), num(y))
+		case "erd-one", "erd-zero-one", "erd-zero-many":
+			fmt.Fprintf(&b, `<defs>%s</defs><path d="M%s,%s h22" stroke="#707070" stroke-width="1.2" fill="none" marker-end="url(#%s)"/>`+"\n",
+				erdMarkers, num(x), num(y), k.Style)
+		case "erd-key":
+			fmt.Fprintf(&b, `<rect x="%s" y="%s" width="22" height="13" rx="2" fill="#1e6b66"/><text x="%s" y="%s" font-size="8" font-weight="bold" fill="#ffffff" text-anchor="middle" dominant-baseline="middle">PK</text>`+"\n",
+				num(x), num(y-6.5), num(x+11), num(y))
 		default:
 			st := pal.styles[k.Style]
 			dash := ""
@@ -245,4 +250,39 @@ func Figure(m core.Model, v View, l core.Layout, look Look) string {
 	b.WriteString(body)
 	b.WriteString("</svg>\n</svg>\n")
 	return b.String()
+}
+
+// erdKey is a data view's key for its lines and badges: the ends its lines use, and the marks its
+// columns carry — no more.
+func erdKey(view core.Model) []KeyItem {
+	ends := map[string]bool{}
+	for _, r := range RelationsOf(view) {
+		ends[r.FromEnd], ends[r.ToEnd] = true, true
+	}
+	var out []KeyItem
+	for _, e := range [][2]string{{EndOne, "Exactly one"}, {EndZeroOne, "Zero or one"}, {EndZeroMany, "Zero or many"}} {
+		if ends[e[0]] {
+			out = append(out, KeyItem{"erd-" + e[0], e[1]})
+		}
+	}
+	var pk, fk, uq, null bool
+	for _, n := range view.Nodes {
+		for _, c := range n.Columns {
+			pk, fk = pk || c.Primary, fk || c.References != ""
+			uq, null = uq || (c.Unique && !c.Primary), null || c.Nullable
+		}
+	}
+	var marks []string
+	for _, m := range []struct {
+		on   bool
+		says string
+	}{{pk, "PK primary key"}, {fk, "FK foreign key"}, {uq, "UQ unique"}, {null, "? may be empty"}} {
+		if m.on {
+			marks = append(marks, m.says)
+		}
+	}
+	if len(marks) > 0 {
+		out = append(out, KeyItem{"erd-key", strings.Join(marks, " · ")})
+	}
+	return out
 }

@@ -96,6 +96,10 @@ kbd {
   font-size: 13px;
   flex: 0 0 auto;
 }
+.icon-btn .theme-icon {
+  display: block;
+  margin: auto;
+}
 
 
 /* ——— body ——— */

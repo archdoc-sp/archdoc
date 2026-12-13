@@ -31,17 +31,23 @@ function TableNode({ data, selected }: { data: ElementData; selected: boolean })
       {data.delta && <DeltaTag mark={data.delta} />}
       <div className="tbl-head">{n.name}</div>
       <div className="tbl-cols">
-        {rows.map((c) => (
-          <div key={c.name} className="tbl-col">
-            <span className="tbl-name">
-              {c.name}
-              {c.nullable ? '?' : ''}
-            </span>
-            <span className="tbl-type">
-              {[c.primary && 'PK', c.references && 'FK', c.type].filter(Boolean).join(' ')}
-            </span>
-          </div>
-        ))}
+        {rows.map((c) => {
+          const to = c.references?.slice(c.references.search(/[^:/]*$/))
+          return (
+            <div key={c.name} className={`tbl-col ${c.primary ? 'tbl-pk' : ''} ${c.references ? 'tbl-fk' : ''}`}>
+              <span className="tbl-keys">
+                {c.primary && <span className="tbl-badge tbl-badge-pk" title="Primary key">PK</span>}
+                {c.references && <span className="tbl-badge tbl-badge-fk" title={`Foreign key to ${to}`}>FK</span>}
+                {c.unique && !c.primary && <span className="tbl-badge tbl-badge-uq" title="Unique">UQ</span>}
+              </span>
+              <span className="tbl-name" title={c.nullable ? 'May be empty' : undefined}>
+                {c.name}
+                {c.nullable ? '?' : ''}
+              </span>
+              <span className="tbl-type">{[c.type, to && `→ ${to}`].filter(Boolean).join(' ')}</span>
+            </div>
+          )
+        })}
         {rows.length < cols.length && <div className="tbl-col tbl-more">… {cols.length - rows.length} more</div>}
       </div>
     </div>
@@ -177,7 +183,16 @@ export function RoutedEdge({ id, data, selected }: EdgeProps<FlowEdge<RouteData>
         id={id}
         path={data.d}
         className={`route ${selected ? 'route-selected' : ''} ${data.dim ? 'is-dim' : ''} ${step ? 'route-step' : ''} ${step?.now ? 'route-now' : ''}`}
-        markerEnd={selected || step?.now ? 'url(#ad-arrow-selected)' : 'url(#ad-arrow)'}
+        markerStart={data.erd?.start ? `url(#erd-${data.erd.start}${selected ? '-selected' : ''})` : undefined}
+        markerEnd={
+          data.erd
+            ? data.erd.end
+              ? `url(#erd-${data.erd.end}${selected ? '-selected' : ''})`
+              : undefined
+            : selected || step?.now
+              ? 'url(#ad-arrow-selected)'
+              : 'url(#ad-arrow)'
+        }
         interactionWidth={14}
         style={e.weight && e.weight > 1 ? { strokeWidth: Math.min(4, 1.2 + Math.log2(e.weight) * 0.4) } : undefined}
       />
@@ -241,6 +256,26 @@ export function Ghosts({ delta }: { delta: Delta }) {
   )
 }
 
+// Crow's-foot ends, as the engine draws them (internal/render/erd.go erdMarkers): the tip at the table.
+const ERD_ENDS = {
+  one: { d: 'M12 1V11M17 1V11M0 6H22', ring: false },
+  'zero-one': { d: 'M10 6H22M17 1V11', ring: true },
+  'zero-many': { d: 'M10 6H22M12 6L22 1M12 6L22 11', ring: true },
+}
+
+/** One end of a line between tables, drawn in a 22×12 box: for the markers, and for the key — where
+ *  its ring is left open, on whatever the key sits on. */
+export function ErdEnd({ end, colour, fill = 'var(--canvas)' }: { end: string; colour: string; fill?: string }) {
+  const e = ERD_ENDS[end as keyof typeof ERD_ENDS]
+  if (!e) return null
+  return (
+    <>
+      <path d={e.d} stroke={colour} strokeWidth="1.3" fill="none" />
+      {e.ring && <circle cx="6" cy="6" r="3.4" fill={fill} stroke={colour} strokeWidth="1.3" />}
+    </>
+  )
+}
+
 /** Arrowheads, defined once for every routed edge. */
 export function Markers() {
   return (
@@ -252,6 +287,13 @@ export function Markers() {
         <marker id="ad-arrow-selected" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
           <path d="M0 0L8 4L0 8z" fill="var(--canvas-accent)" />
         </marker>
+        {[false, true].flatMap((sel) =>
+          (Object.keys(ERD_ENDS) as (keyof typeof ERD_ENDS)[]).map((end) => (
+            <marker key={end + sel} id={`erd-${end}${sel ? '-selected' : ''}`} viewBox="0 0 22 12" refX="22" refY="6" markerWidth="22" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+              <ErdEnd end={end} colour={sel ? 'var(--canvas-accent)' : 'var(--route, var(--edge))'} />
+            </marker>
+          )),
+        )}
       </defs>
     </svg>
   )

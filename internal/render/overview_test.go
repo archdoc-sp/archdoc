@@ -2,6 +2,7 @@ package render
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -438,5 +439,24 @@ func TestASystemFoldsAProviderIntoItsFamily(t *testing.T) {
 	}
 	if !reached {
 		t.Error("the platform's call is not drawn into the family's box")
+	}
+}
+
+// One part that talks to nothing — a small Express app — is drawn with no arrows, and its drawing
+// says so as an empty list: the app reads [] where Go would write null.
+func TestOnePartTalkingToNothingHasAnEmptyListOfArrows(t *testing.T) {
+	m := core.Model{Name: "express", Source: "package.json", Nodes: []core.Node{
+		{ID: "app:.", Name: "express", Kind: core.Application, Technology: "Express · JavaScript", Evidence: core.Declared, Dir: ".", Prov: core.Provenance{File: "package.json", Line: 1}},
+	}}
+	d, err := OverviewLayout(context.Background(), m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := json.Marshal(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), `"arrows":[]`) || strings.Contains(string(b), "null") {
+		t.Errorf("the drawing: %s", b)
 	}
 }

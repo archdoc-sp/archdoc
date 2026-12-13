@@ -289,8 +289,8 @@ export function Tour(props: { it: Interpretation; summary: Summary; version: num
             <button className="btn btn-ink" onClick={() => go({ screen: 'architecture', level: 'container' })}>
               See the architecture, as C4 →
             </button>
-            <button className="btn btn-outline" onClick={() => go({ screen: 'reference' })}>
-              Every part, in Reference →
+            <button className="btn btn-outline" onClick={() => go({ screen: 'docs' })}>
+              Read the documentation →
             </button>
             <button className="btn btn-outline" onClick={() => go({ screen: 'unread' })}>
               What archdoc couldn’t read, or the AI write →

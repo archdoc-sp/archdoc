@@ -316,6 +316,7 @@ func tsColumns(c core.Class, byClass map[string]string) []core.Column {
 			}
 			col.Primary = strings.HasPrefix(d.Name, "Primary") || d.Options["primary"] == "true"
 			col.Nullable = d.Options["nullable"] == "true" || strings.Contains(f.Type, "null")
+			col.Unique = d.Options["unique"] == "true"
 			if to, ok := byClass[d.Target]; ok {
 				col.References = to
 			}
@@ -385,6 +386,7 @@ func pyColumns(c core.Class, classes map[string]core.Class, byName map[string]st
 			col.Type = call.Target // SQLAlchemy's classic style: id = Column(Integer, …)
 		}
 		col.Primary = call.Options["primary_key"] == "True"
+		col.Unique = call.Options["unique"] == "True"
 		col.Nullable = call.Options["nullable"] == "True" || strings.Contains(f.Type, "None") || strings.HasPrefix(f.Type, "Optional")
 		if fk := call.Options["foreign_key"]; fk != "" {
 			table, _, _ := strings.Cut(fk, ".")

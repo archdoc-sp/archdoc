@@ -2,8 +2,9 @@ name: archdoc
 description: >-
   What a pull request changes in the architecture, whether the committed architecture documentation
   is current, and the documentation as a site — read from the code, every fact cited. Offline: it
-  never calls a model. Or, in two jobs, a private repository's documentation published to archdoc:
-  mode generate reads the code and keeps the record; mode publish sends it.
+  never calls a model. Or, in jobs of their own, a private repository's documentation published to
+  archdoc: mode generate reads the code and keeps the record; mode publish sends it; mode started,
+  at the start of the run, tells archdoc the run started, so its page shows it at once.
 
 inputs:
   path:
@@ -42,16 +43,18 @@ inputs:
       Empty for the above. "generate": read the code — offline — and keep .archdoc/record.json as an
       artifact of the run, archdoc-record. "publish": in a job of its own that checks nothing out,
       take that artifact, ask GitHub for a token made for archdoc (permissions id-token: write), and
-      send it.
+      send it — or, when there is none because generate failed, tell archdoc the run sent none.
+      "started": in a job of its own at the start of the run, which checks nothing out, tell archdoc
+      the run started; it sends no file, and never fails the run.
     default: ""
   project:
-    description: The project's id, prj_…, from its setup page on archdoc. For mode publish.
+    description: The project's id, prj_…, from its setup page on archdoc. For modes publish and started.
     default: ""
   url:
-    description: Where archdoc is. For mode publish.
+    description: Where archdoc is. For modes publish and started.
     default: https://app.archdoc.dev
   audience:
-    description: What the token is made for; archdoc takes only its own. For mode publish.
+    description: What the token is made for; archdoc takes only its own. For modes publish and started.
     default: https://app.archdoc.dev
 
 outputs:
@@ -66,9 +69,9 @@ runs:
   using: composite
   steps:
     # archdoc is built from this action's own source, at the version the workflow names. The web app
-    # is built only for a site: comparing, checking and the record do not need it. Publishing needs
-    # no archdoc at all.
-    - if: inputs.mode != 'publish'
+    # is built only for a site: comparing, checking and the record do not need it. Publishing, and
+    # saying the run started, need no archdoc at all.
+    - if: inputs.mode == '' || inputs.mode == 'generate'
       uses: actions/setup-go@v5
       with:
         go-version-file: ${{ github.action_path }}/go.mod
@@ -80,7 +83,7 @@ runs:
         # action as ./ — which the engine's CI does.
         node-version: 24
     - name: Build archdoc
-      if: inputs.mode != 'publish'
+      if: inputs.mode == '' || inputs.mode == 'generate'
       shell: bash
       env:
         SITE: ${{ inputs.site }}
@@ -135,23 +138,29 @@ runs:
         include-hidden-files: true
 
     # mode publish: the record from the generate job, a token GitHub makes for archdoc, and one request.
+    # The job runs when generate failed too (the workflow's "if: ${{ !cancelled() }}"): with no record
+    # to download, it tells archdoc the run sent none, so the project's page stops waiting.
     - if: inputs.mode == 'publish'
       uses: actions/download-artifact@v4
+      continue-on-error: true
       with:
         name: archdoc-record
         path: ${{ runner.temp }}/archdoc-record
+    # mode started: no file — a token, and that the run started.
     - name: Publish to archdoc
-      if: inputs.mode == 'publish'
+      if: inputs.mode == 'publish' || inputs.mode == 'started'
       shell: bash
       env:
         ARCHDOC_URL: ${{ inputs.url }}
         ARCHDOC_PROJECT: ${{ inputs.project }}
         ARCHDOC_RECORD: ${{ runner.temp }}/archdoc-record/record.json
+        ARCHDOC_SEND: ${{ inputs.mode == 'started' && 'started' || 'record' }}
         AUDIENCE: ${{ inputs.audience }}
       run: |
         set -euo pipefail
         if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
-          echo "archdoc: GitHub gave this job no way to ask for a token — give the publish job 'permissions: id-token: write'" >&2
+          echo "archdoc: GitHub gave this job no way to ask for a token — give the job 'permissions: id-token: write'" >&2
+          [ "$ARCHDOC_SEND" = started ] && exit 0
           exit 1
         fi
         ARCHDOC_TOKEN=$(curl -sS -G -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \

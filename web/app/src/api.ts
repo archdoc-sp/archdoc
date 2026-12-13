@@ -58,6 +58,8 @@ export interface Column {
   type?: string
   primary?: boolean
   nullable?: boolean
+  /** Unique: a foreign key that is unique makes its relationship one to one. */
+  unique?: boolean
   /** The table it references, by element ID. */
   references?: string
   provenance: Provenance
@@ -298,6 +300,9 @@ export interface SceneResponse {
   deployment?: boolean
   /** What the diagram is (rule 23): its C4 type and scope, its plain name. */
   heading?: { title: string; plain: string; c4: boolean }
+  /** A data view's relationships: each foreign key's columns and the kind at each end — "one",
+   *  "zero-one" or "zero-many" — read from the keys; no ends where no column says. */
+  relations?: { from: string; to: string; columns?: string[]; from_end?: string; to_end?: string }[]
   /** Its key: exactly the box styles it uses, the arrow, and italics where AI wrote words. */
   key?: { style: string; label: string }[]
   /** Containers with more components than a diagram shows: they open on their main ones. */

@@ -1113,6 +1113,17 @@ func layOut(ctx context.Context, om overviewModel, parts []overviewPart) (Overvi
 		return OverviewDrawing{}, err
 	}
 	d.Arrows = arrows
+	// A list with nothing in it is still a list: a part that talks to nothing has no arrows, and a
+	// renderer reads [] where Go would write null.
+	if d.Zones == nil {
+		d.Zones = []OverviewZone{}
+	}
+	if d.Boxes == nil {
+		d.Boxes = []OverviewBox{}
+	}
+	if d.Arrows == nil {
+		d.Arrows = []OverviewArrow{}
+	}
 	return d, nil
 }
 

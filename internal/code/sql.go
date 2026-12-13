@@ -40,18 +40,23 @@ var (
 	sqlReferences = regexp.MustCompile(`(?is)\bREFERENCES\s+([^\s(]+)`)
 	sqlNotNull    = regexp.MustCompile(`(?is)\bNOT\s+NULL\b`)
 	sqlPrimaryKey = regexp.MustCompile(`(?is)\bPRIMARY\s+KEY\b`)
-	sqlTypeEnd    = regexp.MustCompile(`(?is)\s(NOT|NULL|DEFAULT|PRIMARY|REFERENCES|UNIQUE|CHECK|CONSTRAINT|GENERATED|COLLATE|AUTO_INCREMENT|AUTOINCREMENT|ON|COMMENT)\b`)
-	sqlWayBack    = regexp.MustCompile(`(?im)^--\s*(\+goose\s+Down|migrate:down|\+migrate\s+Down)\b`)
-	sqlDownFile   = regexp.MustCompile(`(?i)([._-]down\.sql$|(^|/)(down|rollback|rollbacks)/)`)
+	sqlUnique     = regexp.MustCompile(`(?is)\bUNIQUE\b`)
+	// A uniqueness constraint over columns, where a column would be: UNIQUE (a), UNIQUE KEY k (a).
+	sqlUniqueOn = regexp.MustCompile(`(?is)^UNIQUE\s*(?:KEY|INDEX)?\s*[^\s(]*\s*\(([^)]*)\)`)
+	// CREATE UNIQUE INDEX name ON table (column): its own statement.
+	sqlUniqueIndex = regexp.MustCompile(`(?is)^CREATE\s+UNIQUE\s+INDEX\s+(?:CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?(?:[^\s(]+\s+)?ON\s+(?:ONLY\s+)?([^\s(]+)\s*(?:USING\s+\w+\s*)?\(([^)]*)\)`)
+	sqlTypeEnd     = regexp.MustCompile(`(?is)\s(NOT|NULL|DEFAULT|PRIMARY|REFERENCES|UNIQUE|CHECK|CONSTRAINT|GENERATED|COLLATE|AUTO_INCREMENT|AUTOINCREMENT|ON|COMMENT)\b`)
+	sqlWayBack     = regexp.MustCompile(`(?im)^--\s*(\+goose\s+Down|migrate:down|\+migrate\s+Down)\b`)
+	sqlDownFile    = regexp.MustCompile(`(?i)([._-]down\.sql$|(^|/)(down|rollback|rollbacks)/)`)
 	// A table constraint, where a column would be: it defines no column of its own.
 	sqlNoColumn = regexp.MustCompile(`(?is)^(UNIQUE|CHECK|EXCLUDE|LIKE|INDEX|KEY|FULLTEXT|SPATIAL|PERIOD)\b`)
 )
 
 type sqlColumn struct {
-	name, typ         string
-	nullable, primary bool
-	references        string // the table it points at, as written
-	at                core.Provenance
+	name, typ                 string
+	nullable, primary, unique bool
+	references                string // the table it points at, as written
+	at                        core.Provenance
 }
 
 type sqlTable struct {
@@ -141,6 +146,15 @@ func sqlSchemas(repo, dir string) []core.SourceFile {
 				for _, item := range sqlSplit(st.text, m[4], len(st.text)) {
 					sqlChange(t, st.text[item[0]:item[1]], at(item[0]))
 				}
+			case sqlUniqueIndex.MatchString(st.text):
+				m := sqlUniqueIndex.FindStringSubmatch(st.text)
+				if _, t := find(sqlName(m[1])); t != nil {
+					if names := strings.Split(m[2], ","); len(names) == 1 {
+						if c := t.column(sqlName(names[0])); c != nil {
+							c.unique = true
+						}
+					}
+				}
 			case sqlDrop.MatchString(st.text):
 				for _, name := range strings.Split(sqlDrop.FindStringSubmatch(st.text)[1], ",") {
 					if i, t := find(sqlName(name)); t != nil {
@@ -165,6 +179,9 @@ func sqlSchemas(repo, dir string) []core.SourceFile {
 			}
 			if col.primary {
 				opts["primary"] = "true"
+			}
+			if col.unique {
+				opts["unique"] = "true"
 			}
 			d := core.Decorator{Name: "Column", Options: opts, Prov: col.at}
 			if _, to := find(col.references); to != nil {
@@ -202,6 +219,13 @@ func sqlDefine(t *sqlTable, item string, at core.Provenance) {
 				c.references = sqlName(m[2])
 			}
 		}
+	case sqlUniqueOn.MatchString(item):
+		// Unique over one column makes it unique; over several, only their combination is.
+		if names := strings.Split(sqlUniqueOn.FindStringSubmatch(item)[1], ","); len(names) == 1 {
+			if c := t.column(sqlName(names[0])); c != nil {
+				c.unique = true
+			}
+		}
 	case sqlNoColumn.MatchString(item):
 	default:
 		name, rest, _ := strings.Cut(item, " ")
@@ -216,6 +240,7 @@ func sqlDefine(t *sqlTable, item string, at core.Provenance) {
 			c.typ = strings.TrimSpace(rest[:loc[0]])
 		}
 		c.primary = sqlPrimaryKey.MatchString(rest)
+		c.unique = sqlUnique.MatchString(rest)
 		c.nullable = !c.primary && !sqlNotNull.MatchString(rest)
 		if m := sqlReferences.FindStringSubmatch(rest); m != nil {
 			c.references = sqlName(m[1])

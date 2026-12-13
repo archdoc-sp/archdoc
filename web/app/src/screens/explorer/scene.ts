@@ -77,6 +77,9 @@ export interface RouteData extends Record<string, unknown> {
   delta?: Mark
   /** What a scenario's step puts on the arrow, in place of its label: see Highlight.arrows. */
   step?: { label: string; now: boolean }
+  /** A line between tables: its kind at the end it starts from (the table pointed at) and the end it
+   *  reaches (the table holding the key), drawn in crow's-foot notation instead of an arrowhead. */
+  erd?: { start?: string; end?: string }
 }
 
 // ——— the change overlay (surface-spec §5.2, §6.7) ———
@@ -241,6 +244,7 @@ export function toFlow(
   }
 
   const paths = new Map((layout.paths ?? []).map((p) => [edgeKey(p), p]))
+  const relations = sc.relations && new Map(sc.relations.map((r) => [`${r.from}>${r.to}`, r]))
   const flowEdges: FlowEdge[] = []
   for (const e of edges) {
     const p = paths.get(edgeKey(e))
@@ -256,7 +260,8 @@ export function toFlow(
           !lit ||
           (!!found && !found.lit.has(e.from) && !found.lit.has(e.to)) ||
           (!!shown?.arrows ? !shown.arrows.has(key) : !!shown && !(shown.lit.has(e.from) && shown.lit.has(e.to))), delta: opts.delta?.edges.get(key),
-        step: shown?.arrows?.get(key) } satisfies RouteData,
+        step: shown?.arrows?.get(key),
+        erd: relations && ((r) => ({ start: r?.to_end, end: r?.from_end }))(relations.get(`${e.from}>${e.to}`)) } satisfies RouteData,
       selected: opts.selected === key,
     })
   }

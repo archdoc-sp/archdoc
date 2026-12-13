@@ -38,7 +38,7 @@ export function Gone(
     rows = [
       { label: 'Home', sub: 'what this is', on: () => go({ screen: 'home' }) },
       { label: 'Architecture', sub: 'how it is put together', on: () => go({ screen: 'architecture' }) },
-      { label: 'Reference', sub: 'the complete detail', on: () => go({ screen: 'reference' }) },
+      { label: 'Documentation', sub: 'the chapters, written out', on: () => go({ screen: 'docs' }) },
     ]
   } else if (props.kind === 'version') {
     q = 'Which version is this?'
@@ -101,7 +101,7 @@ function PartGone(props: { id: string; shown: number; name: string; go: Go; comp
     ]
   } else {
     s2 = can.history ? 'archdoc has no record of a part with that name in any version.' : 'This site keeps one version, so it can’t say where it went.'
-    rows = [{ label: 'Reference', sub: 'every part, as this version has it', on: () => props.go({ screen: 'reference' }) }]
+    rows = [{ label: 'Architecture', sub: 'every part, as this version has it', on: () => props.go({ screen: 'architecture', level: 'container' }) }]
   }
   const s = `${label} isn’t in this version of ${props.name}.`
   if (props.compact) {

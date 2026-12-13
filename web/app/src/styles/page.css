@@ -412,18 +412,29 @@ button.trust {
 
 /* Documents is a reading page (UI consistency, 10): its chapters and the open one side by side inside
    the one centred column, the chapters' heading at the column's left edge. */
+/* Documentation is a section of its own, laid out as a documentation site: the chapters docked
+   against the menu, held in view while the page scrolls, and the chapter in all the space to their
+   right — not one block centred in the page. It undoes the page's padding to sit flush. */
 .documents {
   display: flex;
-  max-width: 1080px;
-  margin: 0 auto;
+  margin: calc(-1 * var(--page-top)) calc(-1 * var(--page-side)) -56px;
+  min-height: calc(100% + var(--page-top) + 56px);
 }
 .doc-rail {
   flex: 0 0 280px;
   border-right: 1px solid var(--hair);
-  padding: 0 0 24px;
+  padding: var(--page-top) 0 24px;
+  /* Held from the scroller's own edge, not its padding's; as tall as the screen under the top bar,
+     so its rule runs the page's height. */
+  position: sticky;
+  top: calc(-1 * var(--page-top));
+  align-self: flex-start;
+  height: calc(100vh - 50px);
+  overflow: auto;
+  box-sizing: border-box;
 }
 .doc-rail-head {
-  padding: 0 18px 14px 0;
+  padding: 0 18px 14px;
 }
 .doc-meter {
   display: flex;
@@ -530,10 +541,14 @@ button.trust {
 .doc-main {
   flex: 1 1 auto;
   min-width: 0;
-  padding: 0 0 0 40px;
+  padding: var(--page-top) var(--page-side) 56px 48px;
+}
+/* The chapter on its own, outside the documents' layout, keeps the page's padding. */
+.shell-main > .doc-main {
+  padding: 0;
 }
 .doc-reading {
-  max-width: 780px;
+  max-width: 1200px;
 }
 .doc-head {
   display: flex;
@@ -743,13 +758,16 @@ button.trust {
   }
   .doc-rail {
     flex: 0 0 auto;
+    position: static;
+    align-self: stretch;
+    height: auto;
     border-right: 0;
     border-bottom: 1px solid var(--hair);
     max-height: 40vh;
     overflow: auto;
   }
   .doc-main {
-    padding: 20px 0 0;
+    padding: 20px var(--page-side) 56px;
   }
 }
 .markdown-body table,

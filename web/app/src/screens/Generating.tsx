@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Branches, HostedRun, Runs } from '../source'
 import { WebsiteBar, engineHome } from '../shell/WebsiteBar'
+import { hostName, hostOf, link } from '../shell/line'
 
 type Phase = NonNullable<HostedRun['phase']>
 
@@ -67,7 +68,7 @@ export function Generating(props: { run?: HostedRun; error?: Error; runs: Runs; 
     }
   } else if (r.failure === 'not_found') {
     q = 'Can archdoc read this?'
-    sentence = `GitHub shows no public repository at ${repo}. It may be private, or not exist — private repositories need an account, which the website doesn’t have yet.`
+    sentence = `${hostName(hostOf(r.owner))} shows no public repository at ${repo}. It may be private, or not exist — private repositories need an account, which the website doesn’t have yet.`
     act = another
   } else if (r.failure === 'too_big') {
     q = 'Can archdoc read this?'
@@ -166,7 +167,7 @@ function OtherBranches(props: { run: HostedRun; runs: Runs; onRun: (id: number) 
   const others = (found?.branches ?? []).filter((b) => b !== here)
   const read = (b: string) => {
     setAsking(b)
-    runs.request(`${run.repository}/tree/${b}`).then(onRun, (e: Error) => (setAsking(undefined), setError(e.message)))
+    runs.request(link(run.owner, run.name, { tree: b })).then(onRun, (e: Error) => (setAsking(undefined), setError(e.message)))
   }
   return (
     <div className="gen-branches">
@@ -180,10 +181,10 @@ function OtherBranches(props: { run: HostedRun; runs: Runs; onRun: (id: number) 
               </button>
             ))}
           </div>
-          {(others.length > offered || found?.more) && <p className="muted small">Another branch, or a tag: paste its GitHub link on the start page.</p>}
+          {(others.length > offered || found?.more) && <p className="muted small">Another branch, or a tag: paste its {hostName(hostOf(run.owner))} link on the start page.</p>}
         </>
       ) : (
-        <p className="muted small">{found ? `${run.owner}/${run.name} has no other branch.` : 'GitHub didn’t say which other branches there are.'}</p>
+        <p className="muted small">{found ? `${run.owner}/${run.name} has no other branch.` : `${hostName(hostOf(run.owner))} didn’t say which other branches there are.`}</p>
       )}
       {error && <p className="gen-error">{error}</p>}
     </div>

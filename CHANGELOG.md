@@ -6,6 +6,22 @@ what is different for a user.
 
 ## Unreleased
 
+- **Overview opens for a project with one part and nothing it talks to.** It stopped with "Something went
+  wrong": its drawing had no arrows, written as nothing rather than an empty list. Versions already read
+  open too.
+
+- **The website reads public repositories on GitLab and Bitbucket too.** Paste a link to one on
+  gitlab.com or bitbucket.org — the repository, or the link the host shows for a branch, a tag or a
+  commit — as on GitHub. Each gets an address that is its host's link without `https://`:
+  `/gitlab.com/group/project`, `/bitbucket.org/workspace/repository`; GitHub's addresses are
+  unchanged. Start, the branch menu and every message name the host the link is on.
+
+- **Publishing from CI says when a run starts.** The Action's `mode: started`, in a job of its own beside
+  generate, tells archdoc the run started — no file, no checkout, and it never fails the run — so the
+  project's page shows it at once instead of when the record arrives. When generate fails, the publish
+  job tells archdoc the run sent no record. The GitLab template and the Bitbucket pipe
+  (`ARCHDOC_SEND: started`) do the same.
+
 - **Show the AI's work, or hide it.** Enhance with AI's box has a switch: off, every page reads as from
   the code alone — no description, explanation, feature or scenario the AI wrote — and the button says
   *AI hidden*; on, it is all back at once. Nothing is removed or asked again, so it costs nothing; the

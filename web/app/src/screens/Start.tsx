@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Branches, Runs, StartOffer } from '../source'
 import { Refusal, useSource } from '../source'
 import { WebsiteBar, engineHome } from '../shell/WebsiteBar'
+import { bareRepository, hostName, link as linkTo, linkHost } from '../shell/line'
 
 /**
  * Start (platform-surface §5.1): the page the website's link box opens, `/new?repo=…`, which asks at
@@ -43,6 +44,8 @@ export function Start(props: { repo?: string; suggest?: string; runs: Runs; onRu
   }, [props.repo, ask])
 
   const kind = refused instanceof Refusal ? refused.kind : refused ? 'unavailable' : null
+  const host = linkHost(link)
+  const where = host ? hostName(host) : 'its host'
   return (
     <div className="shell">
       <WebsiteBar onStart={props.onStart} />
@@ -50,7 +53,7 @@ export function Start(props: { repo?: string; suggest?: string; runs: Runs; onRu
         <div className="start">
           <h1 className="start-claim">
             {props.suggest
-              ? `archdoc hasn’t read ${props.suggest.replace('https://github.com/', '')} yet.`
+              ? `archdoc hasn’t read ${props.suggest.replace(/^https:\/\/(github\.com\/)?/, '')} yet.`
               : 'The architecture of any repository, read from its code — every box and arrow cites the line that proves it.'}
           </h1>
           <form
@@ -58,13 +61,13 @@ export function Start(props: { repo?: string; suggest?: string; runs: Runs; onRu
             onSubmit={(e) => {
               e.preventDefault()
               if (!link.trim()) return
-              // Another branch than the default is read by its own link, as GitHub makes it.
-              void ask(choice && branch && branch !== choice.default ? `https://github.com/${choice.owner}/${choice.name}/tree/${branch}` : link.trim(), false)
+              // Another branch than the default is read by its own link, as its host makes it.
+              void ask(choice && branch && branch !== choice.default ? linkTo(choice.owner, choice.name, { tree: branch }) : link.trim(), false)
             }}
           >
             <input
-              aria-label="GitHub repository link"
-              placeholder="Paste a GitHub link — github.com/owner/repo"
+              aria-label="Repository link"
+              placeholder="Paste a link — github.com, gitlab.com or bitbucket.org"
               value={link}
               onChange={(e) => setLink(e.target.value)}
               autoFocus
@@ -84,23 +87,23 @@ export function Start(props: { repo?: string; suggest?: string; runs: Runs; onRu
               </label>
             )}
             <button className="btn btn-ink" type="submit" disabled={asking || !link.trim()}>
-              {asking ? 'Asking GitHub…' : 'Show its architecture'}
+              {asking ? `Asking ${where}…` : 'Show its architecture'}
             </button>
           </form>
           {kind && (
             <p className="start-msg" role="alert">
-              {kind === 'not_github'
-                ? 'That isn’t a link to a GitHub repository. It should look like github.com/immich-app/immich.'
+              {kind === 'unsupported'
+                ? 'That isn’t a link to a repository on GitHub, GitLab or Bitbucket. It should look like github.com/immich-app/immich.'
                 : kind === 'not_found'
-                  ? 'GitHub shows no public repository there. It may be private, or not exist — private repositories need an account, which the website doesn’t have yet.'
+                  ? `${host ? hostName(host) : 'Its host'} shows no public repository there. It may be private, or not exist — private repositories need an account, which the website doesn’t have yet.`
                   : kind === 'no_ref'
-                    ? `${refused!.message}. A link to a branch, tag or commit is the one GitHub shows for it.`
+                    ? `${refused!.message}. A link to a branch, tag or commit is the one ${where} shows for it.`
                   : `archdoc couldn’t take the request: ${refused!.message}`}
             </p>
           )}
           <Offer />
           <p className="start-note">
-            No account needed for public repositories. A branch, tag or commit: paste its GitHub link. On your own machine archdoc has no limits and sends nothing:{' '}
+            No account needed for public repositories on GitHub, GitLab or Bitbucket. A branch, tag or commit: paste its link, as the host shows it. On your own machine archdoc has no limits and sends nothing:{' '}
             <a href={engineHome} target="_blank" rel="noopener noreferrer">{engineHome.replace('https://', '')}</a>.
           </p>
         </div>
@@ -181,15 +184,12 @@ function Offer() {
   )
 }
 
-// A link to a repository itself — not to a branch, a tag or a commit, which name what to read.
-const bareRepository = /^(https?:\/\/)?(www\.)?github\.com\/[A-Za-z0-9-]+\/[A-Za-z0-9._-]+?(\.git)?\/?$/i
-
-/** The branches of the repository a link names, once typing stops; none for anything else, or when GitHub does not say. */
+/** The branches of the repository a link names, once typing stops; none for anything else, or when its host does not say. */
 function useBranches(runs: Runs, link: string): Branches | null {
   const [found, setFound] = useState<{ link: string; branches: Branches } | null>(null)
   const l = link.trim()
   useEffect(() => {
-    if (!bareRepository.test(l)) return
+    if (!bareRepository(l)) return
     let stale = false
     const t = setTimeout(() => {
       runs.branches(l).then(

@@ -2276,3 +2276,27 @@ of what a box runs, its zone-like boundary, chips on the arrows; Classic C4 is s
 centred, the type in brackets, a plain boundary, plain labels.
 → `internal/render/c4grid.go`, `c4route.go`, `logos.go`, `layout.go` (LayoutVersion 14); app `screens/explorer/parts.tsx`, `scene.ts`, `styles/explorer.css`; tests `c4grid_test.go`
 
+**2026-12-02 — Outside systems beside a narrow system; arrows that say the same arrive together**
+The user: the diagrams came out more vertical than horizontal; Box Office's outside systems would sit
+better on the right. A C4 view is laid out both ways — the outside systems below the system, or in a
+column beside it, each level with what calls it, its arrow straight across or on a lane of its own,
+the labels in a column before them — and the one nearer a page's shape is kept. Beside only where it
+reads cleanly: every caller the rightmost box of its row, no outside system calling in; otherwise
+below (Immich's three-wide system keeps them below). The arrows into one box that say the same thing —
+seven services that each "depend on" a registry — share their last stretch, one arrowhead and one
+label; each different saying keeps its own. On six test subjects' 44 C4 views, no two arrows run on
+one line but out of one box or into one, and every arrowhead is on its target.
+→ `internal/render/c4side.go`, `c4grid.go` (LayoutVersion 16); tests `c4grid_test.go`
+
+
+**2026-12-02 — The Data view as an entity-relationship diagram**
+The user: the Data view's boxes needed better organisation, the kind of each relationship, and a mark
+for primary and foreign keys. The tables go on the grid, each table a key points at above the tables
+pointing at it; a long chain of keys (Box Office's organisers to check-ins) folds into rows in that
+order — never below what it points at — when that comes nearer a page's shape. Each line carries its
+columns' names and crow's-foot ends read from the keys alone: exactly one, or zero or one where the key
+may be null, at the table pointed at; zero or many, or zero or one where the key is unique or is its
+table's one primary key, at the table holding it. A relation an ORM declares without a column says no
+kind. Columns gain `unique` (SQL, TypeORM, SQLAlchemy, JPA; record format 6), and each row a PK, FK or
+UQ badge. The key lists only the ends and badges a diagram uses.
+→ `internal/render/erd.go`, `svg.go`, `c4grid.go` (LayoutVersion 17); `web/app` explorer; tests `erd_test.go`, `test/erd.test.ts`

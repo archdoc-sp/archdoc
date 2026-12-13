@@ -66,7 +66,21 @@ type gridEdge struct {
 	pts          []core.Point
 }
 
-func gridLayout(view core.Model, group bool) (core.Layout, bool) {
+// gridOpts are the grid's choices a kind of view makes.
+type gridOpts struct {
+	// separate gives each line its own ports at both ends, and its own track out of a box: an
+	// entity-relationship diagram's, whose ends each carry their own kind.
+	separate bool
+	// fill fills the rows in the layers' order, each as wide as a row may be, instead of a row per layer:
+	// a long chain then folds into a few rows, what it starts from above it or in its row, never below.
+	fill bool
+}
+
+func gridPlace(view core.Model, group bool) (core.Layout, bool) {
+	return gridPlaceWith(view, group, gridOpts{})
+}
+
+func gridPlaceWith(view core.Model, group bool, opts gridOpts) (core.Layout, bool) {
 	if len(view.Stages) > 0 || len(view.Nodes) == 0 {
 		return core.Layout{}, false
 	}
@@ -103,7 +117,7 @@ func gridLayout(view core.Model, group bool) (core.Layout, bool) {
 		edges = append(edges, ge)
 	}
 
-	rows := gridRows(order, edges, len(inside) > 0)
+	rows := gridRows(order, edges, len(inside) > 0, opts.fill)
 	placeColumns(rows, edges)
 
 	// Ports: the arrows out of a box spread along its bottom, those into it along its top, each in the
@@ -139,8 +153,8 @@ func gridLayout(view core.Model, group bool) (core.Layout, bool) {
 
 	// Channels and lanes first by index: channel i is below row i; lane j is right of column j.
 	type span struct {
-		a, b float64 // along the channel or lane
-		edge *gridEdge
+		a, b  float64 // along the channel or lane
+		edge  *gridEdge
 		which int // 0: chanA, 1: chanB, 2: lane
 	}
 	chans := map[int][]span{}
@@ -186,27 +200,16 @@ func gridLayout(view core.Model, group bool) (core.Layout, bool) {
 	// Tracks, shared: a box's arrows leave along one line in the channel below it and branch to each
 	// target; the arrows into a box arrive along one line in the channel above it; a box's arrows down
 	// one lane share it. Lines that overlap along a channel or lane take different tracks.
-	// Where arrows carry words — context, containers — each arrives on its own line, with its own label;
-	// where they do not — components — the arrows into one box share their last stretches.
-	bundle := true
-	for _, ge := range edges {
-		if ge.label != "" {
-			bundle = false
-			break
-		}
-	}
+	// The arrows into one box that say the same — no words, as a component view's imports, or the same
+	// words, as seven services that each "depend on" one registry — share their last stretch, one
+	// arrowhead and one label. Each different saying arrives on a line of its own, with its own label.
 	type key struct {
 		kind  int // 0: out of a box, 1: into a box, 2: down a lane
 		where int
 		node  *gridNode
-		edge  *gridEdge // an arrow on a line of its own
+		words string // what the arrows into a box say, where they arrive together
 	}
-	keyName := func(k key) string {
-		if k.node != nil {
-			return k.node.n.ID
-		}
-		return k.edge.e.From + "\x00" + k.edge.e.To
-	}
+	keyName := func(k key) string { return k.node.n.ID + "\x00" + k.words }
 	type run struct {
 		k    key
 		a, b float64
@@ -226,17 +229,14 @@ func gridLayout(view core.Model, group bool) (core.Layout, bool) {
 	keyOf := func(sp span) key {
 		switch sp.which {
 		case 0:
-			return key{0, sp.edge.chanA, sp.edge.from, nil}
-		case 1:
-			if bundle {
-				return key{1, sp.edge.chanB, sp.edge.to, nil}
+			if opts.separate {
+				return key{0, sp.edge.chanA, sp.edge.from, sp.edge.e.From + "\x00" + sp.edge.e.To}
 			}
-			return key{1, sp.edge.chanB, nil, sp.edge}
+			return key{0, sp.edge.chanA, sp.edge.from, ""}
+		case 1:
+			return key{1, sp.edge.chanB, sp.edge.to, sp.edge.label}
 		}
-		if bundle { // one trunk down a lane into each box
-			return key{2, sp.edge.lane, sp.edge.to, nil}
-		}
-		return key{2, sp.edge.lane, nil, sp.edge}
+		return key{2, sp.edge.lane, sp.edge.to, sp.edge.label} // one trunk down a lane for each saying
 	}
 	for c, ss := range chans {
 		for _, sp := range ss {
@@ -273,26 +273,42 @@ func gridLayout(view core.Model, group bool) (core.Layout, bool) {
 			}
 			return keyName(rs[i].k) < keyName(rs[j].k)
 		})
-		var ends []float64
-		for _, r := range rs {
-			t := -1
-			for k, end := range ends {
-				if end < r.a-1e-9 {
-					t = k
-					break
+		// In a channel, the lines leaving the boxes above take the upper tracks and the lines arriving at
+		// the boxes below the lower ones: a line's drop out of a box and another's drop into the box below
+		// then never share a stretch, which would leave a reader unsure which way either runs.
+		first := func(rs []*run, from int) int {
+			var ends []float64
+			for _, r := range rs {
+				t := -1
+				for k, end := range ends {
+					if end < r.a-1e-9 {
+						t = k
+						break
+					}
 				}
+				if t < 0 {
+					t = len(ends)
+					ends = append(ends, 0)
+				}
+				ends[t] = r.b + 0.0001
+				trackOf[r.k] = from + t
 			}
-			if t < 0 {
-				t = len(ends)
-				ends = append(ends, 0)
-			}
-			ends[t] = r.b + 0.0001
-			trackOf[r.k] = t
+			return len(ends)
 		}
+		var outs, ins []*run
+		for _, r := range rs {
+			if r.k.kind == 1 {
+				ins = append(ins, r)
+			} else {
+				outs = append(outs, r)
+			}
+		}
+		n := first(outs, 0)
+		n += first(ins, n)
 		if place[0] == 0 {
-			chanTracks[place[1]] = len(ends)
+			chanTracks[place[1]] = n
 		} else {
-			laneTracks[place[1]] = len(ends)
+			laneTracks[place[1]] = n
 		}
 	}
 	for _, ss := range chans {
@@ -315,8 +331,13 @@ func gridLayout(view core.Model, group bool) (core.Layout, bool) {
 	// above a box is as tall as the labels arriving there need.
 	chanLabel := map[int]float64{}
 	stack := map[*gridNode]float64{}
+	labelled := map[string]bool{} // a box and a saying whose one label is counted
 	for _, ge := range edges {
 		if ge.label != "" && !ge.up && !ge.same {
+			if labelled[ge.to.n.ID+"\x00"+ge.label] {
+				continue
+			}
+			labelled[ge.to.n.ID+"\x00"+ge.label] = true
 			stack[ge.to] += ge.lh + 4
 			chanLabel[ge.chanB] = math.Max(chanLabel[ge.chanB], stack[ge.to])
 		}
@@ -396,21 +417,35 @@ func gridLayout(view core.Model, group bool) (core.Layout, bool) {
 	// What leaves a box leaves together, from the middle of its edge. What arrives arrives together
 	// too where arrows carry no words; where they do, each has its own port, spread along the edge in
 	// the order of where it comes from, so its label stands on its own line.
+	// An arrow back up, or along a row, leaves or enters on a port of its own beside the middle, so it
+	// never runs on the line of those arriving at the top or leaving from the bottom: whatever leaves a
+	// box upward leaves left of the middle, whatever enters from below enters right of it — so the one
+	// leaving a box and the one entering the box above it, in the same column, never line up.
+	const aside = 14.0
 	for _, ge := range edges {
 		ge.out.x = ge.from.x + ge.from.w/2
 		ge.in.x = ge.to.x + ge.to.w/2
+		if ge.up {
+			ge.out.x -= aside
+			ge.in.x += aside
+		}
+		if ge.same {
+			ge.in.x += aside
+		}
 	}
-	if !bundle {
+	// Where each line keeps its own ports, the lines leaving a box spread along its edge too, in the
+	// order of where each goes.
+	if opts.separate {
 		for _, g := range order {
-			for _, ends := range [][]*gridEnd{g.topPorts, g.downPorts} {
-				var ins []*gridEnd
+			for _, ends := range [][]*gridEnd{g.downPorts, g.topPorts} {
+				var outs []*gridEnd
 				for _, e := range ends {
-					if e == e.edge.in {
-						ins = append(ins, e)
+					if e == e.edge.out {
+						outs = append(outs, e)
 					}
 				}
-				sort.SliceStable(ins, func(i, j int) bool {
-					a, b := ins[i].other, ins[j].other
+				sort.SliceStable(outs, func(i, j int) bool {
+					a, b := outs[i].other, outs[j].other
 					if a.col != b.col {
 						return a.col < b.col
 					}
@@ -419,13 +454,57 @@ func gridLayout(view core.Model, group bool) (core.Layout, bool) {
 					}
 					return a.n.ID < b.n.ID
 				})
-				k := float64(len(ins))
-				use := math.Min(g.w-40, (k-1)*44)
-				for i, e := range ins {
-					if k > 1 {
-						e.x = g.x + g.w/2 - use/2 + use*float64(i)/(k-1)
-					}
+				k := float64(len(outs))
+				if k < 2 {
+					continue
 				}
+				use := math.Min(g.w-40, (k-1)*36)
+				for i, e := range outs {
+					e.x = g.x + g.w/2 - use/2 + use*float64(i)/(k-1)
+				}
+			}
+		}
+	}
+
+	// Each saying arriving at a box has a port of its own along the edge, in the order of where its first
+	// arrow comes from; its arrows all arrive there.
+	for _, g := range order {
+		for _, ends := range [][]*gridEnd{g.topPorts, g.downPorts} {
+			var ins []*gridEnd
+			for _, e := range ends {
+				if e == e.edge.in {
+					ins = append(ins, e)
+				}
+			}
+			sort.SliceStable(ins, func(i, j int) bool {
+				a, b := ins[i].other, ins[j].other
+				if a.col != b.col {
+					return a.col < b.col
+				}
+				if a.row != b.row {
+					return a.row < b.row
+				}
+				return a.n.ID < b.n.ID
+			})
+			var sayings []string
+			seen := map[string]bool{}
+			for _, e := range ins {
+				if !seen[e.edge.label] {
+					seen[e.edge.label] = true
+					sayings = append(sayings, e.edge.label)
+				}
+			}
+			k := float64(len(sayings))
+			if k < 2 {
+				continue // one saying: at the middle, where every port starts
+			}
+			use := math.Min(g.w-40, (k-1)*44)
+			at := map[string]float64{}
+			for i, w := range sayings {
+				at[w] = g.x + g.w/2 - use/2 + use*float64(i)/(k-1)
+			}
+			for _, e := range ins {
+				e.x = at[e.edge.label]
 			}
 		}
 	}
@@ -462,8 +541,44 @@ func gridLayout(view core.Model, group bool) (core.Layout, bool) {
 	for _, g := range order {
 		placed = append(placed, core.Rect{X: g.x, Y: g.y, W: g.w, H: g.h})
 	}
+	// A box's drop to the channel below it would line up with the drops into the box under it — the same
+	// column — and where one of those comes down from a higher track, the two would share a stretch: the
+	// box's own drop moves aside, to a port nothing else uses.
+	type drop struct {
+		c int
+		x float64
+	}
+	arriving := map[drop][]*gridEdge{}
+	for _, ge := range edges {
+		if !ge.up && !ge.same && ge.lane < 0 {
+			k := drop{ge.chanA, math.Round(ge.in.x)}
+			arriving[k] = append(arriving[k], ge)
+		}
+	}
+	moved := map[*gridNode]bool{}
+	for _, ge := range edges {
+		f := ge.from
+		if ge.up || moved[f] {
+			continue
+		}
+		for _, o := range arriving[drop{f.row, math.Round(ge.out.x)}] {
+			if o.from != f && o.trackA < ge.trackA {
+				moved[f] = true
+				break
+			}
+		}
+	}
+	// Aside to the left, twice as far: right of the middle is where arrows from below arrive, and the
+	// box below leaves upward just left of it.
+	for _, ge := range edges {
+		if moved[ge.from] && !ge.up {
+			ge.out.x -= 2 * aside
+		}
+	}
+
 	var paths []core.Path
 	below := map[*gridNode]float64{} // labels already stacked above each box
+	saidAt := map[string]bool{}      // a box and a saying whose one label is drawn
 	for _, ge := range edges {
 		f, t := ge.from, ge.to
 		var pts []core.Point
@@ -499,15 +614,22 @@ func gridLayout(view core.Model, group bool) (core.Layout, bool) {
 			pts = append(pts, core.Point{X: tx, Y: ty})
 		}
 		pts = tidy(pts)
-		p := core.Path{From: ge.e.From, To: ge.e.To, Curve: rounded(pts, cornerRadius)}
-		tip := pts[len(pts)-1]
-		p.Tip = &tip
-		if ge.label != "" {
+		curve, tip := headed(pts)
+		p := core.Path{From: ge.e.From, To: ge.e.To, Curve: curve, Tip: &tip}
+		// Arrows that arrive together carry their words once, on the stretch they share.
+		said := t.n.ID + "\x00" + ge.label
+		shown := ge.label != "" && (ge.up || ge.same || !saidAt[said])
+		if shown && !ge.up && !ge.same {
+			saidAt[said] = true
+		}
+		if shown {
 			var at core.Point
 			if !ge.up && !ge.same && len(pts) >= 2 {
-				// on the last stretch, over the line on its own ground, the first label nearest the track
+				// on the last stretch, over the line on its own ground: stacked from one line below the
+				// channel's last track, so labels arriving at one box never cover each other
 				last := pts[len(pts)-2]
-				at = core.Point{X: last.X, Y: last.Y + gridLabelGap + below[t] + ge.lh/2}
+				base := trackY(ge.chanB, max(chanTracks[ge.chanB]-1, 0)) + gridLabelGap
+				at = core.Point{X: last.X, Y: base + below[t] + ge.lh/2}
 				below[t] += ge.lh + 4
 			} else {
 				at = labelPoint(pts, ge.lw, ge.lh, placed)
@@ -561,7 +683,7 @@ func tidy(pts []core.Point) []core.Point {
 // gridRows puts the boxes in layers — callers above what they call — and wraps a layer too wide into
 // rows. People are the first layer when there is a boundary, the systems outside it the last, and the
 // parts everything uses a band above those.
-func gridRows(order []*gridNode, edges []*gridEdge, boundary bool) [][]*gridNode {
+func gridRows(order []*gridNode, edges []*gridEdge, boundary, fill bool) [][]*gridNode {
 	// Layers by the longest path from a box nothing calls. A cycle is broken where it keeps the most
 	// arrows pointing down (Eades, Lin and Smyth's ordering); the arrows against that order are drawn
 	// back up, and do not set the layers.
@@ -660,6 +782,13 @@ func gridRows(order []*gridNode, edges []*gridEdge, boundary bool) [][]*gridNode
 	cellW += gridColGap
 	cellH = cellH/float64(n) + gridRowGap
 	widest := max(3, int(math.Ceil(math.Sqrt(float64(n)*idealAspect*cellH/cellW))))
+	if fill {
+		var all []*gridNode
+		for _, ly := range layers {
+			all = append(all, ly...)
+		}
+		layers = [][]*gridNode{all}
+	}
 	var rows [][]*gridNode
 	for _, ly := range layers {
 		if len(ly) == 0 {

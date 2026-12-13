@@ -30,14 +30,21 @@ func TestDataViewKeysAndLines(t *testing.T) {
 		},
 	}
 	view := dataView(m, "app:api")
-	var arrow string
+	// Its key is crow's-foot notation's: the three ends, and the marks a table's columns carry.
+	var styles []string
 	for _, k := range KeyOf(view.Model) {
-		if k.Style == "arrow" {
-			arrow = k.Label
-		}
+		styles = append(styles, k.Style)
 	}
-	if !strings.Contains(arrow, "foreign key") {
-		t.Errorf("a data view's arrow reads %q", arrow)
+	if got := strings.Join(styles, " "); !strings.Contains(got, "erd-one erd-zero-one erd-zero-many erd-key") || strings.Contains(got, "arrow") {
+		t.Errorf("a data view's key: %s", got)
+	}
+	// Its lines say what they are: the columns holding the key, one line per pair of tables.
+	labels := map[string]string{}
+	for _, e := range view.Model.Edges {
+		labels[e.From] = e.Label
+	}
+	if len(view.Model.Edges) != 2 || labels["tbl:api/posts"] != "author_id, editor_id" || labels["tbl:api/drafts"] != "post_id" {
+		t.Errorf("lines %+v", view.Model.Edges)
 	}
 	out := Mermaid(view.Model, false)
 	for _, want := range []string{

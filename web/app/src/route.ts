@@ -192,7 +192,7 @@ const paths: Record<Exclude<Screen, 'architecture' | 'part' | 'data' | 'usage' |
   unread: '/about/what-was-not-read',
   entries: '/reference/entry-points',
   deps: '/reference/dependencies',
-  docs: '/reference/documentation',
+  docs: '/documentation',
   about: '/about/what-was-read',
   written: '/about/what-the-ai-wrote',
   report: '/about/report',
@@ -380,7 +380,6 @@ export function sectionOf(screen: Screen): Screen {
     case 'entries':
     case 'component':
     case 'deps':
-    case 'docs':
       return 'reference'
     case 'about':
     case 'written':

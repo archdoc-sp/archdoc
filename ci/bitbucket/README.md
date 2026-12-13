@@ -7,3 +7,8 @@ is good for archdoc alone. archdoc's setup page writes the whole `bitbucket-pipe
 
 The image is built from the repository's root: `docker build -f ci/bitbucket/Dockerfile .` It runs
 `ci/publish.sh`, the script every integration's publish runs. It is not published yet.
+
+The same pipe, with `ARCHDOC_SEND: started`, in a step that runs in parallel with generate, tells archdoc
+the pipeline started, so the project's page shows it before the record arrives. It sends no file and never
+fails the pipeline. Bitbucket runs no step after a failed one, so archdoc learns of a failed generate only
+when nothing arrives; its page says so after a while.
