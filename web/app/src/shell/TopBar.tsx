@@ -198,8 +198,8 @@ export function TopBar(props: {
                 </button>
               ))}
               <p className="line-note">
-                {parent.line.others.length ? 'Another' : 'Another branch, tag or commit'}: paste its GitHub link on the start page — …/tree/
-                <em>name</em> or …/commit/<em>hash</em>. Each has its own history.
+                {parent.line.others.length ? 'Another' : 'Another branch, tag or commit'}: paste its link on the start page, the one
+                GitHub, GitLab or Bitbucket shows for it. Each has its own history.
               </p>
             </div>
           )}

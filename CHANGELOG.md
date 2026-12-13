@@ -6,6 +6,12 @@ what is different for a user.
 
 ## Unreleased
 
+- **The website reads public repositories on GitLab and Bitbucket too.** Paste a link to one on
+  gitlab.com or bitbucket.org — the repository, or the link the host shows for a branch, a tag or a
+  commit — as on GitHub. Each gets an address that is its host's link without `https://`:
+  `/gitlab.com/group/project`, `/bitbucket.org/workspace/repository`; GitHub's addresses are
+  unchanged. Start, the branch menu and every message name the host the link is on.
+
 - **Publishing from CI says when a run starts.** The Action's `mode: started`, in a job of its own beside
   generate, tells archdoc the run started — no file, no checkout, and it never fails the run — so the
   project's page shows it at once instead of when the record arrives. When generate fails, the publish

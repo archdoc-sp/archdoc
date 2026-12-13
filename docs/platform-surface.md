@@ -79,7 +79,7 @@ Until now archdoc was a local tool: a binary, eleven commands, a web app on `loc
 becoming a **platform**, reachable three ways:
 
 - **Locally** — `archdoc` alone opens the app; no commands to learn.
-- **Hosted, public** — paste a GitHub link on a web page; no install, no account.
+- **Hosted, public** — paste a link to a public repository — GitHub, GitLab or Bitbucket — on a web page; no install, no account.
 - **Hosted, private** — sign in with GitHub, connect repositories, and they stay documented on every
   push.
 
@@ -652,7 +652,7 @@ The Landing is no longer a screen of the app. It is the home page of **the websi
 at the root domain, outside the app and its shell (`platform-plan.md` §7, "The website"). Its content
 is unchanged:
 
-- One sentence of what archdoc is, and one input: **paste a GitHub link**.
+- One sentence of what archdoc is, and one input: **paste a link** — GitHub, GitLab or Bitbucket.
 - A **gallery** of well-known repositories, already generated — Immich, Supabase, Mastodon, others.
   Each card: name, one-line summary, the diagram's thumbnail.
 - The three ways to use it: local (how to install), the GitHub Action, hosted.

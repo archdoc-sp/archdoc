@@ -159,8 +159,9 @@ export interface Runs {
   head?(owner: string, name: string, at?: At): Promise<string | undefined>
 }
 
-/** A repository's branches as GitHub lists them: its default first, then the rest by name; more when there were too many to list. */
+/** A repository's branches as its host lists them: its default first, then the rest by name; more when there were too many to list. */
 export interface Branches {
+  /** As the website addresses it — on GitLab and Bitbucket after the host (shell/line.ts). */
   owner: string
   name: string
   default: string
@@ -168,7 +169,7 @@ export interface Branches {
   more: boolean
 }
 
-/** Which line of a repository: a branch or tag by name — perhaps with a path after it, as GitHub's links have — or one commit. */
+/** Which line of a repository: a branch or tag by name — perhaps with a path after it, as the hosts' links have — or one commit. */
 export interface At {
   tree?: string
   commit?: string
@@ -176,7 +177,9 @@ export interface At {
 
 /**
  * A repository as the website addresses it, /{owner}/{name}, at one line: its versions, newest first,
- * and its latest run — and every line it has a version of (shell/line.ts).
+ * and its latest run — and every line it has a version of (shell/line.ts). Its owner is written as
+ * the address has it: "immich-app" on GitHub, "gitlab.com/group/sub" and "bitbucket.org/workspace"
+ * on the others.
  */
 export interface HostedRepository {
   owner: string
@@ -193,7 +196,7 @@ export interface HostedRepository {
 
 /** A request turned down before anything ran, with why as a kind and in plain words. */
 export class Refusal extends Error {
-  readonly kind: 'not_github' | 'not_found' | 'no_ref' | 'unavailable'
+  readonly kind: 'unsupported' | 'not_found' | 'no_ref' | 'unavailable'
   constructor(message: string, kind: Refusal['kind']) {
     super(message)
     this.kind = kind
