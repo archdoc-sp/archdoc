@@ -6,6 +6,10 @@ what is different for a user.
 
 ## Unreleased
 
+- **Overview opens for a project with one part and nothing it talks to.** It stopped with "Something went
+  wrong": its drawing had no arrows, written as nothing rather than an empty list. Versions already read
+  open too.
+
 - **The website reads public repositories on GitLab and Bitbucket too.** Paste a link to one on
   gitlab.com or bitbucket.org — the repository, or the link the host shows for a branch, a tag or a
   commit — as on GitHub. Each gets an address that is its host's link without `https://`:

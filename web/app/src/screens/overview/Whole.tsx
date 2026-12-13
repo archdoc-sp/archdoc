@@ -70,7 +70,10 @@ export function Whole(props: {
   }, [selected])
   if (r.error) return <Failure error={r.error} />
   if (!r.data) return <Loading />
-  const { drawing: d, marks } = r.data
+  const { marks } = r.data
+  // A version stored before the engine wrote empty lists as [] has null for them: a part that talks to nothing.
+  const raw = r.data.drawing
+  const d = { ...raw, zones: raw.zones ?? [], boxes: raw.boxes ?? [], arrows: raw.arrows ?? [] }
   const byId = new Map(d.boxes.map((b) => [b.id, b]))
   const chosen = selected ? byId.get(selected) : undefined
   // What is lit: the selection, what it reaches and what reaches it; and what matches the search.
